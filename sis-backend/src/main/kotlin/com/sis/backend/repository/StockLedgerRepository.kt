@@ -311,7 +311,7 @@ class StockLedgerRepository(
         return dataSource.connection.use { conn ->
             conn.prepareStatement(sql).use { stmt ->
                 bindDateParameters(stmt, fromDate, toExclusive)
-                bindFilterParameters(stmt, 11, filterParams)
+                bindFilterParameters(stmt, 12, filterParams)
                 
                 stmt.executeQuery().use { rs ->
                     if (rs.next()) {

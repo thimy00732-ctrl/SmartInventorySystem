@@ -13,6 +13,11 @@ import javax.sql.DataSource
 class AlertRepository(
     private val dataSource: DataSource
 ) {
+
+    private data class AlertFilter(
+        val sql: String,
+        val parameters: List<Any>
+    )
     
     /**
      * Lấy danh sách sản phẩm có tồn kho thấp (UC34).
@@ -26,7 +31,12 @@ class AlertRepository(
      * 
      * @return Danh sách sản phẩm tồn thấp.
      */
-    fun findLowStockAlerts(): List<LowStockAlertResponse> {
+    fun findLowStockAlerts(
+        categoryId: Long? = null,
+        supplierId: Long? = null,
+        keyword: String? = null
+    ): List<LowStockAlertResponse> {
+        val filter = buildFilter(categoryId, supplierId, keyword)
         val sql = """
             SELECT 
                 p.product_id,
@@ -56,6 +66,7 @@ class AlertRepository(
             LEFT JOIN inventory i ON p.product_id = i.product_id
             LEFT JOIN warehouses w ON i.warehouse_id = w.warehouse_id
             WHERE p.is_active = TRUE
+            ${filter.sql}
             GROUP BY p.product_id, p.sku, p.product_name, p.unit, p.supplier_id, s.supplier_name, p.min_stock
             HAVING COALESCE(SUM(
                     CASE 
@@ -73,6 +84,7 @@ class AlertRepository(
         
         return dataSource.connection.use { connection ->
             connection.prepareStatement(sql).use { statement ->
+                bindParameters(statement, filter.parameters)
                 statement.executeQuery().use { resultSet ->
                     buildList {
                         while (resultSet.next()) {
@@ -122,7 +134,11 @@ class AlertRepository(
      * 
      * @return Danh sách sản phẩm tồn vượt mức.
      */
-    fun findOverStockAlerts(): List<OverStockAlertResponse> {
+    fun findOverStockAlerts(
+        categoryId: Long? = null,
+        keyword: String? = null
+    ): List<OverStockAlertResponse> {
+        val filter = buildFilter(categoryId, null, keyword)
         val sql = """
             SELECT 
                 p.product_id,
@@ -140,6 +156,7 @@ class AlertRepository(
             LEFT JOIN inventory i ON p.product_id = i.product_id
             LEFT JOIN warehouses w ON i.warehouse_id = w.warehouse_id
             WHERE p.is_active = TRUE
+            ${filter.sql}
             GROUP BY p.product_id, p.sku, p.product_name, p.unit, p.max_stock
             HAVING COALESCE(SUM(
                     CASE 
@@ -168,6 +185,7 @@ class AlertRepository(
         
         return dataSource.connection.use { connection ->
             connection.prepareStatement(sql).use { statement ->
+                bindParameters(statement, filter.parameters)
                 statement.executeQuery().use { resultSet ->
                     buildList {
                         while (resultSet.next()) {
@@ -216,11 +234,17 @@ class AlertRepository(
      * 
      * @return Thống kê tổng quan.
      */
-    fun getAlertSummary(): AlertSummaryResponse {
+    fun getAlertSummary(
+        categoryId: Long? = null,
+        supplierId: Long? = null,
+        keyword: String? = null
+    ): AlertSummaryResponse {
+        val filter = buildFilter(categoryId, null, keyword)
         val sql = """
             WITH product_stock AS (
                 SELECT 
                     p.product_id,
+                    p.supplier_id,
                     p.min_stock,
                     p.max_stock,
                     COALESCE(SUM(
@@ -233,17 +257,20 @@ class AlertRepository(
                 LEFT JOIN inventory i ON p.product_id = i.product_id
                 LEFT JOIN warehouses w ON i.warehouse_id = w.warehouse_id
                 WHERE p.is_active = TRUE
-                GROUP BY p.product_id, p.min_stock, p.max_stock
+                ${filter.sql}
+                GROUP BY p.product_id, p.supplier_id, p.min_stock, p.max_stock
             )
             SELECT 
-                COALESCE(SUM(CASE WHEN total_stock < min_stock THEN 1 ELSE 0 END), 0) AS low_stock_count,
-                COALESCE(SUM(CASE WHEN total_stock < min_stock AND total_stock = 0 THEN 1 ELSE 0 END), 0) AS out_of_stock_count,
+                COALESCE(SUM(CASE WHEN total_stock < min_stock${if (supplierId != null) " AND supplier_id = ?" else ""} THEN 1 ELSE 0 END), 0) AS low_stock_count,
+                COALESCE(SUM(CASE WHEN total_stock < min_stock AND total_stock = 0${if (supplierId != null) " AND supplier_id = ?" else ""} THEN 1 ELSE 0 END), 0) AS out_of_stock_count,
                 COALESCE(SUM(CASE WHEN total_stock > max_stock THEN 1 ELSE 0 END), 0) AS over_stock_count
             FROM product_stock
         """.trimIndent()
-        
+        val parameters = filter.parameters + if (supplierId == null) emptyList() else listOf(supplierId, supplierId)
+
         return dataSource.connection.use { connection ->
             connection.prepareStatement(sql).use { statement ->
+                bindParameters(statement, parameters)
                 statement.executeQuery().use { resultSet ->
                     if (resultSet.next()) {
                         AlertSummaryResponse(
@@ -259,6 +286,52 @@ class AlertRepository(
                         )
                     }
                 }
+            }
+        }
+    }
+
+    private fun buildFilter(
+        categoryId: Long?,
+        supplierId: Long?,
+        keyword: String?
+    ): AlertFilter {
+        val conditions = mutableListOf<String>()
+        val parameters = mutableListOf<Any>()
+
+        categoryId?.let {
+            conditions += "p.category_id = ?"
+            parameters += it
+        }
+        supplierId?.let {
+            conditions += "p.supplier_id = ?"
+            parameters += it
+        }
+        keyword?.trim()?.takeIf { it.isNotEmpty() }?.let {
+            val escaped = it
+                .replace("!", "!!")
+                .replace("%", "!%")
+                .replace("_", "!_")
+            conditions += "(p.sku LIKE ? ESCAPE '!' OR p.product_name LIKE ? ESCAPE '!')"
+            parameters += "%$escaped%"
+            parameters += "%$escaped%"
+        }
+
+        val clause = if (conditions.isEmpty()) {
+            ""
+        } else {
+            "AND ${conditions.joinToString(" AND ")}"
+        }
+        return AlertFilter(clause, parameters)
+    }
+
+    private fun bindParameters(
+        statement: java.sql.PreparedStatement,
+        parameters: List<Any>
+    ) {
+        parameters.forEachIndexed { index, value ->
+            when (value) {
+                is Long -> statement.setLong(index + 1, value)
+                is String -> statement.setString(index + 1, value)
             }
         }
     }

@@ -7,6 +7,7 @@ import com.sis.backend.fixture.InventoryFixture
 import org.junit.jupiter.api.*
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Tag
 import javax.sql.DataSource
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -15,6 +16,7 @@ import kotlin.test.assertNull
  * Integration test InventoryRepository với MariaDB thật.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+@Tag("database")
 class InventoryRepositoryTest {
     
     private lateinit var dataSource: DataSource

@@ -45,17 +45,14 @@ fun InventoryScreen(
 ) {
     val uiState by viewModel.inventoryUiState.collectAsState()
     val searchQuery by viewModel.inventorySearchQuery.collectAsState()
-    
-    // Backend StockStatus: ALL, IN_STOCK, OUT_OF_STOCK, HAS_RESERVED
-    var selectedStockFilter by remember { mutableStateOf("ALL") }
+    val filters by viewModel.inventoryFilters.collectAsState()
+    val filterOptions by viewModel.filterOptions.collectAsState()
+    val detailState by viewModel.inventoryDetailUiState.collectAsState()
+    var selectedItem by remember { mutableStateOf<InventoryItem?>(null) }
     var showFilterSheet by remember { mutableStateOf(false) }
 
-    // Auto-reload when filter changes
-    LaunchedEffect(searchQuery, selectedStockFilter) {
-        viewModel.loadInventory(
-            keyword = searchQuery.ifBlank { null },
-            stockStatus = selectedStockFilter
-        )
+    LaunchedEffect(Unit) {
+        viewModel.loadInventory()
     }
 
     Scaffold(
@@ -130,24 +127,24 @@ fun InventoryScreen(
                 // Filter chips - Backend StockStatus
                 ChipRow {
                     StockFilterChip(
-                        selected = selectedStockFilter == "ALL",
+                        selected = filters.stockStatus == "ALL",
                         text = "Tất cả",
-                        onClick = { selectedStockFilter = "ALL" }
+                        onClick = { viewModel.setInventoryStockStatus("ALL") }
                     )
                     StockFilterChip(
-                        selected = selectedStockFilter == "IN_STOCK",
+                        selected = filters.stockStatus == "IN_STOCK",
                         text = "Còn hàng",
-                        onClick = { selectedStockFilter = "IN_STOCK" }
+                        onClick = { viewModel.setInventoryStockStatus("IN_STOCK") }
                     )
                     StockFilterChip(
-                        selected = selectedStockFilter == "OUT_OF_STOCK",
+                        selected = filters.stockStatus == "OUT_OF_STOCK",
                         text = "Hết hàng",
-                        onClick = { selectedStockFilter = "OUT_OF_STOCK" }
+                        onClick = { viewModel.setInventoryStockStatus("OUT_OF_STOCK") }
                     )
                     StockFilterChip(
-                        selected = selectedStockFilter == "HAS_RESERVED",
+                        selected = filters.stockStatus == "HAS_RESERVED",
                         text = "Có giữ chỗ",
-                        onClick = { selectedStockFilter = "HAS_RESERVED" }
+                        onClick = { viewModel.setInventoryStockStatus("HAS_RESERVED") }
                     )
                 }
 
@@ -170,17 +167,17 @@ fun InventoryScreen(
                                 horizontalArrangement = Arrangement.SpaceEvenly,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                ProductStatItem("Tổng tồn", totalStock.toString())
+                                ProductStatItem("Tồn trang này", totalStock.toString())
                                 VerticalDivider(
                                     Modifier.height(36.dp),
                                     color = Color.White.copy(alpha = 0.25f)
                                 )
-                                ProductStatItem("Giữ chỗ", totalReserved.toString())
+                                ProductStatItem("Giữ chỗ trang", totalReserved.toString())
                                 VerticalDivider(
                                     Modifier.height(36.dp),
                                     color = Color.White.copy(alpha = 0.25f)
                                 )
-                                ProductStatItem("Khả dụng", totalAvailable.toString())
+                                ProductStatItem("Khả dụng trang", totalAvailable.toString())
                             }
                         }
                     }
@@ -244,7 +241,10 @@ fun InventoryScreen(
                                         ) { _, item ->
                                             InventoryRowItem(
                                                 item = item,
-                                                onClick = { /* TODO: Show detail sheet */ }
+                                                onClick = {
+                                                    selectedItem = item
+                                                    viewModel.loadInventoryDetail(item)
+                                                }
                                             )
                                         }
                                         
@@ -271,9 +271,69 @@ fun InventoryScreen(
         }
     }
 
-    // TODO: Filter bottom sheet
     if (showFilterSheet) {
-        showFilterSheet = false
+        val options = filterOptions
+        if (options != null) {
+            InventoryFilterBottomSheet(
+                warehouses = options.warehouses,
+                categories = options.categories,
+                suppliers = options.suppliers,
+                sortByOptions = options.sortByOptions,
+                sortDirectionOptions = options.sortDirectionOptions,
+                initialWarehouseId = filters.warehouseId,
+                initialCategoryId = filters.categoryId,
+                initialSupplierId = filters.supplierId,
+                initialSortBy = filters.sortBy,
+                initialSortDirection = filters.sortDirection,
+                onApply = { warehouseId, categoryId, supplierId, sortBy, sortDirection ->
+                    viewModel.applyInventoryFilter(
+                        warehouseId = warehouseId,
+                        categoryId = categoryId,
+                        supplierId = supplierId,
+                        sortBy = sortBy,
+                        sortDirection = sortDirection
+                    )
+                },
+                onDismiss = { showFilterSheet = false }
+            )
+        } else {
+            AlertDialog(
+                onDismissRequest = { showFilterSheet = false },
+                title = { Text("Không tải được bộ lọc") },
+                text = { Text("Vui lòng thử tải lại các lựa chọn bộ lọc.") },
+                confirmButton = {
+                    TextButton(onClick = viewModel::loadFilterOptions) {
+                        Text("Thử lại", color = CrudColors.Primary)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showFilterSheet = false }) {
+                        Text("Đóng")
+                    }
+                }
+            )
+        }
+    }
+
+    selectedItem?.let { item ->
+        InventoryDetailSheet(
+            item = item,
+            detailState = detailState,
+            canUpdateReserved = true,
+            onDismiss = {
+                selectedItem = null
+                viewModel.clearInventoryDetail()
+            },
+            onRetry = { viewModel.loadInventoryDetail(item) },
+            onSaveReserved = { inventoryId, reservedQuantity, onSuccess, onError ->
+                viewModel.updateReservedQuantity(
+                    inventoryId = inventoryId,
+                    reservedQuantity = reservedQuantity,
+                    onSuccess = onSuccess,
+                    onError = onError
+                )
+            }
+        )
     }
 }
 

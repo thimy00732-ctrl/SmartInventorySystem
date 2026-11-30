@@ -1,6 +1,7 @@
 package com.sis.backend.controller
 
 import com.sis.backend.dto.ProductThresholdResponse
+import com.sis.backend.dto.PageResult
 import com.sis.backend.dto.UpdateThresholdRequest
 import com.sis.backend.dto.UpdateThresholdResponse
 import com.sis.backend.service.ThresholdService
@@ -22,9 +23,22 @@ class ThresholdController(
      * @param warehouseId Lọc theo kho (null = tất cả kho).
      * @return Danh sách sản phẩm kèm alertLevel.
      */
-    suspend fun getProductsWithThresholds(warehouseId: Long? = null): List<ProductThresholdResponse> {
-        return thresholdService.getProductsWithThresholds(warehouseId)
+    suspend fun getProductsWithThresholds(
+        warehouseId: Long? = null,
+        categoryId: Long? = null,
+        keyword: String? = null
+    ): List<ProductThresholdResponse> {
+        return thresholdService.getProductsWithThresholds(warehouseId, categoryId, keyword)
     }
+
+    suspend fun getProductsWithThresholdsPage(
+        warehouseId: Long? = null,
+        categoryId: Long? = null,
+        keyword: String? = null,
+        page: Int = 1,
+        size: Int = 10
+    ): PageResult<ProductThresholdResponse> =
+        thresholdService.getProductsWithThresholdsPage(warehouseId, categoryId, keyword, page, size)
     
     /**
      * Cập nhật ngưỡng tồn kho cho sản phẩm (UC33 PATCH).

@@ -23,27 +23,20 @@ class ProductRepository {
         page: Int = 1,
         size: Int = 10
     ): ProductPageResponse {
-        return try {
-            println("🔵 Đang gọi API: keyword=$keyword, warehouseId=$warehouseId, categoryId=$categoryId, supplierId=$supplierId, isActive=$isActive, sortBy=$sortBy, sortDirection=$sortDirection")
-            val pageResponse = apiService.getProducts(
-                keyword = keyword,
-                warehouseId = warehouseId,
-                categoryId = categoryId,
-                supplierId = supplierId,
-                isActive = isActive,
-                sortBy = sortBy,
-                sortDirection = sortDirection,
-                page = page,
-                size = size
-            )
-            println("🟢 Response: items size=${pageResponse.items.size}, page=${pageResponse.page}/${pageResponse.totalPages}, total=${pageResponse.totalItems}")
-            pageResponse  // Trả về cả response, không chỉ items
-        } catch (e: Exception) {
-            println("🔴 LỖI: ${e.message}")
-            e.printStackTrace()
-            // Trả về response rỗng
-            ProductPageResponse(emptyList(), page, size, 0, 0)
-        }
+        println("🔵 Đang gọi API: keyword=$keyword, warehouseId=$warehouseId, categoryId=$categoryId, supplierId=$supplierId, isActive=$isActive, sortBy=$sortBy, sortDirection=$sortDirection")
+        val pageResponse = apiService.getProducts(
+            keyword = keyword,
+            warehouseId = warehouseId,
+            categoryId = categoryId,
+            supplierId = supplierId,
+            isActive = isActive,
+            sortBy = sortBy,
+            sortDirection = sortDirection,
+            page = page,
+            size = size
+        )
+        println("🟢 Response: items size=${pageResponse.items.size}, page=${pageResponse.page}/${pageResponse.totalPages}, total=${pageResponse.totalItems}")
+        return pageResponse
     }
 
 

@@ -5,6 +5,7 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Tag
 import java.math.BigDecimal
 import java.sql.Connection
 import java.sql.Timestamp
@@ -20,6 +21,7 @@ import javax.sql.DataSource
  * - Xác minh opening_qty tính ngược từ tồn hiện tại
  * - Xác minh delta calculation
  */
+@Tag("database")
 class StockLedgerRepositoryTest {
     
     private lateinit var dataSource: DataSource
@@ -48,14 +50,14 @@ class StockLedgerRepositoryTest {
     private fun setupTestData() {
         // Create user
         conn.prepareStatement(
-            "INSERT INTO users (username, password_hash, full_name, role, active) VALUES (?, ?, ?, ?, ?)",
+            "INSERT INTO users (full_name, email, password_hash, role, status) VALUES (?, ?, ?, ?, ?)",
             java.sql.Statement.RETURN_GENERATED_KEYS
         ).use { stmt ->
-            stmt.setString(1, "ledger_test_user")
-            stmt.setString(2, "hash")
-            stmt.setString(3, "Ledger Test User")
+            stmt.setString(1, "Ledger Test User")
+            stmt.setString(2, "ledger_test_user@example.test")
+            stmt.setString(3, "hash")
             stmt.setString(4, "ADMIN")
-            stmt.setBoolean(5, true)
+            stmt.setString(5, "ACTIVE")
             stmt.executeUpdate()
             userId = stmt.generatedKeys.apply { next() }.getLong(1)
         }
@@ -63,7 +65,7 @@ class StockLedgerRepositoryTest {
         // Create category
         var categoryId: Long = 0
         conn.prepareStatement(
-            "INSERT INTO categories (name, description, active) VALUES (?, ?, ?)",
+            "INSERT INTO categories (category_name, description, is_active) VALUES (?, ?, ?)",
             java.sql.Statement.RETURN_GENERATED_KEYS
         ).use { stmt ->
             stmt.setString(1, "LedgerTestCat")
@@ -75,7 +77,7 @@ class StockLedgerRepositoryTest {
         
         // Create product
         conn.prepareStatement(
-            "INSERT INTO products (sku, name, category_id, unit, purchase_price, sale_price, active) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO products (sku, product_name, category_id, unit, cost_price, sale_price, is_active) VALUES (?, ?, ?, ?, ?, ?, ?)",
             java.sql.Statement.RETURN_GENERATED_KEYS
         ).use { stmt ->
             stmt.setString(1, "SKU-LEDGER-TEST")
@@ -91,25 +93,24 @@ class StockLedgerRepositoryTest {
         
         // Create warehouse
         conn.prepareStatement(
-            "INSERT INTO warehouses (code, name, location, active) VALUES (?, ?, ?, ?)",
+            "INSERT INTO warehouses (warehouse_name, location, is_active) VALUES (?, ?, ?)",
             java.sql.Statement.RETURN_GENERATED_KEYS
         ).use { stmt ->
             stmt.setString(1, "WH-LEDGER-TEST")
-            stmt.setString(2, "Warehouse Ledger Test")
-            stmt.setString(3, "Test Location")
-            stmt.setBoolean(4, true)
+            stmt.setString(2, "Test Location")
+            stmt.setBoolean(3, true)
             stmt.executeUpdate()
             warehouseId = stmt.generatedKeys.apply { next() }.getLong(1)
         }
         
         // Create inventory with current stock = 65
         conn.prepareStatement(
-            "INSERT INTO inventory (product_id, warehouse_id, available_quantity, reserved_quantity) VALUES (?, ?, ?, ?)"
+            "INSERT INTO inventory (product_id, warehouse_id, stock_quantity, reserved_quantity) VALUES (?, ?, ?, ?)"
         ).use { stmt ->
             stmt.setLong(1, productId)
             stmt.setLong(2, warehouseId)
-            stmt.setBigDecimal(3, BigDecimal("65"))
-            stmt.setBigDecimal(4, BigDecimal("0"))
+            stmt.setInt(3, 65)
+            stmt.setInt(4, 0)
             stmt.executeUpdate()
         }
         
@@ -119,19 +120,19 @@ class StockLedgerRepositoryTest {
         
         // T1: IMPORT 100 (yesterday)
         val t1Id = insertTransaction("IMPORT", "COMPLETED", warehouseId, null, yesterday)
-        insertTransactionDetail(t1Id, productId, BigDecimal("100"), BigDecimal("10.00"), null)
+        insertTransactionDetail(t1Id, productId, 100, BigDecimal("10.00"))
         
         // T2: EXPORT 30 (yesterday)
         val t2Id = insertTransaction("EXPORT", "COMPLETED", warehouseId, null, yesterday)
-        insertTransactionDetail(t2Id, productId, BigDecimal("30"), BigDecimal("12.00"), null)
+        insertTransactionDetail(t2Id, productId, 30, BigDecimal("12.00"))
         
         // T3: ADJUSTMENT SURPLUS +5 (today) - Điều chỉnh thừa
         val t3Id = insertTransaction("ADJUSTMENT", "COMPLETED", warehouseId, null, now, "SURPLUS")
-        insertTransactionDetail(t3Id, productId, BigDecimal("5"), null, null)
+        insertTransactionDetail(t3Id, productId, 5, null)
         
         // T4: PENDING transaction (không ảnh hưởng)
         val t4Id = insertTransaction("IMPORT", "PENDING", warehouseId, null, now)
-        insertTransactionDetail(t4Id, productId, BigDecimal("50"), BigDecimal("10.00"), null)
+        insertTransactionDetail(t4Id, productId, 50, BigDecimal("10.00"))
     }
     
     private fun insertTransaction(
@@ -144,10 +145,9 @@ class StockLedgerRepositoryTest {
     ): Long {
         val sql = """
             INSERT INTO transactions (
-                type, status, warehouse_id, target_warehouse_id,
-                created_by, transaction_date, adjustment_reason,
-                created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                transaction_type, status, warehouse_id, target_warehouse_id,
+                user_id, transaction_subtype, completed_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)
         """.trimIndent()
         
         return conn.prepareStatement(sql, java.sql.Statement.RETURN_GENERATED_KEYS).use { stmt ->
@@ -156,10 +156,12 @@ class StockLedgerRepositoryTest {
             stmt.setLong(3, warehouseId)
             if (targetWarehouseId != null) stmt.setLong(4, targetWarehouseId) else stmt.setNull(4, java.sql.Types.BIGINT)
             stmt.setLong(5, userId)
-            stmt.setTimestamp(6, transactionDate)
-            stmt.setString(7, adjustmentReason)
-            stmt.setTimestamp(8, transactionDate)
-            stmt.setTimestamp(9, transactionDate)
+            stmt.setString(6, adjustmentReason)
+            if (status == "COMPLETED") {
+                stmt.setTimestamp(7, transactionDate)
+            } else {
+                stmt.setNull(7, java.sql.Types.TIMESTAMP)
+            }
             stmt.executeUpdate()
             stmt.generatedKeys.apply { next() }.getLong(1)
         }
@@ -168,32 +170,30 @@ class StockLedgerRepositoryTest {
     private fun insertTransactionDetail(
         transactionId: Long,
         productId: Long,
-        quantity: BigDecimal?,
-        unitPrice: BigDecimal?,
-        differenceQuantity: BigDecimal?
+        quantity: Int,
+        unitPrice: BigDecimal?
     ) {
         val sql = """
             INSERT INTO transaction_details (
-                transaction_id, product_id, quantity, unit_price, difference_quantity
-            ) VALUES (?, ?, ?, ?, ?)
+                transaction_id, product_id, quantity, unit_price
+            ) VALUES (?, ?, ?, ?)
         """.trimIndent()
         
         conn.prepareStatement(sql).use { stmt ->
             stmt.setLong(1, transactionId)
             stmt.setLong(2, productId)
-            if (quantity != null) stmt.setBigDecimal(3, quantity) else stmt.setNull(3, java.sql.Types.DECIMAL)
-            if (unitPrice != null) stmt.setBigDecimal(4, unitPrice) else stmt.setNull(4, java.sql.Types.DECIMAL)
-            if (differenceQuantity != null) stmt.setBigDecimal(5, differenceQuantity) else stmt.setNull(5, java.sql.Types.DECIMAL)
+            stmt.setInt(3, quantity)
+            stmt.setBigDecimal(4, unitPrice ?: BigDecimal.ZERO)
             stmt.executeUpdate()
         }
     }
     
     private fun cleanupTestData() {
-        conn.prepareStatement("DELETE FROM transaction_details WHERE transaction_id IN (SELECT id FROM transactions WHERE created_by = ?)").use {
+        conn.prepareStatement("DELETE FROM transaction_details WHERE transaction_id IN (SELECT transaction_id FROM transactions WHERE user_id = ?)").use {
             it.setLong(1, userId)
             it.executeUpdate()
         }
-        conn.prepareStatement("DELETE FROM transactions WHERE created_by = ?").use {
+        conn.prepareStatement("DELETE FROM transactions WHERE user_id = ?").use {
             it.setLong(1, userId)
             it.executeUpdate()
         }
@@ -204,13 +204,13 @@ class StockLedgerRepositoryTest {
         conn.prepareStatement("DELETE FROM products WHERE sku LIKE 'SKU-LEDGER-%'").use {
             it.executeUpdate()
         }
-        conn.prepareStatement("DELETE FROM categories WHERE name LIKE 'LedgerTestCat%'").use {
+        conn.prepareStatement("DELETE FROM categories WHERE category_name LIKE 'LedgerTestCat%'").use {
             it.executeUpdate()
         }
-        conn.prepareStatement("DELETE FROM warehouses WHERE code LIKE 'WH-LEDGER-%'").use {
+        conn.prepareStatement("DELETE FROM warehouses WHERE warehouse_name LIKE 'WH-LEDGER-%'").use {
             it.executeUpdate()
         }
-        conn.prepareStatement("DELETE FROM users WHERE username LIKE 'ledger_test_%'").use {
+        conn.prepareStatement("DELETE FROM users WHERE email LIKE 'ledger_test_%'").use {
             it.executeUpdate()
         }
     }

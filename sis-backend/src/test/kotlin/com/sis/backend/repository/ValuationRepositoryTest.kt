@@ -3,6 +3,7 @@ package com.sis.backend.repository
 import com.sis.backend.config.TestDatabaseConfig
 import com.sis.backend.fixture.ValuationFixture
 import org.junit.jupiter.api.*
+import org.junit.jupiter.api.Tag
 import java.math.BigDecimal
 import javax.sql.DataSource
 import kotlin.test.assertEquals
@@ -19,6 +20,7 @@ import kotlin.test.assertTrue
  * - HAVING SUM(stock_quantity) > 0
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+@Tag("database")
 class ValuationRepositoryTest {
     
     private lateinit var dataSource: DataSource

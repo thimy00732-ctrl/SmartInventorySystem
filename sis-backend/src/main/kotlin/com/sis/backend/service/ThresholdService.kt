@@ -1,6 +1,7 @@
 package com.sis.backend.service
 
 import com.sis.backend.dto.ProductThresholdResponse
+import com.sis.backend.dto.PageResult
 import com.sis.backend.dto.UpdateThresholdRequest
 import com.sis.backend.dto.UpdateThresholdResponse
 import com.sis.backend.exception.InvalidThresholdException
@@ -9,8 +10,6 @@ import com.sis.backend.repository.ProductRepository
 import com.sis.backend.repository.ThresholdRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
 
 /**
  * Service xử lý nghiệp vụ liên quan đến ngưỡng tồn kho (UC33).
@@ -23,18 +22,36 @@ class ThresholdService(
     private val thresholdRepository: ThresholdRepository
 ) {
     
-    private val dateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss")
-    
     /**
      * Lấy danh sách sản phẩm có thiết lập ngưỡng tồn kho (UC33 GET).
      * 
      * @param warehouseId Lọc theo kho (null = tất cả kho).
      * @return Danh sách sản phẩm kèm alertLevel.
      */
-    suspend fun getProductsWithThresholds(warehouseId: Long? = null): List<ProductThresholdResponse> {
+    suspend fun getProductsWithThresholds(
+        warehouseId: Long? = null,
+        categoryId: Long? = null,
+        keyword: String? = null
+    ): List<ProductThresholdResponse> {
         return withContext(Dispatchers.IO) {
-            thresholdRepository.findProductsWithThresholds(warehouseId)
+            thresholdRepository.findProductsWithThresholds(warehouseId, categoryId, keyword)
         }
+    }
+
+    suspend fun getProductsWithThresholdsPage(
+        warehouseId: Long? = null,
+        categoryId: Long? = null,
+        keyword: String? = null,
+        page: Int = 1,
+        size: Int = 10
+    ): PageResult<ProductThresholdResponse> = withContext(Dispatchers.IO) {
+        require(page >= 1) { "Số trang phải >= 1." }
+        require(size in 1..100) { "Kích thước trang phải từ 1 đến 100." }
+        val (items, totalItems) = thresholdRepository.findProductsWithThresholdsPage(
+            warehouseId, categoryId, keyword, page, size
+        )
+        val totalPages = if (totalItems == 0L) 0 else ((totalItems - 1) / size + 1).toInt()
+        PageResult(items, page, size, totalItems, totalPages)
     }
     
     /**
@@ -43,7 +60,7 @@ class ThresholdService(
      * Validation:
      * - minStock >= 0
      * - maxStock >= minStock
-     * - Sản phẩm phải tồn tại
+     * - Sản phẩm phải tồn tại và đang hoạt động
      * 
      * CHỈ ADMIN được gọi (RolePolicy.PRODUCT_THRESHOLDS_UPDATE).
      * 
@@ -72,6 +89,10 @@ class ThresholdService(
         val product = productRepository.findById(productId)
             ?: throw ResourceNotFoundException("Sản phẩm", productId)
         
+        if (!product.isActive) {
+            throw InvalidThresholdException("Không thể cập nhật ngưỡng cho sản phẩm đã ngừng hoạt động.")
+        }
+
         // Cập nhật ngưỡng
         val success = productRepository.updateThresholds(
             productId = productId,
@@ -83,14 +104,16 @@ class ThresholdService(
             throw ResourceNotFoundException("Sản phẩm", productId)
         }
         
-        // Trả về response
+        val updatedThreshold = thresholdRepository.findProductsWithThresholds(productId = productId)
+            .singleOrNull()
+            ?: throw ResourceNotFoundException("Sản phẩm", productId)
+
         UpdateThresholdResponse(
             productId = product.productId,
-            sku = product.sku,
-            productName = product.productName,
             minStock = request.minStock,
             maxStock = request.maxStock,
-            updatedAt = LocalDateTime.now().format(dateTimeFormatter)
+            totalStock = updatedThreshold.totalStock,
+            alertLevel = updatedThreshold.alertLevel
         )
     }
 }

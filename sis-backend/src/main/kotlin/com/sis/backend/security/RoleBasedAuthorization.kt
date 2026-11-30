@@ -87,7 +87,7 @@ class RoleBasedAuthorizationPlugin(private val requiredRoles: Set<String>) {
  * - UC65, UC66: Điều chỉnh tồn kho - ADMIN only
  */
 fun Route.requireAdmin(build: Route.() -> Unit): Route {
-    return authenticate("auth-jwt") {
+    return authenticate(AuthContract.PROVIDER) {
         install(RoleBasedAuthorizationPlugin) {
             role("ADMIN")
         }
@@ -108,7 +108,7 @@ fun Route.requireAdmin(build: Route.() -> Unit): Route {
  * - UC89-UC105: Báo cáo và thống kê - Cả hai role (trừ giá trị tồn kho)
  */
 fun Route.requireStaffOrAdmin(build: Route.() -> Unit): Route {
-    return authenticate("auth-jwt") {
+    return authenticate(AuthContract.PROVIDER) {
         install(RoleBasedAuthorizationPlugin) {
             role("ADMIN", "WAREHOUSE_STAFF")
         }
@@ -121,7 +121,7 @@ fun Route.requireStaffOrAdmin(build: Route.() -> Unit): Route {
  * Dùng cho các endpoint cần kiểm tra thêm logic phức tạp bên trong
  */
 fun Route.requireAuthentication(build: Route.() -> Unit): Route {
-    return authenticate("auth-jwt") {
+    return authenticate(AuthContract.PROVIDER) {
         build()
     }
 }

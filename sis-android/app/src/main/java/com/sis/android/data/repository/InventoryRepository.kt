@@ -26,112 +26,84 @@ class InventoryRepository(
         sortDirection: String? = "ASC",
         page: Int = 1,
         size: Int = 10
-    ): InventoryPageResponse {
-        return try {
-            apiService.getInventory(
-                keyword = keyword,
-                warehouseId = warehouseId,
-                categoryId = categoryId,
-                supplierId = supplierId,
-                stockStatus = stockStatus,
-                sortBy = sortBy,
-                sortDirection = sortDirection,
-                page = page,
-                size = size
-            )
-        } catch (e: Exception) {
-            android.util.Log.e("InventoryRepo", "❌ Error getInventory: ${e.message}", e)
-            InventoryPageResponse(emptyList(), page, size, 0, 0)
-        }
-    }
+    ): InventoryPageResponse =
+        apiService.getInventory(
+            keyword = keyword,
+            warehouseId = warehouseId,
+            categoryId = categoryId,
+            supplierId = supplierId,
+            stockStatus = stockStatus,
+            sortBy = sortBy,
+            sortDirection = sortDirection,
+            page = page,
+            size = size
+        )
     
     /**
      * UC30: Get inventory detail by ID
      */
-    suspend fun getInventoryDetail(inventoryId: Long): InventoryItem? {
-        return try {
-            apiService.getInventoryDetail(inventoryId)
-        } catch (e: Exception) {
-            android.util.Log.e("InventoryRepo", "❌ Error getInventoryDetail: ${e.message}", e)
-            null
-        }
-    }
+    suspend fun getInventoryDetail(inventoryId: Long): InventoryDetailResponse =
+        apiService.getInventoryDetail(inventoryId)
     
     /**
      * UC30: Get inventory by product ID
      */
-    suspend fun getInventoryByProduct(productId: Long): List<InventoryItem> {
-        return try {
-            apiService.getInventoryByProduct(productId)
-        } catch (e: Exception) {
-            android.util.Log.e("InventoryRepo", "❌ Error getInventoryByProduct: ${e.message}", e)
-            emptyList()
-        }
-    }
+    suspend fun getInventoryByProduct(productId: Long): InventoryByProductResponse =
+        apiService.getInventoryByProduct(productId)
     
     /**
      * UC31: Update reserved quantity
      */
-    suspend fun updateReservedQuantity(inventoryId: Long, reservedQuantity: Int): InventoryItem? {
-        return try {
-            apiService.updateReservedQuantity(inventoryId, mapOf("reservedQuantity" to reservedQuantity))
-        } catch (e: Exception) {
-            android.util.Log.e("InventoryRepo", "❌ Error updateReservedQuantity: ${e.message}", e)
-            null
-        }
-    }
+    suspend fun updateReservedQuantity(
+        inventoryId: Long,
+        reservedQuantity: Int
+    ): ReservedQuantityResponse =
+        apiService.updateReservedQuantity(inventoryId, mapOf("reservedQuantity" to reservedQuantity))
     
     // ==================== UC34-UC35: Alerts ====================
     
     /**
      * UC34: Get low stock alerts
      */
-    suspend fun getLowStockAlerts(): List<LowStockAlert> {
-        return try {
-            apiService.getLowStockAlerts()
-        } catch (e: Exception) {
-            android.util.Log.e("InventoryRepo", "❌ Error getLowStockAlerts: ${e.message}", e)
-            emptyList()
-        }
-    }
+    suspend fun getLowStockAlerts(
+        categoryId: Long? = null,
+        supplierId: Long? = null,
+        keyword: String? = null
+    ): List<LowStockAlert> =
+        apiService.getLowStockAlerts(categoryId, supplierId, keyword)
     
     /**
      * UC35: Get over stock alerts
      */
-    suspend fun getOverStockAlerts(): List<OverStockAlert> {
-        return try {
-            apiService.getOverStockAlerts()
-        } catch (e: Exception) {
-            android.util.Log.e("InventoryRepo", "❌ Error getOverStockAlerts: ${e.message}", e)
-            emptyList()
-        }
-    }
+    suspend fun getOverStockAlerts(
+        categoryId: Long? = null,
+        keyword: String? = null
+    ): List<OverStockAlert> =
+        apiService.getOverStockAlerts(categoryId, keyword)
     
     /**
      * UC34-UC35: Get alert summary
      */
-    suspend fun getAlertSummary(): AlertSummary? {
-        return try {
-            apiService.getAlertSummary()
-        } catch (e: Exception) {
-            android.util.Log.e("InventoryRepo", "❌ Error getAlertSummary: ${e.message}", e)
-            null
-        }
-    }
+    suspend fun getAlertSummary(
+        categoryId: Long? = null,
+        supplierId: Long? = null,
+        keyword: String? = null
+    ): AlertSummary =
+        apiService.getAlertSummary(categoryId, supplierId, keyword)
     
     // ==================== UC33: Thresholds ====================
     
     /**
      * UC33: Get product thresholds
      */
-    suspend fun getProductThresholds(warehouseId: Long? = null): List<ThresholdProduct> {
-        return try {
-            apiService.getProductThresholds(warehouseId)
-        } catch (e: Exception) {
-            android.util.Log.e("InventoryRepo", "❌ Error getProductThresholds: ${e.message}", e)
-            emptyList()
-        }
-    }
+    suspend fun getProductThresholds(
+        warehouseId: Long? = null,
+        categoryId: Long? = null,
+        keyword: String? = null,
+        page: Int = 1,
+        size: Int = 10
+    ): ThresholdPageResponse =
+        apiService.getProductThresholds(warehouseId, categoryId, keyword, page, size)
     
     /**
      * UC33: Update product thresholds
@@ -140,15 +112,8 @@ class InventoryRepository(
         productId: Long,
         minStock: Int,
         maxStock: Int
-    ): ThresholdProduct? {
-        return try {
-            val request = UpdateThresholdRequest(minStock, maxStock)
-            apiService.updateProductThresholds(productId, request)
-        } catch (e: Exception) {
-            android.util.Log.e("InventoryRepo", "❌ Error updateProductThresholds: ${e.message}", e)
-            null
-        }
-    }
+    ): UpdateThresholdResponse =
+        apiService.updateProductThresholds(productId, UpdateThresholdRequest(minStock, maxStock))
     
     // ==================== UC36: Stock Ledger ====================
     
@@ -191,20 +156,30 @@ class InventoryRepository(
         keyword: String? = null,
         page: Int = 1,
         size: Int = 10
-    ): ValuationResponse? {
-        return try {
-            apiService.getValuation(
-                warehouseId = warehouseId,
-                categoryId = categoryId,
-                keyword = keyword,
-                page = page,
-                size = size
-            )
-        } catch (e: Exception) {
-            android.util.Log.e("InventoryRepo", "❌ Error getValuation: ${e.message}", e)
-            null
-        }
-    }
+    ): ValuationResponse =
+        apiService.getValuation(warehouseId, categoryId, keyword, page, size)
+
+    suspend fun getValuationSummary(categoryId: Long? = null): ValuationSummary =
+        apiService.getValuationSummary(categoryId = categoryId)
+
+    suspend fun getTransactionMovements(
+        productId: Long? = null,
+        warehouseId: Long? = null,
+        type: String? = null,
+        status: String? = null,
+        userId: Long? = null,
+        fromDate: String? = null,
+        toDate: String? = null,
+        sortBy: String = "txTime",
+        sortDir: String = "DESC",
+        page: Int = 1,
+        size: Int = 10
+    ) = apiService.getTransactionMovements(
+        productId, warehouseId, type, status, userId, fromDate, toDate, sortBy, sortDir, page, size
+    )
+
+    suspend fun getTransactionDetail(transactionId: Long) =
+        apiService.getTransactionDetail(transactionId)
     
     /**
      * Get filter options for inventory screens

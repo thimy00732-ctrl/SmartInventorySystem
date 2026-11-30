@@ -8,7 +8,7 @@ import io.ktor.server.application.call
 import io.ktor.server.auth.authenticate
 import io.ktor.server.auth.jwt.JWTPrincipal
 import io.ktor.server.auth.principal
-import io.ktor.server.routing.Route
+import io.ktor.server.routing.*
 import io.ktor.util.pipeline.PipelineContext
 
 /**
@@ -28,20 +28,13 @@ import io.ktor.util.pipeline.PipelineContext
  * 
  * MẶC ĐỊNH là TỪ CHỐI. KHÔNG có bypass hay allow-all trong code chính.
  */
-/*Tạm bỏ qua hàm này để test, sau khi tích hợp mở lại
 fun Route.requireRole(vararg allowedRoles: UserRole, build: Route.() -> Unit): Route {
-    // Wrap trong authenticate
     return authenticate(AuthContract.PROVIDER) {
-        // Apply build block - mọi handler sẽ check role
+        install(RoleBasedAuthorizationPlugin) {
+            role(*allowedRoles.map { it.name }.toTypedArray())
+        }
         build()
     }
-}
- */
-fun Route.requireRole(
-    vararg allowedRoles: UserRole,
-    build: Route.() -> Unit
-): Route {
-    return apply(build)
 }
 /**
  * Extension function lấy UserRole từ JWT principal.

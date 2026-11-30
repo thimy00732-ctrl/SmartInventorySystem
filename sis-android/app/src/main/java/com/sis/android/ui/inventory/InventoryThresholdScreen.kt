@@ -1,10 +1,13 @@
 package com.sis.android.ui.inventory
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -13,6 +16,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import com.sis.android.data.model.ThresholdProduct
 import com.sis.android.ui.components.display.Pagination
 import com.sis.android.ui.components.layout.AppHeader
@@ -21,30 +26,41 @@ import com.sis.android.ui.theme.color.CrudColors
 import com.sis.android.ui.theme.style.CrudStyles
 import com.sis.android.ui.viewmodel.InventoryViewModel
 import com.sis.android.ui.viewmodel.ThresholdUiState
+import com.sis.android.ui.viewmodel.ThresholdFilters
 
 /**
  * UC33: Màn hình Thiết lập Ngưỡng Tồn kho
  * Cho phép ADMIN cập nhật minStock và maxStock
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InventoryThresholdScreen(
     viewModel: InventoryViewModel,
+    canEditThresholds: Boolean,
     onBack: () -> Unit
 ) {
     val thresholdUiState by viewModel.thresholdUiState.collectAsState()
+    val filterOptions by viewModel.filterOptions.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    var searchQuery by remember { mutableStateOf("") }
+    var selectedCategoryId by remember { mutableStateOf<Long?>(null) }
     
-    // Client-side pagination state
-    var currentPage by remember { mutableStateOf(1) }
-    val pageSize = 10
-
-    // Load thresholds on first composition
-    LaunchedEffect(Unit) {
-        viewModel.loadThresholds()
+    LaunchedEffect(searchQuery, selectedCategoryId) {
+        delay(300)
+        viewModel.loadThresholds(
+            ThresholdFilters(
+                categoryId = selectedCategoryId,
+                keyword = searchQuery.trim().takeIf(String::isNotEmpty)
+            ),
+            page = 1
+        )
     }
 
     Scaffold(
         containerColor = CrudColors.LightGreenBg,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0)
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { paddingValues ->
         Column(
             modifier = Modifier.fillMaxSize().padding(paddingValues)
@@ -66,11 +82,76 @@ fun InventoryThresholdScreen(
                     .padding(horizontal = Dimens.ScreenPadding, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("Tìm theo SKU hoặc tên sản phẩm") },
+                    leadingIcon = {
+                        Icon(Icons.Default.Search, contentDescription = null)
+                    },
+                    singleLine = true,
+                    shape = CrudStyles.InputShape,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        unfocusedContainerColor = Color.White,
+                        focusedContainerColor = Color.White,
+                        unfocusedBorderColor = CrudColors.BorderColor,
+                        focusedBorderColor = CrudColors.Primary,
+                        cursorColor = CrudColors.Primary
+                    )
+                )
+
+                var expandedCategory by remember { mutableStateOf(false) }
+                val selectedCategory = filterOptions?.categories
+                    ?.firstOrNull { it.categoryId == selectedCategoryId }
+                    ?.categoryName ?: "Tất cả danh mục"
+                ExposedDropdownMenuBox(
+                    expanded = expandedCategory,
+                    onExpandedChange = { expandedCategory = !expandedCategory }
+                ) {
+                    OutlinedTextField(
+                        value = selectedCategory,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Danh mục") },
+                        modifier = Modifier.fillMaxWidth().menuAnchor(),
+                        shape = CrudStyles.InputShape,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            unfocusedContainerColor = Color.White,
+                            focusedContainerColor = Color.White,
+                            unfocusedBorderColor = CrudColors.BorderColor,
+                            focusedBorderColor = CrudColors.Primary
+                        )
+                    )
+                    ExposedDropdownMenu(
+                        expanded = expandedCategory,
+                        onDismissRequest = { expandedCategory = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Tất cả danh mục") },
+                            onClick = {
+                                selectedCategoryId = null
+                                expandedCategory = false
+                            }
+                        )
+                        filterOptions?.categories.orEmpty().forEach { category ->
+                            DropdownMenuItem(
+                                text = { Text(category.categoryName) },
+                                onClick = {
+                                    selectedCategoryId = category.categoryId
+                                    expandedCategory = false
+                                }
+                            )
+                        }
+                    }
+                }
+
                 // Content
                 Card(
                     modifier = Modifier.fillMaxSize(),
                     colors = CardDefaults.cardColors(containerColor = Color.White),
-                    shape = MaterialTheme.shapes.medium
+                    border = BorderStroke(1.dp, CrudColors.BorderColor),
+                    shape = CrudStyles.CardShape
                 ) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         when (val state = thresholdUiState) {
@@ -104,7 +185,8 @@ fun InventoryThresholdScreen(
                                 }
                             }
                             is ThresholdUiState.Success -> {
-                                if (state.products.isEmpty()) {
+                                val filteredProducts = state.products
+                                if (filteredProducts.isEmpty()) {
                                     Text(
                                         "Không có sản phẩm nào!",
                                         modifier = Modifier
@@ -113,49 +195,51 @@ fun InventoryThresholdScreen(
                                         color = CrudColors.TextSecondary
                                     )
                                 } else {
-                                    // Client-side pagination
-                                    val totalPages = (state.products.size + pageSize - 1) / pageSize
-                                    val startIndex = (currentPage - 1) * pageSize
-                                    val endIndex = minOf(startIndex + pageSize, state.products.size)
-                                    val currentPageItems = state.products.subList(startIndex, endIndex)
-                                    
                                     LazyColumn(
                                         modifier = Modifier.fillMaxSize(),
                                         contentPadding = PaddingValues(12.dp),
                                         verticalArrangement = Arrangement.spacedBy(12.dp)
                                     ) {
-                                        items(currentPageItems, key = { it.productId }) { product ->
+                                        items(filteredProducts, key = { it.productId }) { product ->
                                             ThresholdProductCard(
                                                 product = product,
-                                                onSave = { minStock, maxStock ->
+                                                canEdit = canEditThresholds,
+                                                onSave = { minStock, maxStock, onSuccess, onError ->
                                                     viewModel.updateThreshold(
                                                         productId = product.productId,
                                                         minStock = minStock,
                                                         maxStock = maxStock,
                                                         onSuccess = {
-                                                            // Success handled by ViewModel reload
+                                                            onSuccess()
+                                                            scope.launch {
+                                                                snackbarHostState.showSnackbar("Đã cập nhật ngưỡng tồn kho.")
+                                                            }
                                                         },
                                                         onError = { error ->
-                                                            // Error shown via Snackbar or Toast
+                                                            onError(error)
+                                                            scope.launch {
+                                                                snackbarHostState.showSnackbar(error)
+                                                            }
                                                         }
                                                     )
                                                 }
                                             )
                                         }
                                         
-                                        // Client-side pagination
                                         item {
-                                            Pagination(
-                                                currentPage = currentPage,
-                                                totalPages = totalPages,
-                                                onPageClick = { page -> currentPage = page },
-                                                onPreviousClick = { 
-                                                    if (currentPage > 1) currentPage--
-                                                },
-                                                onNextClick = { 
-                                                    if (currentPage < totalPages) currentPage++
-                                                }
-                                            )
+                                            if (state.totalPages > 0) {
+                                                Pagination(
+                                                    currentPage = state.page,
+                                                    totalPages = state.totalPages,
+                                                    onPageClick = { page -> viewModel.loadThresholds(page = page) },
+                                                    onPreviousClick = {
+                                                        if (state.page > 1) viewModel.loadThresholds(page = state.page - 1)
+                                                    },
+                                                    onNextClick = {
+                                                        if (state.page < state.totalPages) viewModel.loadThresholds(page = state.page + 1)
+                                                    }
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -171,7 +255,13 @@ fun InventoryThresholdScreen(
 @Composable
 private fun ThresholdProductCard(
     product: ThresholdProduct,
-    onSave: (minStock: Int, maxStock: Int) -> Unit
+    canEdit: Boolean,
+    onSave: (
+        minStock: Int,
+        maxStock: Int,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) -> Unit
 ) {
     var minInput by remember { mutableStateOf(product.minStock.toString()) }
     var maxInput by remember { mutableStateOf(product.maxStock.toString()) }
@@ -179,6 +269,7 @@ private fun ThresholdProductCard(
     
     val minValue = minInput.toIntOrNull()
     val maxValue = maxInput.toIntOrNull()
+    var saveError by remember(product.productId) { mutableStateOf<String?>(null) }
     
     val minError = when {
         minInput.isBlank() -> "Không được để trống"
@@ -200,8 +291,9 @@ private fun ThresholdProductCard(
 
     Card(
         colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        shape = MaterialTheme.shapes.medium
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        border = BorderStroke(1.dp, CrudColors.BorderColor),
+        shape = CrudStyles.CardShape
     ) {
         Column(
             modifier = Modifier
@@ -212,7 +304,8 @@ private fun ThresholdProductCard(
             // Product info
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -227,18 +320,22 @@ private fun ThresholdProductCard(
                         color = CrudColors.TextSecondary
                     )
                 }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        "Tổng tồn",
-                        fontSize = 11.sp,
-                        color = CrudColors.TextSecondary
-                    )
-                    Text(
-                        "${product.totalStock} ${product.unit}",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp,
-                        color = CrudColors.Primary
-                    )
+                Surface(
+                    color = CrudColors.LightGreenBg,
+                    shape = CrudStyles.ItemCardShape
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                        horizontalAlignment = Alignment.End
+                    ) {
+                        Text("Tổng tồn", fontSize = 10.sp, color = CrudColors.TextSecondary)
+                        Text(
+                            "${product.totalStock} ${product.unit}",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                            color = CrudColors.Primary
+                        )
+                    }
                 }
             }
 
@@ -260,9 +357,10 @@ private fun ThresholdProductCard(
                     Spacer(Modifier.height(4.dp))
                     OutlinedTextField(
                         value = minInput,
-                        onValueChange = { minInput = it },
+                        onValueChange = { if (canEdit) minInput = it },
                         modifier = Modifier.fillMaxWidth(),
                         placeholder = { Text("0") },
+                        readOnly = !canEdit,
                         singleLine = true,
                         isError = minError != null,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -293,9 +391,10 @@ private fun ThresholdProductCard(
                     Spacer(Modifier.height(4.dp))
                     OutlinedTextField(
                         value = maxInput,
-                        onValueChange = { maxInput = it },
+                        onValueChange = { if (canEdit) maxInput = it },
                         modifier = Modifier.fillMaxWidth(),
                         placeholder = { Text("1000") },
+                        readOnly = !canEdit,
                         singleLine = true,
                         isError = maxError != null,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -316,43 +415,55 @@ private fun ThresholdProductCard(
                 }
             }
 
-            // Action buttons
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TextButton(
-                    onClick = {
-                        minInput = product.minStock.toString()
-                        maxInput = product.maxStock.toString()
-                    },
-                    enabled = hasChanges && !isSaving
+            if (canEdit) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Hủy")
-                }
-                Spacer(Modifier.width(8.dp))
-                Button(
-                    onClick = {
-                        if (isValid && minValue != null && maxValue != null) {
-                            isSaving = true
-                            onSave(minValue, maxValue)
-                        }
-                    },
-                    enabled = isValid && hasChanges && !isSaving,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = CrudColors.Primary
-                    )
-                ) {
-                    if (isSaving) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            color = Color.White,
-                            strokeWidth = 2.dp
-                        )
-                    } else {
-                        Text("Lưu ngưỡng")
+                    TextButton(
+                        onClick = {
+                            minInput = product.minStock.toString()
+                            maxInput = product.maxStock.toString()
+                        },
+                        enabled = hasChanges && !isSaving
+                    ) {
+                        Text("Hủy")
                     }
+                    Spacer(Modifier.width(8.dp))
+                    Button(
+                        onClick = {
+                            if (isValid && minValue != null && maxValue != null) {
+                                isSaving = true
+                                onSave(
+                                    minValue,
+                                    maxValue,
+                                    { isSaving = false },
+                                    { message ->
+                                        isSaving = false
+                                        saveError = message
+                                    }
+                                )
+                            }
+                        },
+                        enabled = isValid && hasChanges && !isSaving,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = CrudColors.Primary
+                        )
+                    ) {
+                        if (isSaving) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                color = Color.White,
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Text("Lưu ngưỡng")
+                        }
+                    }
+                }
+                saveError?.let {
+                    Text(it, color = CrudColors.DangerAction, fontSize = 12.sp)
                 }
             }
         }

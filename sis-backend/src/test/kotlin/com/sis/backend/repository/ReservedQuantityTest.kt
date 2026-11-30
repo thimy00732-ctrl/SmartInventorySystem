@@ -5,6 +5,7 @@ import com.sis.backend.fixture.InventoryFixture
 import org.junit.jupiter.api.*
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Tag
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
@@ -15,6 +16,7 @@ import kotlin.test.assertNotNull
  * Test UC31: concurrent updates trên reserved_quantity.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+@Tag("database")
 class ReservedQuantityTest {
     
     private lateinit var dataSource: DataSource

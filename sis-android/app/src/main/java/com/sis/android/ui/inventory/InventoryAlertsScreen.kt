@@ -1,24 +1,31 @@
 package com.sis.android.ui.inventory
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sis.android.data.model.LowStockAlert
 import com.sis.android.data.model.OverStockAlert
+import com.sis.android.data.model.CategoryOption
+import com.sis.android.data.model.SupplierOption
 import com.sis.android.ui.components.display.AppCard
 import com.sis.android.ui.components.display.Pagination
 import com.sis.android.ui.components.layout.AppHeader
 import com.sis.android.ui.theme.Dimens
 import com.sis.android.ui.theme.color.CrudColors
+import com.sis.android.ui.theme.style.CrudStyles
 import com.sis.android.ui.viewmodel.AlertUiState
 import com.sis.android.ui.viewmodel.InventoryViewModel
 
@@ -34,13 +41,26 @@ fun InventoryAlertsScreen(
     onGoToThresholds: () -> Unit
 ) {
     val alertUiState by viewModel.alertUiState.collectAsState()
+    val alertFilters by viewModel.alertFilters.collectAsState()
+    val filterOptions by viewModel.filterOptions.collectAsState()
     
     var selectedTab by remember { mutableStateOf(0) } // 0=Low, 1=Over
+    var showFilterSheet by remember { mutableStateOf(false) }
+    var keyword by remember { mutableStateOf(alertFilters.keyword.orEmpty()) }
+    var categoryId by remember { mutableStateOf(alertFilters.categoryId) }
+    var supplierId by remember { mutableStateOf(alertFilters.supplierId) }
     
     // Client-side pagination state
     var currentLowStockPage by remember { mutableStateOf(1) }
     var currentOverStockPage by remember { mutableStateOf(1) }
     val pageSize = 10
+    LaunchedEffect(alertFilters) {
+        keyword = alertFilters.keyword.orEmpty()
+        categoryId = alertFilters.categoryId
+        supplierId = alertFilters.supplierId
+        currentLowStockPage = 1
+        currentOverStockPage = 1
+    }
 
     // Load alerts on first composition
     LaunchedEffect(Unit) {
@@ -59,6 +79,9 @@ fun InventoryAlertsScreen(
                 title = "Cảnh báo tồn kho",
                 subtitle = "Theo dõi sản phẩm tồn thấp và vượt mức",
                 actions = {
+                    IconButton(onClick = { showFilterSheet = true }) {
+                        Icon(Icons.Default.Tune, contentDescription = "Lọc cảnh báo", tint = Color.White)
+                    }
                     if (canManageThresholds) {
                         TextButton(onClick = onGoToThresholds) {
                             Text("Ngưỡng", color = Color.White, fontSize = 13.sp)
@@ -82,39 +105,26 @@ fun InventoryAlertsScreen(
                         state.summary?.let { summary ->
                             Card(
                                 colors = CardDefaults.cardColors(containerColor = Color.White),
-                                shape = MaterialTheme.shapes.medium
+                                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                                border = BorderStroke(1.dp, CrudColors.BorderColor),
+                                shape = CrudStyles.CardShape
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth().padding(16.dp),
-                                    horizontalArrangement = Arrangement.SpaceAround
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text(
-                                            "${summary.lowStockCount}",
-                                            fontSize = 24.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = CrudColors.WarnText
-                                        )
-                                        Text("Tồn thấp", fontSize = 12.sp, color = CrudColors.TextSecondary)
-                                    }
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text(
-                                            "${summary.outOfStockCount}",
-                                            fontSize = 24.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = CrudColors.DangerAction
-                                        )
-                                        Text("Hết hàng", fontSize = 12.sp, color = CrudColors.TextSecondary)
-                                    }
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text(
-                                            "${summary.overStockCount}",
-                                            fontSize = 24.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = CrudColors.Primary
-                                        )
-                                        Text("Vượt mức", fontSize = 12.sp, color = CrudColors.TextSecondary)
-                                    }
+                                    AlertSummaryMetric(
+                                        "Tồn thấp", summary.lowStockCount, CrudColors.WarnText,
+                                        CrudColors.WarnBg, Modifier.weight(1f)
+                                    )
+                                    AlertSummaryMetric(
+                                        "Hết hàng", summary.outOfStockCount, CrudColors.DangerAction,
+                                        CrudColors.DangerAction.copy(alpha = 0.1f), Modifier.weight(1f)
+                                    )
+                                    AlertSummaryMetric(
+                                        "Vượt mức", summary.overStockCount, CrudColors.Primary,
+                                        CrudColors.Primary.copy(alpha = 0.1f), Modifier.weight(1f)
+                                    )
                                 }
                             }
                         }
@@ -267,13 +277,54 @@ fun InventoryAlertsScreen(
             }
         }
     }
+
+    if (showFilterSheet) {
+        AlertFilterBottomSheet(
+            categories = filterOptions?.categories.orEmpty(),
+            suppliers = filterOptions?.suppliers.orEmpty(),
+            initialKeyword = keyword,
+            initialCategoryId = categoryId,
+            initialSupplierId = supplierId,
+            onApply = { appliedKeyword, appliedCategoryId, appliedSupplierId ->
+                keyword = appliedKeyword
+                categoryId = appliedCategoryId
+                supplierId = appliedSupplierId
+                currentLowStockPage = 1
+                currentOverStockPage = 1
+                viewModel.applyAlertFilters(appliedCategoryId, appliedSupplierId, appliedKeyword)
+                showFilterSheet = false
+            },
+            onDismiss = { showFilterSheet = false }
+        )
+    }
+}
+
+@Composable
+private fun AlertSummaryMetric(
+    label: String,
+    count: Int,
+    color: Color,
+    background: Color,
+    modifier: Modifier = Modifier
+) {
+    Surface(modifier = modifier, color = background, shape = CrudStyles.ItemCardShape) {
+        Column(
+            Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text("$count", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = color)
+            Text(label, fontSize = 11.sp, color = CrudColors.TextSecondary, maxLines = 1)
+        }
+    }
 }
 
 @Composable
 private fun LowStockAlertCard(alert: LowStockAlert) {
     Card(
         colors = CardDefaults.cardColors(containerColor = Color.White),
-        shape = MaterialTheme.shapes.medium
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        border = BorderStroke(1.dp, CrudColors.BorderColor),
+        shape = CrudStyles.CardShape
     ) {
         Column(
             modifier = Modifier
@@ -303,7 +354,7 @@ private fun LowStockAlertCard(alert: LowStockAlert) {
                         CrudColors.DangerAction.copy(alpha = 0.1f)
                     else 
                         CrudColors.WarnBg,
-                    shape = MaterialTheme.shapes.small
+                    shape = RoundedCornerShape(50)
                 ) {
                     Text(
                         if (alert.totalStock == 0) "Hết hàng" else "Tồn thấp",
@@ -322,9 +373,9 @@ private fun LowStockAlertCard(alert: LowStockAlert) {
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text("Tồn hiện tại", fontSize = 11.sp, color = CrudColors.TextSecondary)
                     Text(
                         "${alert.totalStock} ${alert.unit}",
@@ -333,7 +384,7 @@ private fun LowStockAlertCard(alert: LowStockAlert) {
                         color = if (alert.totalStock == 0) CrudColors.DangerAction else CrudColors.TextPrimary
                     )
                 }
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text("Tồn tối thiểu", fontSize = 11.sp, color = CrudColors.TextSecondary)
                     Text(
                         "${alert.minStock} ${alert.unit}",
@@ -341,7 +392,7 @@ private fun LowStockAlertCard(alert: LowStockAlert) {
                         fontSize = 14.sp
                     )
                 }
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text("Số lượng thiếu", fontSize = 11.sp, color = CrudColors.TextSecondary)
                     Text(
                         "${alert.missingQuantity} ${alert.unit}",
@@ -372,7 +423,9 @@ private fun LowStockAlertCard(alert: LowStockAlert) {
 private fun OverStockAlertCard(alert: OverStockAlert) {
     Card(
         colors = CardDefaults.cardColors(containerColor = Color.White),
-        shape = MaterialTheme.shapes.medium
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        border = BorderStroke(1.dp, CrudColors.BorderColor),
+        shape = CrudStyles.CardShape
     ) {
         Column(
             modifier = Modifier
@@ -397,9 +450,10 @@ private fun OverStockAlertCard(alert: OverStockAlert) {
                         color = CrudColors.TextSecondary
                     )
                 }
+
                 Surface(
                     color = CrudColors.Primary.copy(alpha = 0.1f),
-                    shape = MaterialTheme.shapes.small
+                    shape = RoundedCornerShape(50)
                 ) {
                     Text(
                         "Vượt mức",
@@ -415,9 +469,9 @@ private fun OverStockAlertCard(alert: OverStockAlert) {
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text("Tồn hiện tại", fontSize = 11.sp, color = CrudColors.TextSecondary)
                     Text(
                         "${alert.totalStock} ${alert.unit}",
@@ -426,7 +480,7 @@ private fun OverStockAlertCard(alert: OverStockAlert) {
                         color = CrudColors.Primary
                     )
                 }
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text("Tồn tối đa", fontSize = 11.sp, color = CrudColors.TextSecondary)
                     Text(
                         "${alert.maxStock} ${alert.unit}",
@@ -434,7 +488,7 @@ private fun OverStockAlertCard(alert: OverStockAlert) {
                         fontSize = 14.sp
                     )
                 }
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text("Số lượng vượt", fontSize = 11.sp, color = CrudColors.TextSecondary)
                     Text(
                         "${alert.excessQuantity} ${alert.unit}",
@@ -455,6 +509,116 @@ private fun OverStockAlertCard(alert: OverStockAlert) {
                         .fillMaxWidth()
                         .background(CrudColors.Primary.copy(alpha = 0.1f))
                         .padding(8.dp)
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AlertFilterBottomSheet(
+    categories: List<CategoryOption>,
+    suppliers: List<SupplierOption>,
+    initialKeyword: String,
+    initialCategoryId: Long?,
+    initialSupplierId: Long?,
+    onApply: (keyword: String, categoryId: Long?, supplierId: Long?) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var keyword by remember { mutableStateOf(initialKeyword) }
+    var categoryId by remember { mutableStateOf(initialCategoryId) }
+    var supplierId by remember { mutableStateOf(initialSupplierId) }
+
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Color.White) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text("Lọc cảnh báo", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            OutlinedTextField(
+                value = keyword,
+                onValueChange = { keyword = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("SKU hoặc tên sản phẩm") },
+                singleLine = true,
+                shape = com.sis.android.ui.theme.style.CrudStyles.InputShape
+            )
+            AlertFilterDropdown(
+                label = "Danh mục",
+                selectedId = categoryId,
+                allLabel = "Tất cả danh mục",
+                options = categories,
+                id = { it.categoryId },
+                name = { it.categoryName },
+                onSelect = { categoryId = it }
+            )
+            AlertFilterDropdown(
+                label = "Nhà cung cấp",
+                selectedId = supplierId,
+                allLabel = "Tất cả nhà cung cấp",
+                options = suppliers,
+                id = { it.supplierId },
+                name = { it.supplierName },
+                onSelect = { supplierId = it }
+            )
+            Text(
+                "Nhà cung cấp chỉ áp dụng cho cảnh báo tồn thấp; cảnh báo vượt mức lọc theo danh mục và từ khóa.",
+                color = CrudColors.TextSecondary,
+                fontSize = 12.sp
+            )
+            Button(
+                onClick = { onApply(keyword, categoryId, supplierId) },
+                modifier = Modifier.fillMaxWidth(),
+                shape = com.sis.android.ui.theme.style.CrudStyles.ButtonShape,
+                colors = ButtonDefaults.buttonColors(containerColor = CrudColors.Primary)
+            ) {
+                Text("Áp dụng", color = Color.White)
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun <T> AlertFilterDropdown(
+    label: String,
+    selectedId: Long?,
+    allLabel: String,
+    options: List<T>,
+    id: (T) -> Long,
+    name: (T) -> String,
+    onSelect: (Long?) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val selectedLabel = options.firstOrNull { id(it) == selectedId }?.let(name) ?: allLabel
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = { expanded = !expanded }
+    ) {
+        OutlinedTextField(
+            value = selectedLabel,
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(label) },
+            modifier = Modifier.fillMaxWidth().menuAnchor(),
+            shape = com.sis.android.ui.theme.style.CrudStyles.InputShape
+        )
+        ExposedDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false }
+        ) {
+            DropdownMenuItem(
+                text = { Text(allLabel) },
+                onClick = { onSelect(null); expanded = false }
+            )
+            options.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(name(option)) },
+                    onClick = { onSelect(id(option)); expanded = false }
                 )
             }
         }

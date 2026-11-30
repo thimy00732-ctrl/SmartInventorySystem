@@ -619,7 +619,7 @@ private fun buildNavigationItems(currentUser: User?): List<NavigationItem> {
         ),
         
         // 4. Quản lý tồn kho
-        // UC29-UC38: Xem tồn kho, sổ kho - Cả hai role
+        // UC29-UC38: Xem tồn kho, sổ kho, lịch sử biến động - Cả hai role
         // UC39: Tính giá trị tồn kho - CHỈ ADMIN
         NavigationItem(
             id = "inventory",
@@ -642,11 +642,17 @@ private fun buildNavigationItems(currentUser: User?): List<NavigationItem> {
                     badge = BadgeInfo(count = 12, color = CrudColors.WarnText)
                 ))
                 
-                // UC36-37: Sổ ghi nhận tồn kho - Cả hai role
+                // UC36: Sổ ghi nhận tồn kho - Cả hai role
                 add(NavigationChild(
                     id = "inventory_ledger",
                     title = "Sổ ghi nhận",
                     route = "inventory/ledger"
+                ))
+
+                add(NavigationChild(
+                    id = "inventory_transactions",
+                    title = "Lịch sử biến động",
+                    route = "inventory/transactions"
                 ))
                 
                 // UC39: Định giá tồn kho - CHỈ ADMIN
@@ -658,14 +664,12 @@ private fun buildNavigationItems(currentUser: User?): List<NavigationItem> {
                     ))
                 }
                 
-                // UC33: Thiết lập ngưỡng tồn kho - CHỈ ADMIN
-                if (isAdmin) {
-                    add(NavigationChild(
-                        id = "inventory_thresholds",
-                        title = "Ngưỡng tồn kho",
-                        route = "inventory/thresholds"
-                    ))
-                }
+                // UC33: Xem ngưỡng tồn kho - Cả hai role; chỉ ADMIN được chỉnh sửa
+                add(NavigationChild(
+                    id = "inventory_thresholds",
+                    title = "Ngưỡng tồn kho",
+                    route = "inventory/thresholds"
+                ))
             }
         ),
         

@@ -9,6 +9,7 @@ import com.sis.backend.repository.ProductRepository
 import com.sis.backend.repository.ThresholdRepository
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.*
+import org.junit.jupiter.api.Tag
 import javax.sql.DataSource
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -25,6 +26,7 @@ import kotlin.test.assertTrue
  * - Sản phẩm không tồn tại
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+@Tag("database")
 class ThresholdServiceTest {
     
     private lateinit var dataSource: DataSource
@@ -60,13 +62,41 @@ class ThresholdServiceTest {
         
         // Kiểm tra alertLevel được tính đúng
         val lowStock = result.find { it.sku == "LOW-STOCK-01" }
-        assertEquals("LOW_STOCK", lowStock?.alertLevel, "Sản phẩm tồn thấp phải có alertLevel=LOW_STOCK")
+        assertEquals("LOW", lowStock?.alertLevel, "Sản phẩm tồn thấp phải có alertLevel=LOW")
         
         val okStock = result.find { it.sku == "OK-STOCK-02" }
-        assertEquals("OK", okStock?.alertLevel, "Sản phẩm trong ngưỡng phải có alertLevel=OK")
+        assertEquals("NORMAL", okStock?.alertLevel, "Sản phẩm trong ngưỡng phải có alertLevel=NORMAL")
         
         val overStock = result.find { it.sku == "OVER-STOCK-03" }
-        assertEquals("OVER_STOCK", overStock?.alertLevel, "Sản phẩm vượt mức phải có alertLevel=OVER_STOCK")
+        assertEquals("OVER", overStock?.alertLevel, "Sản phẩm vượt mức phải có alertLevel=OVER")
+
+        assertEquals("OUT_OF_STOCK", result.find { it.sku == "NO-INV-05" }?.alertLevel)
+        assertEquals("NORMAL", result.find { it.sku == "EQUAL-MIN-06" }?.alertLevel)
+    }
+
+    @Test
+    fun `test get products with thresholds applies category and escaped keyword filters`() = runBlocking {
+        val filtered = thresholdService.getProductsWithThresholds(
+            categoryId = 10,
+            keyword = "LOW-STOCK"
+        )
+        val escapedWildcard = thresholdService.getProductsWithThresholds(keyword = "%")
+
+        assertEquals(listOf("LOW-STOCK-01"), filtered.map { it.sku })
+        assertTrue(escapedWildcard.isEmpty(), "Ký tự % phải được tìm như ký tự thường")
+    }
+
+    @Test
+    fun `test get products with thresholds paginates filtered results`() = runBlocking {
+        val page = thresholdService.getProductsWithThresholdsPage(
+            categoryId = 10,
+            page = 1,
+            size = 2
+        )
+
+        assertEquals(2, page.items.size)
+        assertTrue(page.totalItems >= 7)
+        assertTrue(page.totalPages >= 4)
     }
     
     @Test
@@ -79,9 +109,10 @@ class ThresholdServiceTest {
         val result = thresholdService.updateThresholds(101, request)
         
         assertEquals(101, result.productId, "Product ID phải khớp")
-        assertEquals("LOW-STOCK-01", result.sku, "SKU phải khớp")
         assertEquals(20, result.minStock, "minStock phải được cập nhật")
         assertEquals(300, result.maxStock, "maxStock phải được cập nhật")
+        assertEquals(30, result.totalStock)
+        assertEquals("NORMAL", result.alertLevel)
         
         // Verify trong DB
         val product = productRepository.findById(101)
@@ -151,5 +182,14 @@ class ThresholdServiceTest {
         
         assertTrue(exception.message?.contains("999999") == true,
             "Thông báo lỗi phải chứa ID sản phẩm")
+    }
+
+    @Test
+    fun `test update thresholds - sản phẩm ngừng hoạt động bị từ chối`() {
+        val request = UpdateThresholdRequest(minStock = 10, maxStock = 100)
+
+        assertFailsWith<InvalidThresholdException> {
+            runBlocking { thresholdService.updateThresholds(108, request) }
+        }
     }
 }

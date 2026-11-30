@@ -66,37 +66,33 @@ fun Route.inventoryRoutes(
         }
         
         /**
-         * Dropdown options cho filter (không cần auth - helper endpoint).
-         * 
-         * Response gồm:
-         * - warehouses: Danh sách kho
-         * - categories: Danh sách danh mục
-         * - suppliers: Danh sách nhà cung cấp
-         * - stockStatusOptions: Các trạng thái tồn
-         * - sortByOptions: Các cột sắp xếp
-         * - sortDirectionOptions: Chiều sắp xếp
+         * Dropdown options cho filter; chỉ role được xem tồn kho mới được truy cập.
+         *
+         * Response gồm kho, danh mục, nhà cung cấp và các lựa chọn lọc.
          */
-        get("/filter-options") {
-            try {
-                val warehouses = warehouseRepository.findAllActiveForDropdown()
-                val categories = categoryRepository.findAllActiveForDropdown()
-                val suppliers = supplierRepository.findAllActiveForDropdown()
+        requireRole(*RolePolicy.INVENTORY_LIST.toTypedArray()) {
+            get("/filter-options") {
+                try {
+                    val warehouses = warehouseRepository.findAllActiveForDropdown()
+                    val categories = categoryRepository.findAllActiveForDropdown()
+                    val suppliers = supplierRepository.findAllActiveForDropdown()
 
-                val response = InventoryFilterOptions(
-                    warehouses = warehouses,
-                    categories = categories,
-                    suppliers = suppliers,
-                    stockStatusOptions = StockStatusOption.all(),
-                    sortByOptions = InventorySortOption.all(),
-                    sortDirectionOptions = SortDirectionOption.all()
-                )
+                    val response = InventoryFilterOptions(
+                        warehouses = warehouses,
+                        categories = categories,
+                        suppliers = suppliers,
+                        stockStatusOptions = StockStatusOption.all(),
+                        sortByOptions = InventorySortOption.all(),
+                        sortDirectionOptions = SortDirectionOption.all()
+                    )
 
-                call.respond(HttpStatusCode.OK, response)
-            } catch (exception: Exception) {
-                call.respond(
-                    HttpStatusCode.InternalServerError,
-                    mapOf("error" to "Lỗi khi lấy filter options: ${exception.message}")
-                )
+                    call.respond(HttpStatusCode.OK, response)
+                } catch (exception: Exception) {
+                    call.respond(
+                        HttpStatusCode.InternalServerError,
+                        mapOf("error" to "Lỗi khi lấy filter options: ${exception.message}")
+                    )
+                }
             }
         }
     }

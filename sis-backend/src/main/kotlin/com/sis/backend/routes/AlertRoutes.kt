@@ -17,18 +17,28 @@ import io.ktor.server.routing.route
 fun Route.alertRoutes(
     alertController: AlertController
 ) {
-    route("/api/alerts") {
+    listOf("/api/inventory/alerts", "/api/alerts").forEach { prefix ->
+        route(prefix) {
         
         /**
          * UC34: Lấy danh sách sản phẩm có tồn kho thấp.
          * 
-         * GET /api/alerts/low-stock
+         * GET /api/inventory/alerts/low-stock
          * 
          * ADMIN và STAFF đều được xem (RolePolicy.ALERTS_LOW_STOCK).
          */
         requireRole(*RolePolicy.ALERTS_LOW_STOCK.toTypedArray()) {
             get("/low-stock") {
-                val result = alertController.getLowStockAlerts()
+                val categoryId = call.request.queryParameters["categoryId"]?.toLongOrNull()
+                    ?: call.request.queryParameters["categoryId"]?.let {
+                        throw IllegalArgumentException("categoryId không hợp lệ")
+                    }
+                val supplierId = call.request.queryParameters["supplierId"]?.toLongOrNull()
+                    ?: call.request.queryParameters["supplierId"]?.let {
+                        throw IllegalArgumentException("supplierId không hợp lệ")
+                    }
+                val keyword = call.request.queryParameters["keyword"]?.takeIf { it.isNotBlank() }
+                val result = alertController.getLowStockAlerts(categoryId, supplierId, keyword)
                 call.respond(HttpStatusCode.OK, result)
             }
         }
@@ -36,13 +46,18 @@ fun Route.alertRoutes(
         /**
          * UC35: Lấy danh sách sản phẩm có tồn kho vượt mức.
          * 
-         * GET /api/alerts/over-stock
+         * GET /api/inventory/alerts/over-stock
          * 
          * ADMIN và STAFF đều được xem (RolePolicy.ALERTS_OVER_STOCK).
          */
         requireRole(*RolePolicy.ALERTS_OVER_STOCK.toTypedArray()) {
             get("/over-stock") {
-                val result = alertController.getOverStockAlerts()
+                val categoryId = call.request.queryParameters["categoryId"]?.toLongOrNull()
+                    ?: call.request.queryParameters["categoryId"]?.let {
+                        throw IllegalArgumentException("categoryId không hợp lệ")
+                    }
+                val keyword = call.request.queryParameters["keyword"]?.takeIf { it.isNotBlank() }
+                val result = alertController.getOverStockAlerts(categoryId, keyword)
                 call.respond(HttpStatusCode.OK, result)
             }
         }
@@ -50,15 +65,25 @@ fun Route.alertRoutes(
         /**
          * UC35: Lấy tổng quan cảnh báo.
          * 
-         * GET /api/alerts/summary
+         * GET /api/inventory/alerts/summary
          * 
          * ADMIN và STAFF đều được xem (RolePolicy.ALERTS_SUMMARY).
          */
         requireRole(*RolePolicy.ALERTS_SUMMARY.toTypedArray()) {
             get("/summary") {
-                val result = alertController.getAlertSummary()
+                val categoryId = call.request.queryParameters["categoryId"]?.toLongOrNull()
+                    ?: call.request.queryParameters["categoryId"]?.let {
+                        throw IllegalArgumentException("categoryId không hợp lệ")
+                    }
+                val supplierId = call.request.queryParameters["supplierId"]?.toLongOrNull()
+                    ?: call.request.queryParameters["supplierId"]?.let {
+                        throw IllegalArgumentException("supplierId không hợp lệ")
+                    }
+                val keyword = call.request.queryParameters["keyword"]?.takeIf { it.isNotBlank() }
+                val result = alertController.getAlertSummary(categoryId, supplierId, keyword)
                 call.respond(HttpStatusCode.OK, result)
             }
+        }
         }
     }
 }

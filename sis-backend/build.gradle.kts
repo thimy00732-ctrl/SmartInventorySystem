@@ -63,5 +63,18 @@ tasks.withType<JavaCompile>().configureEach {
 }
 
 tasks.test {
-    useJUnitPlatform()
+    useJUnitPlatform {
+        excludeTags("database")
+    }
+}
+
+val integrationTest by tasks.registering(org.gradle.api.tasks.testing.Test::class) {
+    description = "Runs tests that connect to the isolated warehouse_test database."
+    group = "verification"
+    testClassesDirs = sourceSets["test"].output.classesDirs
+    classpath = sourceSets["test"].runtimeClasspath
+    useJUnitPlatform {
+        includeTags("database")
+    }
+    shouldRunAfter(tasks.test)
 }

@@ -12,13 +12,21 @@ import com.sis.android.data.model.ProductFilterOptions
 import com.sis.android.data.model.Supplier
 import com.sis.android.data.model.InventoryPageResponse
 import com.sis.android.data.model.InventoryItem
+import com.sis.android.data.model.InventoryDetailResponse
+import com.sis.android.data.model.InventoryByProductResponse
+import com.sis.android.data.model.ReservedQuantityResponse
 import com.sis.android.data.model.LowStockAlert
 import com.sis.android.data.model.OverStockAlert
 import com.sis.android.data.model.AlertSummary
 import com.sis.android.data.model.ThresholdProduct
+import com.sis.android.data.model.ThresholdPageResponse
+import com.sis.android.data.model.UpdateThresholdResponse
 import com.sis.android.data.model.UpdateThresholdRequest
 import com.sis.android.data.model.StockLedgerResponse
 import com.sis.android.data.model.ValuationResponse
+import com.sis.android.data.model.TransactionDetail
+import com.sis.android.data.model.TransactionMovementsPage
+import com.sis.android.data.model.ValuationSummary
 import retrofit2.http.*
 import retrofit2.Response
 
@@ -278,42 +286,57 @@ interface ApiService {
     @GET("api/inventory/{id}")
     suspend fun getInventoryDetail(
         @Path("id") inventoryId: Long
-    ): InventoryItem
+    ): InventoryDetailResponse
 
     @GET("api/inventory/by-product/{productId}")
     suspend fun getInventoryByProduct(
         @Path("productId") productId: Long
-    ): List<InventoryItem>
+    ): InventoryByProductResponse
 
     @PATCH("api/inventory/{id}/reserved")
     suspend fun updateReservedQuantity(
         @Path("id") inventoryId: Long,
         @Body request: Map<String, Int>
-    ): InventoryItem
+    ): ReservedQuantityResponse
 
     // ========== ALERTS (UC34-UC35) ==========
     
-    @GET("api/alerts/low-stock")
-    suspend fun getLowStockAlerts(): List<LowStockAlert>
+    @GET("api/inventory/alerts/low-stock")
+    suspend fun getLowStockAlerts(
+        @Query("categoryId") categoryId: Long? = null,
+        @Query("supplierId") supplierId: Long? = null,
+        @Query("keyword") keyword: String? = null
+    ): List<LowStockAlert>
 
-    @GET("api/alerts/over-stock")
-    suspend fun getOverStockAlerts(): List<OverStockAlert>
+    @GET("api/inventory/alerts/over-stock")
+    suspend fun getOverStockAlerts(
+        @Query("categoryId") categoryId: Long? = null,
+        @Query("keyword") keyword: String? = null
+    ): List<OverStockAlert>
 
-    @GET("api/alerts/summary")
-    suspend fun getAlertSummary(): AlertSummary
+    @GET("api/inventory/alerts/summary")
+    suspend fun getAlertSummary(
+        @Query("categoryId") categoryId: Long? = null,
+        @Query("supplierId") supplierId: Long? = null,
+        @Query("keyword") keyword: String? = null
+    ): AlertSummary
 
     // ========== THRESHOLDS (UC33) ==========
     
     @GET("api/products/thresholds")
     suspend fun getProductThresholds(
-        @Query("warehouseId") warehouseId: Long? = null
-    ): List<ThresholdProduct>
+        @Query("warehouseId") warehouseId: Long? = null,
+        @Query("categoryId") categoryId: Long? = null,
+        @Query("keyword") keyword: String? = null,
+        @Query("page") page: Int = 1,
+        @Query("size") size: Int = 10
+    ): ThresholdPageResponse
 
     @PATCH("api/products/{id}/thresholds")
     suspend fun updateProductThresholds(
         @Path("id") productId: Long,
         @Body request: UpdateThresholdRequest
-    ): ThresholdProduct
+    ): UpdateThresholdResponse
 
     // ========== STOCK LEDGER (UC36) ==========
     
@@ -338,4 +361,32 @@ interface ApiService {
         @Query("page") page: Int = 1,
         @Query("size") size: Int = 10
     ): ValuationResponse
+
+    @GET("api/inventory/valuation/summary")
+    suspend fun getValuationSummary(
+        @Query("warehouseId") warehouseId: Long? = null,
+        @Query("categoryId") categoryId: Long? = null
+    ): ValuationSummary
+
+    // ========== TRANSACTIONS (UC37-UC38) ==========
+
+    @GET("api/transactions/movements")
+    suspend fun getTransactionMovements(
+        @Query("productId") productId: Long? = null,
+        @Query("warehouseId") warehouseId: Long? = null,
+        @Query("type") type: String? = null,
+        @Query("status") status: String? = null,
+        @Query("userId") userId: Long? = null,
+        @Query("fromDate") fromDate: String? = null,
+        @Query("toDate") toDate: String? = null,
+        @Query("sortBy") sortBy: String = "txTime",
+        @Query("sortDir") sortDir: String = "DESC",
+        @Query("page") page: Int = 1,
+        @Query("size") size: Int = 10
+    ): TransactionMovementsPage
+
+    @GET("api/transactions/{id}")
+    suspend fun getTransactionDetail(
+        @Path("id") transactionId: Long
+    ): TransactionDetail
 }

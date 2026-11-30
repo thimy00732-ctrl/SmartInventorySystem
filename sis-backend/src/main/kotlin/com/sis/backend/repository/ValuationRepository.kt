@@ -155,8 +155,8 @@ class ValuationRepository(
         }
         
         keyword?.trim()?.takeIf { it.isNotBlank() }?.let {
-            conditions.add("(p.sku LIKE ? OR p.product_name LIKE ?)")
-            val searchValue = "%$it%"
+            conditions.add("(p.sku LIKE ? ESCAPE '!' OR p.product_name LIKE ? ESCAPE '!')")
+            val searchValue = "%${it.replace("!", "!!").replace("%", "!%").replace("_", "!_")}%"
             parameters.add(searchValue)
             parameters.add(searchValue)
         }

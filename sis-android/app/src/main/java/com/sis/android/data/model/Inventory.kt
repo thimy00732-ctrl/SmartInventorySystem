@@ -62,6 +62,49 @@ data class InventoryProductDetails(
     val costPrice: BigDecimal = BigDecimal.ZERO
 )
 
+data class InventoryDetailResponse(
+    @SerializedName("inventoryId", alternate = ["inventory_id"]) val inventoryId: Long,
+    @SerializedName("batchCode", alternate = ["batch_code"]) val batchCode: String?,
+    @SerializedName("noBatch", alternate = ["no_batch"]) val noBatch: Boolean,
+    @SerializedName("manufactureDate", alternate = ["manufacture_date"]) val manufactureDate: String?,
+    @SerializedName("expiryDate", alternate = ["expiry_date"]) val expiryDate: String?,
+    @SerializedName("expiryStatus", alternate = ["expiry_status"]) val expiryStatus: String,
+    @SerializedName("stockQuantity", alternate = ["stock_quantity"]) val stockQuantity: Int,
+    @SerializedName("reservedQuantity", alternate = ["reserved_quantity"]) val reservedQuantity: Int,
+    @SerializedName("availableQuantity", alternate = ["available_quantity"]) val availableQuantity: Int,
+    @SerializedName("updatedAt", alternate = ["updated_at"]) val updatedAt: String,
+    @SerializedName("warehouseId", alternate = ["warehouse_id"]) val warehouseId: Long,
+    @SerializedName("warehouseName", alternate = ["warehouse_name"]) val warehouseName: String,
+    @SerializedName("productId", alternate = ["product_id"]) val productId: Long,
+    @SerializedName("sku") val sku: String,
+    @SerializedName("barcode") val barcode: String?,
+    @SerializedName("productName", alternate = ["product_name"]) val productName: String,
+    @SerializedName("imageUrl", alternate = ["image_url"]) val imageUrl: String?,
+    @SerializedName("unit") val unit: String,
+    @SerializedName("minStock", alternate = ["min_stock"]) val minStock: Int,
+    @SerializedName("maxStock", alternate = ["max_stock"]) val maxStock: Int,
+    @SerializedName("isActive", alternate = ["is_active"]) val isActive: Boolean,
+    @SerializedName("categoryId", alternate = ["category_id"]) val categoryId: Long?,
+    @SerializedName("categoryName", alternate = ["category_name"]) val categoryName: String?,
+    @SerializedName("supplierId", alternate = ["supplier_id"]) val supplierId: Long?,
+    @SerializedName("supplierName", alternate = ["supplier_name"]) val supplierName: String?
+)
+
+data class InventoryByProductResponse(
+    @SerializedName("items") val items: List<InventoryItem>,
+    @SerializedName("totalStock", alternate = ["total_stock"]) val totalStock: Int,
+    @SerializedName("totalReserved", alternate = ["total_reserved"]) val totalReserved: Int,
+    @SerializedName("totalAvailable", alternate = ["total_available"]) val totalAvailable: Int
+)
+
+data class ReservedQuantityResponse(
+    @SerializedName("inventoryId", alternate = ["inventory_id"]) val inventoryId: Long,
+    @SerializedName("stockQuantity", alternate = ["stock_quantity"]) val stockQuantity: Int,
+    @SerializedName("reservedQuantity", alternate = ["reserved_quantity"]) val reservedQuantity: Int,
+    @SerializedName("availableQuantity", alternate = ["available_quantity"]) val availableQuantity: Int,
+    @SerializedName("updatedAt", alternate = ["updated_at"]) val updatedAt: String
+)
+
 /*
  * Dòng tổng hợp theo sản phẩm dùng cho thiết lập ngưỡng và cảnh báo tồn kho.
  */
@@ -149,12 +192,28 @@ data class ThresholdProduct(
     @SerializedName("totalAvailable", alternate = ["total_available"]) val totalAvailable: Int,
     @SerializedName("minStock", alternate = ["min_stock"]) val minStock: Int,
     @SerializedName("maxStock", alternate = ["max_stock"]) val maxStock: Int,
-    @SerializedName("alertLevel", alternate = ["alert_level"]) val alertLevel: String // LOW_STOCK, OVER_STOCK, OK
+    @SerializedName("alertLevel", alternate = ["alert_level"]) val alertLevel: String // OUT_OF_STOCK, LOW, OVER, NORMAL
+)
+
+data class ThresholdPageResponse(
+    @SerializedName("items") val items: List<ThresholdProduct>,
+    @SerializedName("page") val page: Int,
+    @SerializedName("size") val size: Int,
+    @SerializedName("totalItems", alternate = ["total_items"]) val totalItems: Long,
+    @SerializedName("totalPages", alternate = ["total_pages"]) val totalPages: Int
 )
 
 data class UpdateThresholdRequest(
     @SerializedName("minStock") val minStock: Int,
     @SerializedName("maxStock") val maxStock: Int
+)
+
+data class UpdateThresholdResponse(
+    @SerializedName("productId") val productId: Long,
+    @SerializedName("minStock") val minStock: Int,
+    @SerializedName("maxStock") val maxStock: Int,
+    @SerializedName("totalStock") val totalStock: Int,
+    @SerializedName("alertLevel") val alertLevel: String
 )
 
 /*
@@ -176,8 +235,20 @@ data class StockLedgerEntry(
     @SerializedName("closingQty", alternate = ["closing_qty"]) val closingQty: BigDecimal
 )
 
+data class StockLedgerTotal(
+    @SerializedName("openingQty", alternate = ["opening_qty"]) val openingQty: BigDecimal,
+    @SerializedName("importQty", alternate = ["import_qty"]) val importQty: BigDecimal,
+    @SerializedName("exportQty", alternate = ["export_qty"]) val exportQty: BigDecimal,
+    @SerializedName("transferInQty", alternate = ["transfer_in_qty"]) val transferInQty: BigDecimal,
+    @SerializedName("transferOutQty", alternate = ["transfer_out_qty"]) val transferOutQty: BigDecimal,
+    @SerializedName("adjustNet", alternate = ["adjust_net"]) val adjustNet: BigDecimal,
+    @SerializedName("closingQty", alternate = ["closing_qty"]) val closingQty: BigDecimal
+)
+
 data class StockLedgerResponse(
     @SerializedName("items") val items: List<StockLedgerEntry>,
+    @SerializedName("total") val total: StockLedgerTotal,
+    @SerializedName("note") val note: String? = null,
     @SerializedName("page") val page: Int,
     @SerializedName("size") val size: Int,
     @SerializedName("totalItems", alternate = ["total_items"]) val totalItems: Long,
@@ -201,7 +272,15 @@ data class ValuationDetail(
 data class ValuationSummary(
     @SerializedName("totalValue", alternate = ["total_value"]) val totalValue: BigDecimal,
     @SerializedName("totalQuantity", alternate = ["total_quantity"]) val totalQuantity: Int,
-    @SerializedName("productCount", alternate = ["product_count"]) val productCount: Int
+    @SerializedName("productCount", alternate = ["product_count"]) val productCount: Int,
+    @SerializedName("warehouses") val warehouses: List<WarehouseValuation> = emptyList()
+)
+
+data class WarehouseValuation(
+    @SerializedName("warehouseId", alternate = ["warehouse_id"]) val warehouseId: Long,
+    @SerializedName("warehouseName", alternate = ["warehouse_name"]) val warehouseName: String,
+    @SerializedName("totalValue", alternate = ["total_value"]) val totalValue: BigDecimal,
+    @SerializedName("totalQuantity", alternate = ["total_quantity"]) val totalQuantity: Int
 )
 
 data class ValuationResponse(

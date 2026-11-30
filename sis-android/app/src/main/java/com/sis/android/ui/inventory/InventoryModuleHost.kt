@@ -12,6 +12,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sis.android.data.remote.ApiService
 import com.sis.android.data.repository.InventoryRepository
 import com.sis.android.ui.viewmodel.InventoryViewModel
+import com.sis.android.ui.transactions.TransactionDetailScreen
+import com.sis.android.ui.transactions.TransactionListScreen
 
 /**
  * Điều phối navigation cho Inventory Module
@@ -26,6 +28,7 @@ fun InventoryModuleHost(
     userRole: InventoryUserRole = InventoryUserRole.WAREHOUSE_STAFF,
     apiService: ApiService,
     initialScreen: String? = null,
+    onReturnToInventoryList: () -> Unit,
     onMenuClick: () -> Unit
 ) {
     // Create ViewModel
@@ -36,6 +39,11 @@ fun InventoryModuleHost(
     )
     
     var currentScreen by remember { mutableStateOf(InventoryModuleScreen.LIST) }
+    var selectedTransactionId by remember { mutableStateOf<Long?>(null) }
+    val returnToInventoryList = {
+        currentScreen = InventoryModuleScreen.LIST
+        onReturnToInventoryList()
+    }
     
     // Listen to initialScreen changes from navigation drawer
     LaunchedEffect(initialScreen) {
@@ -43,11 +51,12 @@ fun InventoryModuleHost(
             "list" -> InventoryModuleScreen.LIST
             "alerts" -> InventoryModuleScreen.ALERTS
             "ledger" -> InventoryModuleScreen.STOCK_LEDGER
+            "transactions" -> InventoryModuleScreen.TRANSACTIONS
             "valuation" -> if (InventoryRolePolicy.canViewValuation(userRole)) 
                 InventoryModuleScreen.VALUATION 
             else 
                 InventoryModuleScreen.LIST
-            "thresholds" -> if (InventoryRolePolicy.canManageThresholds(userRole)) 
+            "thresholds" -> if (InventoryRolePolicy.canViewThresholds(userRole))
                 InventoryModuleScreen.THRESHOLDS 
             else 
                 InventoryModuleScreen.LIST
@@ -58,6 +67,7 @@ fun InventoryModuleHost(
     
     // Permission checks
     val canManageThresholds = InventoryRolePolicy.canManageThresholds(userRole)
+    val canViewThresholds = InventoryRolePolicy.canViewThresholds(userRole)
     val canViewValuation = InventoryRolePolicy.canViewValuation(userRole)
 
     when (currentScreen) {
@@ -69,18 +79,19 @@ fun InventoryModuleHost(
 
         InventoryModuleScreen.ALERTS -> InventoryAlertsScreen(
             viewModel = viewModel,
-            canManageThresholds = canManageThresholds,
-            onBack = { currentScreen = InventoryModuleScreen.LIST },
+            canManageThresholds = canViewThresholds,
+            onBack = returnToInventoryList,
             onGoToThresholds = {
                 if (canManageThresholds) currentScreen = InventoryModuleScreen.THRESHOLDS
             }
         )
 
         InventoryModuleScreen.THRESHOLDS -> {
-            if (canManageThresholds) {
+            if (canViewThresholds) {
                 InventoryThresholdScreen(
                     viewModel = viewModel,
-                    onBack = { currentScreen = InventoryModuleScreen.LIST }
+                    canEditThresholds = canManageThresholds,
+                    onBack = returnToInventoryList
                 )
             } else {
                 // Redirect to main if no permission
@@ -93,7 +104,10 @@ fun InventoryModuleHost(
                 InventoryValuationScreen(
                     viewModel = viewModel,
                     userRole = userRole,
-                    onBack = { currentScreen = InventoryModuleScreen.LIST }
+                    onBack = {
+                        viewModel.resetValuationFilters()
+                        returnToInventoryList()
+                    }
                 )
             } else {
                 // Redirect to main if no permission
@@ -103,8 +117,27 @@ fun InventoryModuleHost(
         
         InventoryModuleScreen.STOCK_LEDGER -> StockLedgerScreen(
             viewModel = viewModel,
-            onBack = { currentScreen = InventoryModuleScreen.LIST }
+            onBack = returnToInventoryList
         )
+
+        InventoryModuleScreen.TRANSACTIONS -> TransactionListScreen(
+            viewModel = viewModel,
+            onBack = returnToInventoryList,
+            onOpenDetail = {
+                selectedTransactionId = it
+                currentScreen = InventoryModuleScreen.TRANSACTION_DETAIL
+            }
+        )
+
+        InventoryModuleScreen.TRANSACTION_DETAIL -> selectedTransactionId?.let { transactionId ->
+            TransactionDetailScreen(
+                transactionId = transactionId,
+                viewModel = viewModel,
+                onBack = { currentScreen = InventoryModuleScreen.TRANSACTIONS }
+            )
+        } ?: run {
+            currentScreen = InventoryModuleScreen.TRANSACTIONS
+        }
     }
 }
 
@@ -113,7 +146,9 @@ private enum class InventoryModuleScreen {
     ALERTS,
     THRESHOLDS,
     VALUATION,
-    STOCK_LEDGER
+    STOCK_LEDGER,
+    TRANSACTIONS,
+    TRANSACTION_DETAIL
 }
 
 // ViewModel Factory

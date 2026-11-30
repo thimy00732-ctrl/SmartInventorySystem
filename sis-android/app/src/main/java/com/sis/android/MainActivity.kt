@@ -277,6 +277,7 @@ fun MainScreen(
                             userRole = inventoryRole,
                             apiService = RetrofitClient.apiService,
                             initialScreen = screenName,
+                            onReturnToInventoryList = { currentScreen = "inventory/list" },
                             onMenuClick = {
                                 scope.launch {
                                     if (drawerState.isClosed) drawerState.open() else drawerState.close()

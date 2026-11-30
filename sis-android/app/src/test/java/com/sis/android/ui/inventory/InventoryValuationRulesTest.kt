@@ -51,3 +51,28 @@ class InventoryValuationRulesTest {
         assertEquals(true, InventoryRolePolicy.canViewValuation(InventoryUserRole.ADMIN))
     }
 }
+
+private object InventoryMockData {
+    fun valuationRows() = listOf(
+        InventoryValuationRow(
+            warehouseId = 1,
+            warehouseName = "Kho A",
+            productId = 101,
+            sku = "SP-101",
+            productName = "Sản phẩm 101",
+            categoryName = "Danh mục",
+            totalQuantity = 1250,
+            currentCostPrice = BigDecimal("12500")
+        ),
+        InventoryValuationRow(
+            warehouseId = 2,
+            warehouseName = "Kho B",
+            productId = 101,
+            sku = "SP-101",
+            productName = "Sản phẩm 101",
+            categoryName = "Danh mục",
+            totalQuantity = 300,
+            currentCostPrice = BigDecimal("12500")
+        )
+    )
+}

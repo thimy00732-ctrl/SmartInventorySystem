@@ -7,13 +7,11 @@ import javax.sql.DataSource
 /**
  * Cấu hình database cho Repository Integration Tests.
  * 
- * Kết nối đến MariaDB 10.4.32 trên XAMPP (localhost:3306).
- * Database test: warehouse_test (đã có sẵn 11 bảng, chưa có dữ liệu).
- * 
- * KHÔNG sử dụng Docker/Testcontainers/H2.
- * KHÔNG tác động đến database chính warehouse_db.
+ * Kết nối đến cùng server với ứng dụng, nhưng chỉ vào database warehouse_test.
+ * Không chạy cleanup trên warehouse_db.
  */
 object TestDatabaseConfig {
+    private const val TEST_DATABASE_NAME = "warehouse_test"
 
     /**
      * Tạo DataSource cho test, kết nối warehouse_test.
@@ -21,15 +19,25 @@ object TestDatabaseConfig {
      * Mỗi test tự quản lý dữ liệu mẫu và dọn dẹp sau khi chạy.
      */
     fun createTestDataSource(): DataSource {
+        val applicationJdbcUrl = System.getenv("DB_URL")
+            ?: "jdbc:mysql://localhost:3306/warehouse_db"
+        val jdbcUrl = resolveTestDatabaseUrl(
+            applicationJdbcUrl = applicationJdbcUrl,
+            configuredTestJdbcUrl = System.getenv("TEST_DB_URL")
+        )
         val config = HikariConfig().apply {
-            // MariaDB XAMPP
-            jdbcUrl = "jdbc:mariadb://127.0.0.1:3306/warehouse_test?useUnicode=true&characterEncoding=utf8mb4"
-            
-            username = "root"
-            password = "220305"
-            
-            // Dùng MariaDB driver chính thức cho test
-            driverClassName = "org.mariadb.jdbc.Driver"
+            this.jdbcUrl = jdbcUrl
+            username = System.getenv("TEST_DB_USER")
+                ?: System.getenv("DB_USER")
+                ?: "root"
+            password = System.getenv("TEST_DB_PASSWORD")
+                ?: System.getenv("DB_PASSWORD")
+                ?: "220305"
+            driverClassName = when {
+                jdbcUrl.startsWith("jdbc:mysql:") -> "com.mysql.cj.jdbc.Driver"
+                jdbcUrl.startsWith("jdbc:mariadb:") -> "org.mariadb.jdbc.Driver"
+                else -> error("TEST_DB_URL phải dùng MySQL hoặc MariaDB.")
+            }
             
             // Pool nhỏ cho test
             maximumPoolSize = 5
@@ -59,6 +67,9 @@ object TestDatabaseConfig {
      */
     fun cleanupTestData(dataSource: DataSource) {
         dataSource.connection.use { conn ->
+            check(conn.catalog == TEST_DATABASE_NAME) {
+                "Refusing cleanup: expected database '$TEST_DATABASE_NAME', connected to '${conn.catalog}'."
+            }
             conn.createStatement().use { stmt ->
                 // Tắt foreign key checks tạm thời
                 stmt.execute("SET FOREIGN_KEY_CHECKS = 0")
@@ -89,6 +100,47 @@ object TestDatabaseConfig {
                 stmt.execute("SET FOREIGN_KEY_CHECKS = 1")
             }
         }
+    }
+
+    internal fun resolveTestDatabaseUrl(
+        applicationJdbcUrl: String,
+        configuredTestJdbcUrl: String?
+    ): String {
+        val testJdbcUrl = configuredTestJdbcUrl
+            ?.takeIf(String::isNotBlank)
+            ?: replaceJdbcDatabaseName(applicationJdbcUrl, "warehouse_test")
+        val databaseName = jdbcDatabaseName(testJdbcUrl)
+        require(databaseName == "warehouse_test") {
+            "Backend tests may only connect to 'warehouse_test', not '${databaseName ?: "unknown"}'."
+        }
+        return testJdbcUrl
+    }
+
+    private fun replaceJdbcDatabaseName(jdbcUrl: String, databaseName: String): String {
+        val optionIndex = jdbcUrl.indexOfAny(charArrayOf('?', ';')).let {
+            if (it == -1) jdbcUrl.length else it
+        }
+        val baseUrl = jdbcUrl.substring(0, optionIndex)
+        val options = jdbcUrl.substring(optionIndex)
+        val schemeIndex = baseUrl.indexOf("://")
+        require(schemeIndex >= 0) { "DB_URL phải là URL JDBC MySQL hoặc MariaDB." }
+        val databaseSeparator = baseUrl.indexOf('/', schemeIndex + 3)
+        require(databaseSeparator >= 0 && databaseSeparator < baseUrl.lastIndex) {
+            "DB_URL phải chỉ định tên database."
+        }
+        return baseUrl.substring(0, databaseSeparator + 1) + databaseName + options
+    }
+
+    private fun jdbcDatabaseName(jdbcUrl: String): String? {
+        if (!jdbcUrl.startsWith("jdbc:mysql://") && !jdbcUrl.startsWith("jdbc:mariadb://")) {
+            return null
+        }
+        val urlWithoutOptions = jdbcUrl.substringBefore('?').substringBefore(';')
+        val schemeIndex = urlWithoutOptions.indexOf("://")
+        if (schemeIndex < 0) return null
+        val databaseSeparator = urlWithoutOptions.indexOf('/', schemeIndex + 3)
+        if (databaseSeparator < 0) return null
+        return urlWithoutOptions.substring(databaseSeparator + 1).takeIf(String::isNotBlank)
     }
 
     /**

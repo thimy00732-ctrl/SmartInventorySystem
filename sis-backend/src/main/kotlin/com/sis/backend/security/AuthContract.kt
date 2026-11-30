@@ -35,7 +35,7 @@ object AuthContract {
      * }
      * ```
      */
-    const val PROVIDER = "jwt"
+    const val PROVIDER = "auth-jwt"
     
     /**
      * Tên claim chứa role trong JWT payload.

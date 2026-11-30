@@ -18,7 +18,7 @@ data class ProductThresholdResponse(
     val totalAvailable: Int,
     val minStock: Int,
     val maxStock: Int,
-    val alertLevel: String // LOW_STOCK, OVER_STOCK, OK
+    val alertLevel: String // OUT_OF_STOCK, LOW, OVER, NORMAL
 )
 
 /**
@@ -36,9 +36,8 @@ data class UpdateThresholdRequest(
 @Serializable
 data class UpdateThresholdResponse(
     val productId: Long,
-    val sku: String,
-    val productName: String,
     val minStock: Int,
     val maxStock: Int,
-    val updatedAt: String // yyyy-MM-dd'T'HH:mm:ss
+    val totalStock: Int,
+    val alertLevel: String
 )

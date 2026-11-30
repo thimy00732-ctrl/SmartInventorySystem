@@ -17,6 +17,9 @@ internal object InventoryRolePolicy {
     fun canManageThresholds(role: InventoryUserRole): Boolean =
         role == InventoryUserRole.ADMIN
 
+    fun canViewThresholds(role: InventoryUserRole): Boolean =
+        role == InventoryUserRole.ADMIN || role == InventoryUserRole.WAREHOUSE_STAFF
+
     fun canViewValuation(role: InventoryUserRole): Boolean =
         role == InventoryUserRole.ADMIN
 }

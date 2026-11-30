@@ -23,6 +23,17 @@ sealed interface InventoryUiState {
     data class Error(val message: String) : InventoryUiState
 }
 
+sealed interface InventoryDetailUiState {
+    object Idle : InventoryDetailUiState
+    object Loading : InventoryDetailUiState
+    data class Success(
+        val item: InventoryItem,
+        val relatedItems: List<InventoryItem>,
+        val productDetails: InventoryProductDetails
+    ) : InventoryDetailUiState
+    data class Error(val message: String) : InventoryDetailUiState
+}
+
 sealed interface AlertUiState {
     object Loading : AlertUiState
     data class Success(
@@ -33,18 +44,35 @@ sealed interface AlertUiState {
     data class Error(val message: String) : AlertUiState
 }
 
+data class AlertFilters(
+    val categoryId: Long? = null,
+    val supplierId: Long? = null,
+    val keyword: String? = null
+)
+
 sealed interface ThresholdUiState {
     object Loading : ThresholdUiState
     data class Success(
-        val products: List<ThresholdProduct>
+        val products: List<ThresholdProduct>,
+        val page: Int,
+        val totalPages: Int,
+        val totalItems: Long
     ) : ThresholdUiState
     data class Error(val message: String) : ThresholdUiState
 }
+
+data class ThresholdFilters(
+    val warehouseId: Long? = null,
+    val categoryId: Long? = null,
+    val keyword: String? = null
+)
 
 sealed interface StockLedgerUiState {
     object Loading : StockLedgerUiState
     data class Success(
         val entries: List<StockLedgerEntry>,
+        val total: StockLedgerTotal,
+        val note: String?,
         val page: Int,
         val totalPages: Int,
         val totalItems: Long
@@ -64,6 +92,41 @@ sealed interface ValuationUiState {
     data class Error(val message: String) : ValuationUiState
 }
 
+data class TransactionFilters(
+    val productId: Long? = null,
+    val warehouseId: Long? = null,
+    val type: String? = null,
+    val status: String? = null,
+    val userId: Long? = null,
+    val fromDate: String? = null,
+    val toDate: String? = null,
+    val sortBy: String = "txTime",
+    val sortDir: String = "DESC"
+)
+
+data class ValuationFilters(
+    val warehouseId: Long? = null,
+    val categoryId: Long? = null,
+    val keyword: String? = null
+)
+
+sealed interface TransactionMovementsUiState {
+    object Loading : TransactionMovementsUiState
+    data class Success(
+        val items: List<TransactionMovement>,
+        val page: Int,
+        val totalPages: Int,
+        val totalItems: Long
+    ) : TransactionMovementsUiState
+    data class Error(val message: String) : TransactionMovementsUiState
+}
+
+sealed interface TransactionDetailUiState {
+    object Loading : TransactionDetailUiState
+    data class Success(val detail: TransactionDetail) : TransactionDetailUiState
+    data class Error(val message: String) : TransactionDetailUiState
+}
+
 // ==================== ViewModel ====================
 
 class InventoryViewModel(
@@ -78,6 +141,19 @@ class InventoryViewModel(
     private val _inventorySearchQuery = MutableStateFlow("")
     val inventorySearchQuery: StateFlow<String> = _inventorySearchQuery.asStateFlow()
 
+    data class InventoryFilters(
+        val keyword: String? = null,
+        val warehouseId: Long? = null,
+        val categoryId: Long? = null,
+        val supplierId: Long? = null,
+        val stockStatus: String = "ALL",
+        val sortBy: String = "product_name",
+        val sortDirection: String = "ASC"
+    )
+
+    private val _inventoryFilters = MutableStateFlow(InventoryFilters())
+    val inventoryFilters: StateFlow<InventoryFilters> = _inventoryFilters.asStateFlow()
+
     private var currentInventoryPage = 1
     private var hasMoreInventoryPages = true
     private var totalInventoryPages = 1
@@ -89,15 +165,26 @@ class InventoryViewModel(
     private val _totalInventoryPagesState = MutableStateFlow(1)
     val totalInventoryPagesState: StateFlow<Int> = _totalInventoryPagesState.asStateFlow()
 
+    private val _inventoryDetailUiState =
+        MutableStateFlow<InventoryDetailUiState>(InventoryDetailUiState.Idle)
+    val inventoryDetailUiState: StateFlow<InventoryDetailUiState> =
+        _inventoryDetailUiState.asStateFlow()
+
     // ==================== Alert State ====================
     
     private val _alertUiState = MutableStateFlow<AlertUiState>(AlertUiState.Loading)
     val alertUiState: StateFlow<AlertUiState> = _alertUiState.asStateFlow()
+    private val _alertFilters = MutableStateFlow(AlertFilters())
+    val alertFilters: StateFlow<AlertFilters> = _alertFilters.asStateFlow()
 
     // ==================== Threshold State ====================
     
     private val _thresholdUiState = MutableStateFlow<ThresholdUiState>(ThresholdUiState.Loading)
     val thresholdUiState: StateFlow<ThresholdUiState> = _thresholdUiState.asStateFlow()
+    private val _thresholdFilters = MutableStateFlow(ThresholdFilters())
+    val thresholdFilters: StateFlow<ThresholdFilters> = _thresholdFilters.asStateFlow()
+    private var currentThresholdPage = 1
+    private var totalThresholdPages = 0
 
     // ==================== Stock Ledger State ====================
     
@@ -128,6 +215,26 @@ class InventoryViewModel(
     
     private val _totalValuationPagesState = MutableStateFlow(1)
     val totalValuationPagesState: StateFlow<Int> = _totalValuationPagesState.asStateFlow()
+    private val _valuationFilters = MutableStateFlow(ValuationFilters())
+    val valuationFilters: StateFlow<ValuationFilters> = _valuationFilters.asStateFlow()
+
+    // ==================== Transaction State (UC37-UC38) ====================
+
+    private val _transactionMovementsUiState =
+        MutableStateFlow<TransactionMovementsUiState>(TransactionMovementsUiState.Loading)
+    val transactionMovementsUiState: StateFlow<TransactionMovementsUiState> =
+        _transactionMovementsUiState.asStateFlow()
+
+    private val _transactionFilters = MutableStateFlow(TransactionFilters())
+    val transactionFilters: StateFlow<TransactionFilters> = _transactionFilters.asStateFlow()
+
+    private val _transactionDetailUiState =
+        MutableStateFlow<TransactionDetailUiState>(TransactionDetailUiState.Loading)
+    val transactionDetailUiState: StateFlow<TransactionDetailUiState> =
+        _transactionDetailUiState.asStateFlow()
+
+    private var currentTransactionPage = 1
+    private var totalTransactionPages = 1
 
     // ==================== Filter Options ====================
     
@@ -141,7 +248,7 @@ class InventoryViewModel(
 
     // ==================== Inventory Methods (UC29-UC32) ====================
 
-    private fun loadFilterOptions() {
+    fun loadFilterOptions() {
         viewModelScope.launch {
             try {
                 val options = repository.getInventoryFilterOptions()
@@ -152,28 +259,20 @@ class InventoryViewModel(
         }
     }
 
-    fun loadInventory(
-        keyword: String? = null,
-        warehouseId: Long? = null,
-        categoryId: Long? = null,
-        supplierId: Long? = null,
-        stockStatus: String? = null,
-        sortBy: String? = "product_name",
-        sortDirection: String? = "ASC",
-        page: Int = 1
-    ) {
+    fun loadInventory(page: Int = 1) {
         viewModelScope.launch {
             _inventoryUiState.value = InventoryUiState.Loading
 
             try {
+                val filters = _inventoryFilters.value
                 val response = repository.getInventory(
-                    keyword = keyword,
-                    warehouseId = warehouseId,
-                    categoryId = categoryId,
-                    supplierId = supplierId,
-                    stockStatus = stockStatus,
-                    sortBy = sortBy,
-                    sortDirection = sortDirection,
+                    keyword = filters.keyword,
+                    warehouseId = filters.warehouseId,
+                    categoryId = filters.categoryId,
+                    supplierId = filters.supplierId,
+                    stockStatus = filters.stockStatus,
+                    sortBy = filters.sortBy,
+                    sortDirection = filters.sortDirection,
                     page = page,
                     size = 10
                 )
@@ -207,27 +306,32 @@ class InventoryViewModel(
 
     fun setInventorySearchQuery(query: String) {
         _inventorySearchQuery.value = query
-        loadInventory(keyword = query.trim().takeIf { it.isNotEmpty() })
+        _inventoryFilters.value = _inventoryFilters.value.copy(
+            keyword = query.trim().takeIf { it.isNotEmpty() }
+        )
+        loadInventory()
+    }
+
+    fun setInventoryStockStatus(status: String) {
+        _inventoryFilters.value = _inventoryFilters.value.copy(stockStatus = status)
+        loadInventory()
     }
 
     fun applyInventoryFilter(
-        keyword: String?,
         warehouseId: Long?,
         categoryId: Long?,
         supplierId: Long?,
-        stockStatus: String?,
         sortBy: String,
         sortDirection: String
     ) {
-        loadInventory(
-            keyword = keyword,
+        _inventoryFilters.value = _inventoryFilters.value.copy(
             warehouseId = warehouseId,
             categoryId = categoryId,
             supplierId = supplierId,
-            stockStatus = stockStatus,
             sortBy = sortBy,
             sortDirection = sortDirection
         )
+        loadInventory()
     }
 
     fun nextInventoryPage() {
@@ -257,16 +361,112 @@ class InventoryViewModel(
         viewModelScope.launch {
             try {
                 val result = repository.updateReservedQuantity(inventoryId, reservedQuantity)
-                if (result != null) {
-                    loadInventory() // Reload data
-                    onSuccess()
-                } else {
-                    onError("Không thể cập nhật reserved quantity")
+                val detailState = _inventoryDetailUiState.value
+                if (detailState is InventoryDetailUiState.Success) {
+                    _inventoryDetailUiState.value = detailState.copy(
+                        item = detailState.item.copy(
+                            reservedQuantity = result.reservedQuantity,
+                            availableQuantity = result.availableQuantity,
+                            updatedAt = result.updatedAt
+                        ),
+                        relatedItems = detailState.relatedItems.map { related ->
+                            if (related.inventoryId == result.inventoryId) {
+                                related.copy(
+                                    reservedQuantity = result.reservedQuantity,
+                                    availableQuantity = result.availableQuantity,
+                                    updatedAt = result.updatedAt
+                                )
+                            } else {
+                                related
+                            }
+                        }
+                    )
                 }
+                loadInventory(currentInventoryPage)
+                onSuccess()
             } catch (e: Exception) {
                 onError(e.localizedMessage ?: "Lỗi kết nối server")
             }
         }
+    }
+
+    fun loadInventoryDetail(item: InventoryItem) {
+        loadInventoryDetail(item, item.inventoryId, item.productId)
+    }
+
+    private fun loadInventoryDetail(
+        inventoryItem: InventoryItem?,
+        inventoryId: Long,
+        productId: Long?
+    ) {
+        _inventoryDetailUiState.value = InventoryDetailUiState.Loading
+        viewModelScope.launch {
+            try {
+                val detail = repository.getInventoryDetail(inventoryId)
+                val related = repository.getInventoryByProduct(productId ?: detail.productId)
+                val currentItem = inventoryItem?.copy(
+                    productId = detail.productId,
+                    imageUrl = detail.imageUrl,
+                    sku = detail.sku,
+                    productName = detail.productName,
+                    barcode = detail.barcode,
+                    categoryName = detail.categoryName,
+                    unit = detail.unit,
+                    warehouseId = detail.warehouseId,
+                    warehouseName = detail.warehouseName,
+                    batchCode = detail.batchCode,
+                    noBatch = detail.noBatch,
+                    expiryDate = detail.expiryDate,
+                    manufactureDate = detail.manufactureDate,
+                    updatedAt = detail.updatedAt,
+                    expiryStatus = runCatching { ExpiryStatus.valueOf(detail.expiryStatus) }
+                        .getOrDefault(ExpiryStatus.NONE),
+                    stockQuantity = detail.stockQuantity,
+                    reservedQuantity = detail.reservedQuantity,
+                    availableQuantity = detail.availableQuantity
+                ) ?: InventoryItem(
+                    inventoryId = detail.inventoryId,
+                    productId = detail.productId,
+                    imageUrl = detail.imageUrl,
+                    sku = detail.sku,
+                    productName = detail.productName,
+                    barcode = detail.barcode,
+                    categoryName = detail.categoryName,
+                    unit = detail.unit,
+                    warehouseId = detail.warehouseId,
+                    warehouseName = detail.warehouseName,
+                    batchCode = detail.batchCode,
+                    noBatch = detail.noBatch,
+                    expiryDate = detail.expiryDate,
+                    manufactureDate = detail.manufactureDate,
+                    updatedAt = detail.updatedAt,
+                    expiryStatus = runCatching { ExpiryStatus.valueOf(detail.expiryStatus) }
+                        .getOrDefault(ExpiryStatus.NONE),
+                    stockQuantity = detail.stockQuantity,
+                    reservedQuantity = detail.reservedQuantity,
+                    availableQuantity = detail.availableQuantity
+                )
+                _inventoryDetailUiState.value = InventoryDetailUiState.Success(
+                    item = currentItem,
+                    relatedItems = related.items,
+                    productDetails = InventoryProductDetails(
+                        barcode = detail.barcode,
+                        categoryName = detail.categoryName,
+                        supplierName = detail.supplierName,
+                        isActive = detail.isActive,
+                        minStock = detail.minStock,
+                        maxStock = detail.maxStock
+                    )
+                )
+            } catch (e: Exception) {
+                _inventoryDetailUiState.value =
+                    InventoryDetailUiState.Error(e.localizedMessage ?: "Không thể tải chi tiết tồn kho")
+            }
+        }
+    }
+
+    fun clearInventoryDetail() {
+        _inventoryDetailUiState.value = InventoryDetailUiState.Idle
     }
 
     // ==================== Alert Methods (UC34-UC35) ====================
@@ -276,9 +476,21 @@ class InventoryViewModel(
             _alertUiState.value = AlertUiState.Loading
 
             try {
-                val lowStockAlerts = repository.getLowStockAlerts()
-                val overStockAlerts = repository.getOverStockAlerts()
-                val summary = repository.getAlertSummary()
+                val filters = _alertFilters.value
+                val lowStockAlerts = repository.getLowStockAlerts(
+                    categoryId = filters.categoryId,
+                    supplierId = filters.supplierId,
+                    keyword = filters.keyword
+                )
+                val overStockAlerts = repository.getOverStockAlerts(
+                    categoryId = filters.categoryId,
+                    keyword = filters.keyword
+                )
+                val summary = repository.getAlertSummary(
+                    categoryId = filters.categoryId,
+                    supplierId = filters.supplierId,
+                    keyword = filters.keyword
+                )
 
                 _alertUiState.value = AlertUiState.Success(
                     lowStockAlerts = lowStockAlerts,
@@ -294,20 +506,43 @@ class InventoryViewModel(
         }
     }
 
+    fun applyAlertFilters(categoryId: Long?, supplierId: Long?, keyword: String?) {
+        _alertFilters.value = AlertFilters(
+            categoryId = categoryId,
+            supplierId = supplierId,
+            keyword = keyword?.trim()?.takeIf { it.isNotEmpty() }
+        )
+        loadAlerts()
+    }
+
     // ==================== Threshold Methods (UC33) ====================
 
-    fun loadThresholds(warehouseId: Long? = null) {
+    fun loadThresholds(
+        filters: ThresholdFilters = _thresholdFilters.value,
+        page: Int = currentThresholdPage
+    ) {
+        _thresholdFilters.value = filters
         viewModelScope.launch {
             _thresholdUiState.value = ThresholdUiState.Loading
 
             try {
-                val products = repository.getProductThresholds(warehouseId)
-
-                _thresholdUiState.value = ThresholdUiState.Success(
-                    products = products
+                val response = repository.getProductThresholds(
+                    filters.warehouseId,
+                    filters.categoryId,
+                    filters.keyword,
+                    page = page
                 )
 
-                android.util.Log.d("InventoryVM", "✅ Loaded ${products.size} threshold products")
+                currentThresholdPage = response.page
+                totalThresholdPages = response.totalPages
+                _thresholdUiState.value = ThresholdUiState.Success(
+                    products = response.items,
+                    page = response.page,
+                    totalPages = response.totalPages,
+                    totalItems = response.totalItems
+                )
+
+                android.util.Log.d("InventoryVM", "✅ Loaded ${response.items.size} threshold products")
             } catch (e: Exception) {
                 android.util.Log.e("InventoryVM", "❌ Error loadThresholds: ${e.message}", e)
                 _thresholdUiState.value = ThresholdUiState.Error(e.localizedMessage ?: "Lỗi kết nối server")
@@ -324,13 +559,9 @@ class InventoryViewModel(
     ) {
         viewModelScope.launch {
             try {
-                val result = repository.updateProductThresholds(productId, minStock, maxStock)
-                if (result != null) {
-                    loadThresholds() // Reload data
-                    onSuccess()
-                } else {
-                    onError("Không thể cập nhật ngưỡng tồn kho")
-                }
+                repository.updateProductThresholds(productId, minStock, maxStock)
+                loadThresholds()
+                onSuccess()
             } catch (e: Exception) {
                 onError(e.localizedMessage ?: "Lỗi kết nối server")
             }
@@ -371,6 +602,8 @@ class InventoryViewModel(
                     
                     _stockLedgerUiState.value = StockLedgerUiState.Success(
                         entries = response.items,
+                        total = response.total,
+                        note = response.note,
                         page = response.page,
                         totalPages = response.totalPages,
                         totalItems = response.totalItems
@@ -386,30 +619,67 @@ class InventoryViewModel(
         }
     }
     
-    fun nextStockLedgerPage(fromDate: String, toDate: String) {
+    fun nextStockLedgerPage(
+        fromDate: String,
+        toDate: String,
+        warehouseId: Long? = null,
+        categoryId: Long? = null,
+        keyword: String? = null
+    ) {
         if (currentStockLedgerPage < totalStockLedgerPages) {
-            loadStockLedger(fromDate = fromDate, toDate = toDate, page = currentStockLedgerPage + 1)
+            loadStockLedger(
+                fromDate = fromDate,
+                toDate = toDate,
+                warehouseId = warehouseId,
+                categoryId = categoryId,
+                keyword = keyword,
+                page = currentStockLedgerPage + 1
+            )
         }
     }
     
-    fun previousStockLedgerPage(fromDate: String, toDate: String) {
+    fun previousStockLedgerPage(
+        fromDate: String,
+        toDate: String,
+        warehouseId: Long? = null,
+        categoryId: Long? = null,
+        keyword: String? = null
+    ) {
         if (currentStockLedgerPage > 1) {
-            loadStockLedger(fromDate = fromDate, toDate = toDate, page = currentStockLedgerPage - 1)
+            loadStockLedger(
+                fromDate = fromDate,
+                toDate = toDate,
+                warehouseId = warehouseId,
+                categoryId = categoryId,
+                keyword = keyword,
+                page = currentStockLedgerPage - 1
+            )
         }
     }
     
-    fun goToStockLedgerPage(page: Int, fromDate: String, toDate: String) {
+    fun goToStockLedgerPage(
+        page: Int,
+        fromDate: String,
+        toDate: String,
+        warehouseId: Long? = null,
+        categoryId: Long? = null,
+        keyword: String? = null
+    ) {
         if (page in 1..totalStockLedgerPages) {
-            loadStockLedger(fromDate = fromDate, toDate = toDate, page = page)
+            loadStockLedger(
+                fromDate = fromDate,
+                toDate = toDate,
+                warehouseId = warehouseId,
+                categoryId = categoryId,
+                keyword = keyword,
+                page = page
+            )
         }
     }
 
     // ==================== Valuation Methods (UC39) ====================
 
     fun loadValuation(
-        warehouseId: Long? = null,
-        categoryId: Long? = null,
-        keyword: String? = null,
         page: Int = 1
     ) {
         viewModelScope.launch {
@@ -417,37 +687,44 @@ class InventoryViewModel(
 
             try {
                 val response = repository.getValuation(
-                    warehouseId = warehouseId,
-                    categoryId = categoryId,
-                    keyword = keyword,
+                    warehouseId = _valuationFilters.value.warehouseId,
+                    categoryId = _valuationFilters.value.categoryId,
+                    keyword = _valuationFilters.value.keyword,
                     page = page,
                     size = 10
                 )
+                val summary = repository.getValuationSummary(_valuationFilters.value.categoryId)
 
-                if (response != null) {
-                    currentValuationPage = page
-                    totalValuationPages = response.totalPages
-                    
-                    // Update exposed state for UI
-                    _currentValuationPageState.value = page
-                    _totalValuationPagesState.value = response.totalPages
-                    
-                    _valuationUiState.value = ValuationUiState.Success(
-                        items = response.items,
-                        total = response.total,
-                        summary = response.summary,
-                        page = response.page,
-                        totalPages = response.totalPages
-                    )
-                    android.util.Log.d("InventoryVM", "✅ Loaded ${response.items.size} valuation items")
-                } else {
-                    _valuationUiState.value = ValuationUiState.Error("Không thể tải giá trị tồn kho")
-                }
+                currentValuationPage = page
+                totalValuationPages = response.totalPages
+                _currentValuationPageState.value = page
+                _totalValuationPagesState.value = response.totalPages
+                _valuationUiState.value = ValuationUiState.Success(
+                    items = response.items,
+                    total = summary.totalValue,
+                    summary = summary,
+                    page = response.page,
+                    totalPages = response.totalPages
+                )
             } catch (e: Exception) {
                 android.util.Log.e("InventoryVM", "❌ Error loadValuation: ${e.message}", e)
                 _valuationUiState.value = ValuationUiState.Error(e.localizedMessage ?: "Lỗi kết nối server")
             }
         }
+    }
+
+    fun applyValuationFilters(filters: ValuationFilters) {
+        _valuationFilters.value = filters.copy(keyword = filters.keyword?.trim()?.takeIf(String::isNotEmpty))
+        loadValuation(page = 1)
+    }
+
+    fun resetValuationFilters() {
+        _valuationFilters.value = ValuationFilters()
+        currentValuationPage = 1
+        totalValuationPages = 1
+        _currentValuationPageState.value = 1
+        _totalValuationPagesState.value = 1
+        _valuationUiState.value = ValuationUiState.Loading
     }
     
     fun nextValuationPage() {
@@ -465,6 +742,62 @@ class InventoryViewModel(
     fun goToValuationPage(page: Int) {
         if (page in 1..totalValuationPages) {
             loadValuation(page = page)
+        }
+    }
+
+    // ==================== Transaction Methods (UC37-UC38) ====================
+
+    fun applyTransactionFilters(filters: TransactionFilters) {
+        _transactionFilters.value = filters
+        currentTransactionPage = 1
+        loadTransactionMovements()
+    }
+
+    fun loadTransactionMovements(page: Int = currentTransactionPage) {
+        viewModelScope.launch {
+            _transactionMovementsUiState.value = TransactionMovementsUiState.Loading
+            try {
+                val filters = _transactionFilters.value
+                val response = repository.getTransactionMovements(
+                    productId = filters.productId,
+                    warehouseId = filters.warehouseId,
+                    type = filters.type,
+                    status = filters.status,
+                    userId = filters.userId,
+                    fromDate = filters.fromDate,
+                    toDate = filters.toDate,
+                    sortBy = filters.sortBy,
+                    sortDir = filters.sortDir,
+                    page = page
+                )
+                currentTransactionPage = response.page
+                totalTransactionPages = response.totalPages
+                _transactionMovementsUiState.value = TransactionMovementsUiState.Success(
+                    items = response.items,
+                    page = response.page,
+                    totalPages = response.totalPages,
+                    totalItems = response.totalItems
+                )
+            } catch (e: Exception) {
+                android.util.Log.e("InventoryVM", "Error loading transaction movements: ${e.message}", e)
+                _transactionMovementsUiState.value =
+                    TransactionMovementsUiState.Error(e.localizedMessage ?: "Không thể tải lịch sử biến động")
+            }
+        }
+    }
+
+    fun loadTransactionDetail(transactionId: Long) {
+        viewModelScope.launch {
+            _transactionDetailUiState.value = TransactionDetailUiState.Loading
+            try {
+                _transactionDetailUiState.value = TransactionDetailUiState.Success(
+                    repository.getTransactionDetail(transactionId)
+                )
+            } catch (e: Exception) {
+                android.util.Log.e("InventoryVM", "Error loading transaction detail: ${e.message}", e)
+                _transactionDetailUiState.value =
+                    TransactionDetailUiState.Error(e.localizedMessage ?: "Không thể tải chi tiết phiếu")
+            }
         }
     }
 }

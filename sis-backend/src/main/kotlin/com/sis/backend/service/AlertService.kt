@@ -24,9 +24,13 @@ class AlertService(
      * 
      * @return Danh sách sản phẩm tồn thấp, sắp xếp theo missingQuantity giảm dần.
      */
-    suspend fun getLowStockAlerts(): List<LowStockAlertResponse> {
+    suspend fun getLowStockAlerts(
+        categoryId: Long? = null,
+        supplierId: Long? = null,
+        keyword: String? = null
+    ): List<LowStockAlertResponse> {
         return withContext(Dispatchers.IO) {
-            alertRepository.findLowStockAlerts()
+            alertRepository.findLowStockAlerts(categoryId, supplierId, keyword)
         }
     }
     
@@ -38,9 +42,12 @@ class AlertService(
      * 
      * @return Danh sách sản phẩm tồn vượt mức, sắp xếp theo excessPercent giảm dần.
      */
-    suspend fun getOverStockAlerts(): List<OverStockAlertResponse> {
+    suspend fun getOverStockAlerts(
+        categoryId: Long? = null,
+        keyword: String? = null
+    ): List<OverStockAlertResponse> {
         return withContext(Dispatchers.IO) {
-            alertRepository.findOverStockAlerts()
+            alertRepository.findOverStockAlerts(categoryId, keyword)
         }
     }
     
@@ -51,9 +58,13 @@ class AlertService(
      * 
      * @return Thống kê tổng quan.
      */
-    suspend fun getAlertSummary(): AlertSummaryResponse {
+    suspend fun getAlertSummary(
+        categoryId: Long? = null,
+        supplierId: Long? = null,
+        keyword: String? = null
+    ): AlertSummaryResponse {
         return withContext(Dispatchers.IO) {
-            alertRepository.getAlertSummary()
+            alertRepository.getAlertSummary(categoryId, supplierId, keyword)
         }
     }
 }

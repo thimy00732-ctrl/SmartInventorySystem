@@ -3,27 +3,77 @@ package com.sis.backend.repository
 import com.sis.backend.dto.ProductThresholdResponse
 import javax.sql.DataSource
 
-/**
- * Repository xử lý truy vấn liên quan đến ngưỡng tồn kho.
- * 
- * @property dataSource Nguồn kết nối cơ sở dữ liệu.
- */
 class ThresholdRepository(
     private val dataSource: DataSource
 ) {
-    
-    /**
-     * Lấy danh sách sản phẩm có thiết lập ngưỡng tồn kho (UC33).
-     * 
-     * CHỈ lấy sản phẩm đang hoạt động (is_active=TRUE).
-     * Tính alertLevel dựa trên totalStock vs min_stock/max_stock.
-     * 
-     * @param warehouseId Lọc theo kho (null = tất cả kho).
-     * @return Danh sách sản phẩm kèm thông tin ngưỡng.
-     */
-    fun findProductsWithThresholds(warehouseId: Long? = null): List<ProductThresholdResponse> {
+    private data class ThresholdFilter(
+        val clause: String,
+        val parameters: List<Any>
+    )
+
+    fun findProductsWithThresholds(
+        warehouseId: Long? = null,
+        categoryId: Long? = null,
+        keyword: String? = null,
+        productId: Long? = null
+    ): List<ProductThresholdResponse> =
+        queryProductsWithThresholds(
+            warehouseId = warehouseId,
+            categoryId = categoryId,
+            keyword = keyword,
+            productId = productId
+        )
+
+    fun findProductsWithThresholdsPage(
+        warehouseId: Long?,
+        categoryId: Long?,
+        keyword: String?,
+        page: Int,
+        size: Int
+    ): Pair<List<ProductThresholdResponse>, Long> {
+        require(page >= 1) { "Số trang phải >= 1." }
+        require(size in 1..100) { "Kích thước trang phải từ 1 đến 100." }
+
+        val filter = buildFilter(warehouseId, categoryId, keyword, null)
+        val countSql = """
+            SELECT COUNT(DISTINCT p.product_id)
+            FROM products p
+            LEFT JOIN inventory i ON p.product_id = i.product_id
+            LEFT JOIN warehouses w ON i.warehouse_id = w.warehouse_id
+            WHERE p.is_active = TRUE
+            ${filter.clause}
+        """.trimIndent()
+        val totalItems = dataSource.connection.use { connection ->
+            connection.prepareStatement(countSql).use { statement ->
+                bindParameters(statement, filter.parameters)
+                statement.executeQuery().use { resultSet ->
+                    if (resultSet.next()) resultSet.getLong(1) else 0L
+                }
+            }
+        }
+
+        val items = queryProductsWithThresholds(
+            warehouseId = warehouseId,
+            categoryId = categoryId,
+            keyword = keyword,
+            page = page,
+            size = size
+        )
+        return items to totalItems
+    }
+
+    private fun queryProductsWithThresholds(
+        warehouseId: Long?,
+        categoryId: Long?,
+        keyword: String?,
+        productId: Long? = null,
+        page: Int? = null,
+        size: Int = 10
+    ): List<ProductThresholdResponse> {
+        val filter = buildFilter(warehouseId, categoryId, keyword, productId)
+        val pagination = if (page == null) "" else "LIMIT ? OFFSET ?"
         val sql = """
-            SELECT 
+            SELECT
                 p.product_id,
                 p.sku,
                 p.product_name,
@@ -31,65 +81,49 @@ class ThresholdRepository(
                 p.min_stock,
                 p.max_stock,
                 COALESCE(SUM(
-                    CASE 
-                        WHEN w.is_active = TRUE THEN i.stock_quantity 
-                        ELSE 0 
-                    END
+                    CASE WHEN w.is_active = TRUE THEN i.stock_quantity ELSE 0 END
                 ), 0) AS total_stock,
                 COALESCE(SUM(
-                    CASE 
-                        WHEN w.is_active = TRUE THEN i.reserved_quantity 
-                        ELSE 0 
-                    END
+                    CASE WHEN w.is_active = TRUE THEN i.reserved_quantity ELSE 0 END
                 ), 0) AS total_reserved,
                 COALESCE(SUM(
-                    CASE 
-                        WHEN w.is_active = TRUE THEN i.available_quantity 
-                        ELSE 0 
-                    END
+                    CASE WHEN w.is_active = TRUE THEN i.available_quantity ELSE 0 END
                 ), 0) AS total_available
             FROM products p
             LEFT JOIN inventory i ON p.product_id = i.product_id
             LEFT JOIN warehouses w ON i.warehouse_id = w.warehouse_id
             WHERE p.is_active = TRUE
-            ${if (warehouseId != null) "AND (i.warehouse_id = ? OR i.warehouse_id IS NULL)" else ""}
+            ${filter.clause}
             GROUP BY p.product_id, p.sku, p.product_name, p.unit, p.min_stock, p.max_stock
             ORDER BY p.product_name
+            $pagination
         """.trimIndent()
-        
+
         return dataSource.connection.use { connection ->
             connection.prepareStatement(sql).use { statement ->
-                if (warehouseId != null) {
-                    statement.setLong(1, warehouseId)
+                bindParameters(statement, filter.parameters)
+                if (page != null) {
+                    statement.setInt(filter.parameters.size + 1, size)
+                    statement.setInt(filter.parameters.size + 2, (page - 1) * size)
                 }
-                
                 statement.executeQuery().use { resultSet ->
                     buildList {
                         while (resultSet.next()) {
-                            val productId = resultSet.getLong("product_id")
-                            val sku = resultSet.getString("sku")
-                            val productName = resultSet.getString("product_name")
-                            val unit = resultSet.getString("unit")
+                            val totalStock = resultSet.getInt("total_stock")
                             val minStock = resultSet.getInt("min_stock")
                             val maxStock = resultSet.getInt("max_stock")
-                            val totalStock = resultSet.getInt("total_stock")
-                            val totalReserved = resultSet.getInt("total_reserved")
-                            val totalAvailable = resultSet.getInt("total_available")
-                            
-                            val alertLevel = calculateAlertLevel(totalStock, minStock, maxStock)
-                            
                             add(
                                 ProductThresholdResponse(
-                                    productId = productId,
-                                    sku = sku,
-                                    productName = productName,
-                                    unit = unit,
+                                    productId = resultSet.getLong("product_id"),
+                                    sku = resultSet.getString("sku"),
+                                    productName = resultSet.getString("product_name"),
+                                    unit = resultSet.getString("unit"),
                                     totalStock = totalStock,
-                                    totalReserved = totalReserved,
-                                    totalAvailable = totalAvailable,
+                                    totalReserved = resultSet.getInt("total_reserved"),
+                                    totalAvailable = resultSet.getInt("total_available"),
                                     minStock = minStock,
                                     maxStock = maxStock,
-                                    alertLevel = alertLevel
+                                    alertLevel = calculateAlertLevel(totalStock, minStock, maxStock)
                                 )
                             )
                         }
@@ -98,25 +132,51 @@ class ThresholdRepository(
             }
         }
     }
-    
-    /**
-     * Tính mức cảnh báo dựa trên tồn kho hiện tại và ngưỡng.
-     * 
-     * Logic:
-     * - LOW_STOCK: totalStock < minStock
-     * - OVER_STOCK: totalStock > maxStock
-     * - OK: trong khoảng [minStock, maxStock]
-     * 
-     * @param totalStock Tổng tồn hiện tại.
-     * @param minStock Ngưỡng tối thiểu.
-     * @param maxStock Ngưỡng tối đa.
-     * @return "LOW_STOCK", "OVER_STOCK", hoặc "OK".
-     */
-    fun calculateAlertLevel(totalStock: Int, minStock: Int, maxStock: Int): String {
-        return when {
-            totalStock < minStock -> "LOW_STOCK"
-            totalStock > maxStock -> "OVER_STOCK"
-            else -> "OK"
+
+    private fun buildFilter(
+        warehouseId: Long?,
+        categoryId: Long?,
+        keyword: String?,
+        productId: Long?
+    ): ThresholdFilter {
+        val conditions = mutableListOf<String>()
+        val parameters = mutableListOf<Any>()
+        warehouseId?.let {
+            conditions += "(i.warehouse_id = ? OR i.warehouse_id IS NULL)"
+            parameters += it
+        }
+        categoryId?.let {
+            conditions += "p.category_id = ?"
+            parameters += it
+        }
+        productId?.let {
+            conditions += "p.product_id = ?"
+            parameters += it
+        }
+        keyword?.trim()?.takeIf(String::isNotEmpty)?.let {
+            val escaped = it.replace("!", "!!").replace("%", "!%").replace("_", "!_")
+            conditions += "(p.sku LIKE ? ESCAPE '!' OR p.product_name LIKE ? ESCAPE '!')"
+            parameters += "%$escaped%"
+            parameters += "%$escaped%"
+        }
+        val clause = if (conditions.isEmpty()) "" else "AND ${conditions.joinToString(" AND ")}"
+        return ThresholdFilter(clause, parameters)
+    }
+
+    private fun bindParameters(statement: java.sql.PreparedStatement, parameters: List<Any>) {
+        parameters.forEachIndexed { index, value ->
+            when (value) {
+                is Long -> statement.setLong(index + 1, value)
+                is String -> statement.setString(index + 1, value)
+            }
         }
     }
+
+    fun calculateAlertLevel(totalStock: Int, minStock: Int, maxStock: Int): String =
+        when {
+            totalStock == 0 && totalStock < minStock -> "OUT_OF_STOCK"
+            totalStock < minStock -> "LOW"
+            totalStock > maxStock -> "OVER"
+            else -> "NORMAL"
+        }
 }

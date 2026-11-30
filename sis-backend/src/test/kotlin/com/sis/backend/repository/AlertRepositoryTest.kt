@@ -3,6 +3,7 @@ package com.sis.backend.repository
 import com.sis.backend.config.TestDatabaseConfig
 import com.sis.backend.fixture.ThresholdFixture
 import org.junit.jupiter.api.*
+import org.junit.jupiter.api.Tag
 import javax.sql.DataSource
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -21,6 +22,7 @@ import kotlin.test.assertTrue
  * - Sản phẩm bằng ngưỡng không xuất hiện
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+@Tag("database")
 class AlertRepositoryTest {
     
     private lateinit var dataSource: DataSource
@@ -176,5 +178,34 @@ class AlertRepositoryTest {
         assertTrue(summary.lowStockCount >= 0, "lowStockCount phải >= 0")
         assertTrue(summary.outOfStockCount >= 0, "outOfStockCount phải >= 0")
         assertTrue(summary.overStockCount >= 0, "overStockCount phải >= 0")
+    }
+
+    @Test
+    fun `test alert filters by category supplier and escaped keyword`() {
+        val lowStock = alertRepository.findLowStockAlerts(
+            categoryId = 10,
+            supplierId = 10,
+            keyword = "LOW-STOCK"
+        )
+        val overStock = alertRepository.findOverStockAlerts(
+            categoryId = 10,
+            keyword = "OVER-STOCK"
+        )
+        val escapedKeyword = alertRepository.findLowStockAlerts(keyword = "%")
+        val filteredSummary = alertRepository.getAlertSummary(
+            categoryId = 10,
+            supplierId = 10,
+            keyword = "LOW-STOCK"
+        )
+        val categorySummary = alertRepository.getAlertSummary(categoryId = 10)
+        val supplierSummary = alertRepository.getAlertSummary(categoryId = 10, supplierId = 999)
+
+        assertEquals(listOf("LOW-STOCK-01"), lowStock.map { it.sku })
+        assertEquals(listOf("OVER-STOCK-03"), overStock.map { it.sku })
+        assertTrue(escapedKeyword.isEmpty(), "Ký tự % phải được tìm như ký tự thường")
+        assertEquals(1, filteredSummary.lowStockCount)
+        assertEquals(0, filteredSummary.overStockCount)
+        assertEquals(0, supplierSummary.lowStockCount)
+        assertEquals(categorySummary.overStockCount, supplierSummary.overStockCount)
     }
 }

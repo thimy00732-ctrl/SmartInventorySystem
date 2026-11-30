@@ -253,10 +253,22 @@ fun Route.productRoutes(
          */
         requireRole(*RolePolicy.PRODUCT_THRESHOLDS_VIEW.toTypedArray()) {
             get("/thresholds") {
-                val warehouseId = call.request.queryParameters["warehouseId"]?.toLongOrNull()
-                
-                val result = thresholdController?.getProductsWithThresholds(warehouseId)
-                    ?: emptyList()
+                val query = call.request.queryParameters
+                val warehouseId = query["warehouseId"]?.toLongOrNull()
+                    ?: if (query["warehouseId"] != null) throw IllegalArgumentException("Mã kho không hợp lệ.") else null
+                val categoryId = query["categoryId"]?.toLongOrNull()
+                    ?: if (query["categoryId"] != null) throw IllegalArgumentException("Mã danh mục không hợp lệ.") else null
+                val keyword = query["keyword"]?.takeIf { it.isNotBlank() }
+                val page = query["page"]?.toIntOrNull()
+                    ?: if (query["page"] != null) throw IllegalArgumentException("Số trang không hợp lệ.") else 1
+                val size = query["size"]?.toIntOrNull()
+                    ?: if (query["size"] != null) throw IllegalArgumentException("Kích thước trang không hợp lệ.") else 10
+
+                val controller = thresholdController
+                    ?: throw IllegalStateException("ThresholdController chưa được khởi tạo.")
+                val result = controller.getProductsWithThresholdsPage(
+                    warehouseId, categoryId, keyword, page, size
+                )
                 
                 call.respond(HttpStatusCode.OK, result)
             }

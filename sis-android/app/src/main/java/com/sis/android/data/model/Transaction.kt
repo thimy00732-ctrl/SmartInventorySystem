@@ -1,0 +1,90 @@
+package com.sis.android.data.model
+
+import com.google.gson.annotations.SerializedName
+import java.math.BigDecimal
+
+data class TransactionMovement(
+    @SerializedName("transactionId") val transactionId: Long,
+    @SerializedName("transactionType") val transactionType: String,
+    @SerializedName("transactionSubtype") val transactionSubtype: String?,
+    @SerializedName("status") val status: String,
+    @SerializedName("txTime") val txTime: String,
+    @SerializedName("productId") val productId: Long,
+    @SerializedName("sku") val sku: String,
+    @SerializedName("productName") val productName: String,
+    @SerializedName("unit") val unit: String,
+    @SerializedName("batchCode") val batchCode: String?,
+    @SerializedName("quantity") val quantity: BigDecimal?,
+    @SerializedName("differenceQuantity") val differenceQuantity: BigDecimal?,
+    @SerializedName("warehouseId") val warehouseId: Long,
+    @SerializedName("warehouseName") val warehouseName: String,
+    @SerializedName("targetWarehouseId") val targetWarehouseId: Long?,
+    @SerializedName("targetWarehouseName") val targetWarehouseName: String?,
+    @SerializedName("createdById") val createdById: Long?,
+    @SerializedName("createdByName") val createdByName: String?,
+    @SerializedName("delta") val delta: BigDecimal,
+    @SerializedName("movementLabel") val movementLabel: String,
+    @SerializedName("affectsStock") val affectsStock: Boolean
+)
+
+data class TransactionMovementsPage(
+    @SerializedName("items") val items: List<TransactionMovement>,
+    @SerializedName("page") val page: Int,
+    @SerializedName("size") val size: Int,
+    @SerializedName("totalItems") val totalItems: Long,
+    @SerializedName("totalPages") val totalPages: Int
+)
+
+data class TransactionDetail(
+    @SerializedName("transactionId") val transactionId: Long,
+    @SerializedName("transactionType") val transactionType: String,
+    @SerializedName("transactionSubtype") val transactionSubtype: String?,
+    @SerializedName("status") val status: String,
+    @SerializedName("note") val note: String?,
+    @SerializedName("rejectionReason") val rejectionReason: String?,
+    @SerializedName("createdAt") val createdAt: String,
+    @SerializedName("submittedAt") val submittedAt: String?,
+    @SerializedName("approvedAt") val approvedAt: String?,
+    @SerializedName("completedAt") val completedAt: String?,
+    @SerializedName("cancelledAt") val cancelledAt: String?,
+    @SerializedName("warehouseId") val warehouseId: Long,
+    @SerializedName("warehouseName") val warehouseName: String,
+    @SerializedName("targetWarehouseId") val targetWarehouseId: Long?,
+    @SerializedName("targetWarehouseName") val targetWarehouseName: String?,
+    @SerializedName("supplierId") val supplierId: Long?,
+    @SerializedName("supplierName") val supplierName: String?,
+    @SerializedName("createdById") val createdById: Long?,
+    @SerializedName("createdByName") val createdByName: String?,
+    @SerializedName("approvedById") val approvedById: Long?,
+    @SerializedName("approvedByName") val approvedByName: String?,
+    @SerializedName("details") val details: List<TransactionDetailItem>,
+    @SerializedName("summary") val summary: TransactionSummary
+)
+
+data class TransactionDetailItem(
+    @SerializedName("detailId") val detailId: Long,
+    @SerializedName("productId") val productId: Long,
+    @SerializedName("sku") val sku: String,
+    @SerializedName("productName") val productName: String,
+    @SerializedName("unit") val unit: String,
+    @SerializedName("batchCode") val batchCode: String?,
+    @SerializedName("manufactureDate") val manufactureDate: String?,
+    @SerializedName("expiryDate") val expiryDate: String?,
+    @SerializedName("warehouseId") val warehouseId: Long,
+    @SerializedName("warehouseName") val warehouseName: String,
+    @SerializedName("targetWarehouseId") val targetWarehouseId: Long?,
+    @SerializedName("targetWarehouseName") val targetWarehouseName: String?,
+    @SerializedName("quantity") val quantity: BigDecimal?,
+    @SerializedName("unitPrice") val unitPrice: BigDecimal?,
+    @SerializedName("lineValue") val lineValue: BigDecimal?,
+    @SerializedName("systemQuantity") val systemQuantity: BigDecimal?,
+    @SerializedName("actualQuantity") val actualQuantity: BigDecimal?,
+    @SerializedName("differenceQuantity") val differenceQuantity: BigDecimal?,
+    @SerializedName("note") val note: String?
+)
+
+data class TransactionSummary(
+    @SerializedName("totalLines") val totalLines: Int,
+    @SerializedName("totalQuantity") val totalQuantity: BigDecimal,
+    @SerializedName("totalValue") val totalValue: BigDecimal?
+)

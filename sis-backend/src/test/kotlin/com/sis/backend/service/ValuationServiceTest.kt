@@ -5,6 +5,7 @@ import com.sis.backend.fixture.ValuationFixture
 import com.sis.backend.repository.ValuationRepository
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.*
+import org.junit.jupiter.api.Tag
 import java.math.BigDecimal
 import javax.sql.DataSource
 import kotlin.test.assertEquals
@@ -20,6 +21,7 @@ import kotlin.test.assertTrue
  * - Sản phẩm stock=0 không xuất hiện
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+@Tag("database")
 class ValuationServiceTest {
     
     private lateinit var dataSource: DataSource

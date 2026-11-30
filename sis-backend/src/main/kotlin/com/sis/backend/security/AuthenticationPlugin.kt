@@ -30,7 +30,7 @@ fun Application.configureAuthentication() {
     val jwtIssuer = "smart-inventory-system" // Phải match JwtService
 
     install(Authentication) {
-        jwt("auth-jwt") {
+        jwt(AuthContract.PROVIDER) {
             verifier(
                 JWT
                     .require(Algorithm.HMAC256(jwtSecret))
