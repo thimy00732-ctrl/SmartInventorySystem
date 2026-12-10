@@ -1,0 +1,17 @@
+$kind: http-request
+url: http://localhost:8080/api/transactions/export
+method: POST
+body:
+  type: json
+  content: "{\r
+    \  \"warehouseId\": 0,\r
+    \  \"subtype\": \"SALE\",\r
+    \  \"items\": [\r
+    \    {\r
+    \      \"productId\": 1,\r
+    \      \"quantity\": 5,\r
+    \      \"unitPrice\": 320000\r
+    \    }\r
+    \  ]\r
+    }"
+order: 5000

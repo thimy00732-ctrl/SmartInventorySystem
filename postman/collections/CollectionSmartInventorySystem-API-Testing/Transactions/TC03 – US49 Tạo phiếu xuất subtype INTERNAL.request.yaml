@@ -1,0 +1,19 @@
+$kind: http-request
+url: http://localhost:8080/api/transactions/export
+method: POST
+body:
+  type: json
+  content: "{\r
+    \  \"warehouseId\": 3,\r
+    \  \"subtype\": \"INTERNAL\",\r
+    \  \"note\": \"Xuat noi bo\",\r
+    \  \"items\": [\r
+    \    {\r
+    \      \"productId\": 4,\r
+    \      \"batchCode\": \"LO004\",\r
+    \      \"quantity\": 2,\r
+    \      \"unitPrice\": 0\r
+    \    }\r
+    \  ]\r
+    }"
+order: 3000

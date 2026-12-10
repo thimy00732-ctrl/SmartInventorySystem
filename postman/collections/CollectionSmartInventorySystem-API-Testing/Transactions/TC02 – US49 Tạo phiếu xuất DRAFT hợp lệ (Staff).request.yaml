@@ -1,0 +1,19 @@
+$kind: http-request
+url: http://localhost:8080/api/transactions/export
+method: POST
+body:
+  type: json
+  content: "{\r
+    \  \"warehouseId\": 2,\r
+    \  \"subtype\": \"DISPOSAL\",\r
+    \  \"note\": \"Test xuat kho US-49 - Staff\",\r
+    \  \"items\": [\r
+    \    {\r
+    \      \"productId\": 3,\r
+    \      \"batchCode\": \"LO003\",\r
+    \      \"quantity\": 3,\r
+    \      \"unitPrice\": 85000\r
+    \    }\r
+    \  ]\r
+    }"
+order: 2000
