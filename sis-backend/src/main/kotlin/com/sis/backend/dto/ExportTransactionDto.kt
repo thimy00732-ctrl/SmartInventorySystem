@@ -1,0 +1,43 @@
+package com.sis.backend.dto
+
+import com.sis.backend.serializer.BigDecimalSerializer
+import kotlinx.serialization.Serializable
+import java.math.BigDecimal
+
+@Serializable
+data class ExportTransactionItemRequest(
+    val productId: Long,
+    val batchCode: String = "",
+    @Serializable(with = BigDecimalSerializer::class)
+    val quantity: BigDecimal,
+    @Serializable(with = BigDecimalSerializer::class)
+    val unitPrice: BigDecimal = BigDecimal.ZERO,
+    val note: String? = null
+)
+
+@Serializable
+data class CreateExportTransactionRequest(
+    val warehouseId: Long,
+    val subtype: String = "SALE", // SALE, DISPOSAL, INTERNAL, OTHER
+    val note: String? = null,
+    val items: List<ExportTransactionItemRequest>
+)
+
+@Serializable
+data class CreateExportTransactionResponse(
+    val transactionId: Long,
+    val transactionType: String = "EXPORT",
+    val transactionSubtype: String,
+    val status: String = "DRAFT",
+    val warehouseId: Long,
+    val warehouseName: String,
+    val createdById: Long,
+    val createdByName: String?,
+    val note: String?,
+    val createdAt: String,
+    val totalLines: Int,
+    @Serializable(with = BigDecimalSerializer::class)
+    val totalQuantity: BigDecimal,
+    @Serializable(with = BigDecimalSerializer::class)
+    val totalValue: BigDecimal
+)

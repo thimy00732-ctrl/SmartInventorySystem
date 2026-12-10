@@ -126,4 +126,39 @@ class TransactionService(
         transactionRepository.getTransactionDetail(transactionId)
             ?: throw ResourceNotFoundException("Transaction", transactionId)
     }
+
+    /**
+     * US-49 / UC49: Tạo phiếu xuất kho ở trạng thái DRAFT.
+     */
+    suspend fun createExportDraft(
+        userId: Long,
+        request: com.sis.backend.dto.CreateExportTransactionRequest
+    ) = withContext(Dispatchers.IO) {
+        if (request.warehouseId <= 0) {
+            throw ValidationException("warehouseId phải lớn hơn 0")
+        }
+
+        val validSubtypes = setOf("SALE", "DISPOSAL", "INTERNAL", "OTHER")
+        if (request.subtype !in validSubtypes) {
+            throw ValidationException("subtype phải là một trong: ${validSubtypes.joinToString(", ")}")
+        }
+
+        if (request.items.isEmpty()) {
+            throw ValidationException("Danh sách sản phẩm xuất kho không được rỗng")
+        }
+
+        for (item in request.items) {
+            if (item.productId <= 0) {
+                throw ValidationException("productId phải lớn hơn 0")
+            }
+            if (item.quantity <= java.math.BigDecimal.ZERO) {
+                throw ValidationException("Số lượng xuất phải lớn hơn 0")
+            }
+            if (item.unitPrice < java.math.BigDecimal.ZERO) {
+                throw ValidationException("Đơn giá xuất không được âm")
+            }
+        }
+
+        transactionRepository.createExportDraftTransaction(userId, request)
+    }
 }

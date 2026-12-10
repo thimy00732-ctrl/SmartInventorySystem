@@ -58,6 +58,9 @@ object RolePolicy {
     // ===== UC38: Truy vết giao dịch =====
     val TRANSACTION_DETAIL = setOf(UserRole.ADMIN, UserRole.WAREHOUSE_STAFF)
     
+    // ===== UC49: Tạo phiếu xuất kho =====
+    val TRANSACTION_CREATE = setOf(UserRole.ADMIN, UserRole.WAREHOUSE_STAFF)
+    
     // ===== UC39: Giá trị tồn kho =====
     val INVENTORY_VALUATION = setOf(UserRole.ADMIN) // CHỈ ADMIN
     val INVENTORY_VALUATION_SUMMARY = setOf(UserRole.ADMIN) // CHỈ ADMIN

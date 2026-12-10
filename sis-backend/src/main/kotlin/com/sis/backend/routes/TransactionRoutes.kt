@@ -2,11 +2,14 @@ package com.sis.backend.routes
 
 import com.sis.backend.controller.TransactionController
 import com.sis.backend.security.RolePolicy
+import com.sis.backend.security.getUserId
 import com.sis.backend.security.requireRole
 import io.ktor.http.HttpStatusCode
+import io.ktor.server.request.receive
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
+import io.ktor.server.routing.post
 import io.ktor.server.routing.route
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
@@ -82,6 +85,21 @@ fun Route.transactionRoutes(
                 val result = transactionController.getTransactionDetail(transactionId)
                 
                 call.respond(HttpStatusCode.OK, result)
+            }
+        }
+
+        /**
+         * US-49 / UC49: Tạo phiếu xuất kho ở trạng thái DRAFT.
+         * 
+         * POST /api/transactions/export
+         */
+        requireRole(*RolePolicy.TRANSACTION_CREATE.toTypedArray()) {
+            post("/export") {
+                val userId = call.getUserId()
+                val request = call.receive<com.sis.backend.dto.CreateExportTransactionRequest>()
+                val result = transactionController.createExportDraft(userId, request)
+                
+                call.respond(HttpStatusCode.Created, result)
             }
         }
     }

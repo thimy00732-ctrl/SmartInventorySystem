@@ -428,6 +428,117 @@ class TransactionRepository(
             )
         }
     }
+
+    /**
+     * US-49 / UC49: Tạo phiếu xuất kho ở trạng thái DRAFT.
+     * Sử dụng JDBC transaction để insert vào `transactions` và `transaction_details`.
+     */
+    fun createExportDraftTransaction(
+        userId: Long,
+        request: CreateExportTransactionRequest
+    ): CreateExportTransactionResponse {
+        val insertTxSql = """
+            INSERT INTO transactions (
+                warehouse_id, user_id, transaction_type, transaction_subtype, status, note, created_at
+            ) VALUES (?, ?, 'EXPORT', ?, 'DRAFT', ?, NOW())
+        """.trimIndent()
+
+        val insertDetailSql = """
+            INSERT INTO transaction_details (
+                transaction_id, product_id, batch_code, quantity, unit_price, note
+            ) VALUES (?, ?, ?, ?, ?, ?)
+        """.trimIndent()
+
+        val selectWarehouseSql = "SELECT warehouse_name FROM warehouses WHERE warehouse_id = ?"
+        val selectUserSql = "SELECT full_name FROM users WHERE user_id = ?"
+
+        var transactionId: Long = -1
+        var warehouseName = ""
+        var userName: String? = null
+
+        dataSource.connection.use { conn ->
+            conn.autoCommit = false
+            try {
+                // Fetch warehouse_name
+                conn.prepareStatement(selectWarehouseSql).use { stmt ->
+                    stmt.setLong(1, request.warehouseId)
+                    stmt.executeQuery().use { rs ->
+                        if (rs.next()) {
+                            warehouseName = rs.getString("warehouse_name") ?: ""
+                        }
+                    }
+                }
+
+                // Fetch user full_name
+                conn.prepareStatement(selectUserSql).use { stmt ->
+                    stmt.setLong(1, userId)
+                    stmt.executeQuery().use { rs ->
+                        if (rs.next()) {
+                            userName = rs.getString("full_name")
+                        }
+                    }
+                }
+
+                // Insert into transactions
+                conn.prepareStatement(insertTxSql, java.sql.Statement.RETURN_GENERATED_KEYS).use { stmt ->
+                    stmt.setLong(1, request.warehouseId)
+                    stmt.setLong(2, userId)
+                    stmt.setString(3, request.subtype)
+                    stmt.setString(4, request.note)
+                    stmt.executeUpdate()
+
+                    stmt.generatedKeys.use { keys ->
+                        if (keys.next()) {
+                            transactionId = keys.getLong(1)
+                        } else {
+                            throw java.sql.SQLException("Tạo phiếu xuất kho thất bại, không lấy được ID")
+                        }
+                    }
+                }
+
+                // Insert details
+                conn.prepareStatement(insertDetailSql).use { stmt ->
+                    for (item in request.items) {
+                        stmt.setLong(1, transactionId)
+                        stmt.setLong(2, item.productId)
+                        stmt.setString(3, item.batchCode)
+                        stmt.setBigDecimal(4, item.quantity)
+                        stmt.setBigDecimal(5, item.unitPrice)
+                        stmt.setString(6, item.note)
+                        stmt.addBatch()
+                    }
+                    stmt.executeBatch()
+                }
+
+                conn.commit()
+            } catch (e: Exception) {
+                conn.rollback()
+                throw e
+            } finally {
+                conn.autoCommit = true
+            }
+        }
+
+        val totalLines = request.items.size
+        val totalQuantity = request.items.fold(BigDecimal.ZERO) { acc, item -> acc.add(item.quantity) }
+        val totalValue = request.items.fold(BigDecimal.ZERO) { acc, item -> acc.add(item.quantity.multiply(item.unitPrice)) }
+
+        return CreateExportTransactionResponse(
+            transactionId = transactionId,
+            transactionType = "EXPORT",
+            transactionSubtype = request.subtype,
+            status = "DRAFT",
+            warehouseId = request.warehouseId,
+            warehouseName = warehouseName,
+            createdById = userId,
+            createdByName = userName,
+            note = request.note,
+            createdAt = LocalDate.now().toString(),
+            totalLines = totalLines,
+            totalQuantity = totalQuantity,
+            totalValue = totalValue
+        )
+    }
     
     private fun bindParameters(stmt: java.sql.PreparedStatement, params: List<Any>) {
         params.forEachIndexed { index, value ->

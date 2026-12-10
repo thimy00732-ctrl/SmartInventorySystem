@@ -52,4 +52,12 @@ class TransactionController(
     suspend fun getTransactionDetail(transactionId: Long): TransactionDetailResponse {
         return transactionService.getTransactionDetail(transactionId)
     }
+
+    /**
+     * US-49 / UC49: Tạo phiếu xuất kho DRAFT.
+     */
+    suspend fun createExportDraft(
+        userId: Long,
+        request: com.sis.backend.dto.CreateExportTransactionRequest
+    ) = transactionService.createExportDraft(userId, request)
 }
