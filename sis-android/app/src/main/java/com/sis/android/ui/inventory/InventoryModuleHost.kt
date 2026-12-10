@@ -13,7 +13,8 @@ import com.sis.android.data.remote.ApiService
 import com.sis.android.data.repository.InventoryRepository
 import com.sis.android.ui.viewmodel.InventoryViewModel
 import com.sis.android.ui.transactions.TransactionDetailScreen
-import com.sis.android.ui.transactions.TransactionListScreen
+import com.sis.android.ui.transactions.TransactionFormScreen
+import com.sis.android.ui.transactions.ReceiptsDashboardScreen
 
 /**
  * Điều phối navigation cho Inventory Module
@@ -40,6 +41,7 @@ fun InventoryModuleHost(
     
     var currentScreen by remember { mutableStateOf(InventoryModuleScreen.LIST) }
     var selectedTransactionId by remember { mutableStateOf<Long?>(null) }
+    var editingTransactionId by remember { mutableStateOf<Long?>(null) }
     val returnToInventoryList = {
         currentScreen = InventoryModuleScreen.LIST
         onReturnToInventoryList()
@@ -120,11 +122,30 @@ fun InventoryModuleHost(
             onBack = returnToInventoryList
         )
 
-        InventoryModuleScreen.TRANSACTIONS -> TransactionListScreen(
+        InventoryModuleScreen.TRANSACTIONS -> ReceiptsDashboardScreen(
             viewModel = viewModel,
-            onBack = returnToInventoryList,
+            onMenuClick = onMenuClick,
             onOpenDetail = {
                 selectedTransactionId = it
+                currentScreen = InventoryModuleScreen.TRANSACTION_DETAIL
+            },
+            onOpenCreate = {
+                editingTransactionId = null
+                currentScreen = InventoryModuleScreen.TRANSACTION_FORM
+            }
+        )
+
+        InventoryModuleScreen.TRANSACTION_FORM -> TransactionFormScreen(
+            viewModel = viewModel,
+            draftTransactionId = editingTransactionId,
+            onBack = {
+                val returningToDetail = editingTransactionId != null
+                editingTransactionId = null
+                currentScreen = if (returningToDetail) InventoryModuleScreen.TRANSACTION_DETAIL else InventoryModuleScreen.TRANSACTIONS
+            },
+            onSuccess = { newId ->
+                editingTransactionId = null
+                selectedTransactionId = newId
                 currentScreen = InventoryModuleScreen.TRANSACTION_DETAIL
             }
         )
@@ -133,7 +154,12 @@ fun InventoryModuleHost(
             TransactionDetailScreen(
                 transactionId = transactionId,
                 viewModel = viewModel,
-                onBack = { currentScreen = InventoryModuleScreen.TRANSACTIONS }
+                userRole = userRole,
+                onBack = { currentScreen = InventoryModuleScreen.TRANSACTIONS },
+                onEditDraft = {
+                    editingTransactionId = transactionId
+                    currentScreen = InventoryModuleScreen.TRANSACTION_FORM
+                }
             )
         } ?: run {
             currentScreen = InventoryModuleScreen.TRANSACTIONS
@@ -148,6 +174,7 @@ private enum class InventoryModuleScreen {
     VALUATION,
     STOCK_LEDGER,
     TRANSACTIONS,
+    TRANSACTION_FORM,
     TRANSACTION_DETAIL
 }
 

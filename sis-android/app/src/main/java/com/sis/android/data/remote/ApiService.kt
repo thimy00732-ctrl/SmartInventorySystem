@@ -25,7 +25,11 @@ import com.sis.android.data.model.UpdateThresholdRequest
 import com.sis.android.data.model.StockLedgerResponse
 import com.sis.android.data.model.ValuationResponse
 import com.sis.android.data.model.TransactionDetail
+import com.sis.android.data.model.TransactionImportPage
 import com.sis.android.data.model.TransactionMovementsPage
+import com.sis.android.data.model.CreateTransactionRequest
+import com.sis.android.data.model.UpdateTransactionRequest
+import com.sis.android.data.model.RejectionRequest
 import com.sis.android.data.model.ValuationSummary
 import retrofit2.http.*
 import retrofit2.Response
@@ -276,6 +280,11 @@ interface ApiService {
         @Query("warehouseId") warehouseId: Long? = null,
         @Query("categoryId") categoryId: Long? = null,
         @Query("supplierId") supplierId: Long? = null,
+        @Query("batchCode") batchCode: String? = null,
+        @Query("manufactureDateFrom") manufactureDateFrom: String? = null,
+        @Query("manufactureDateTo") manufactureDateTo: String? = null,
+        @Query("expiryDateFrom") expiryDateFrom: String? = null,
+        @Query("expiryDateTo") expiryDateTo: String? = null,
         @Query("stockStatus") stockStatus: String? = null,
         @Query("sortBy") sortBy: String? = "product_name",
         @Query("sortDirection") sortDirection: String? = "ASC",
@@ -368,7 +377,20 @@ interface ApiService {
         @Query("categoryId") categoryId: Long? = null
     ): ValuationSummary
 
-    // ========== TRANSACTIONS (UC37-UC38) ==========
+    // ========== TRANSACTIONS (US40-US58, US73-US79) ==========
+
+    @GET("api/transactions/imports")
+    suspend fun getImportTransactions(
+        @Query("warehouseId") warehouseId: Long? = null,
+        @Query("supplierId") supplierId: Long? = null,
+        @Query("productId") productId: Long? = null,
+        @Query("status") status: String? = null,
+        @Query("userId") userId: Long? = null,
+        @Query("fromDate") fromDate: String? = null,
+        @Query("toDate") toDate: String? = null,
+        @Query("page") page: Int = 1,
+        @Query("size") size: Int = 10
+    ): TransactionImportPage
 
     @GET("api/transactions/movements")
     suspend fun getTransactionMovements(
@@ -387,6 +409,48 @@ interface ApiService {
 
     @GET("api/transactions/{id}")
     suspend fun getTransactionDetail(
+        @Path("id") transactionId: Long
+    ): TransactionDetail
+
+    @POST("api/transactions")
+    suspend fun createTransaction(
+        @Body request: CreateTransactionRequest
+    ): TransactionDetail
+
+    @PUT("api/transactions/{id}")
+    suspend fun updateTransaction(
+        @Path("id") transactionId: Long,
+        @Body request: UpdateTransactionRequest
+    ): TransactionDetail
+
+    @DELETE("api/transactions/{id}")
+    suspend fun deleteTransaction(
+        @Path("id") transactionId: Long
+    ): Response<Unit>
+
+    @POST("api/transactions/{id}/submit")
+    suspend fun submitTransaction(
+        @Path("id") transactionId: Long
+    ): TransactionDetail
+
+    @POST("api/transactions/{id}/approve")
+    suspend fun approveTransaction(
+        @Path("id") transactionId: Long
+    ): TransactionDetail
+
+    @POST("api/transactions/{id}/reject")
+    suspend fun rejectTransaction(
+        @Path("id") transactionId: Long,
+        @Body request: RejectionRequest
+    ): TransactionDetail
+
+    @POST("api/transactions/{id}/confirm")
+    suspend fun confirmTransaction(
+        @Path("id") transactionId: Long
+    ): TransactionDetail
+
+    @POST("api/transactions/{id}/cancel")
+    suspend fun cancelTransaction(
         @Path("id") transactionId: Long
     ): TransactionDetail
 }

@@ -26,7 +26,9 @@ object ApiRoutes {
     // ===== Stock Ledger (UC36) =====
     const val STOCK_LEDGER = "/api/stock-ledger"
     
-    // ===== Transactions (UC37, UC38) =====
+    // ===== Transactions =====
+    const val TRANSACTIONS = "/api/transactions"
+    const val TRANSACTION_IMPORTS = "/api/transactions/imports"
     const val TRANSACTION_MOVEMENTS = "/api/transactions/movements"
     const val TRANSACTION_BY_ID = "/api/transactions/{id}"
     

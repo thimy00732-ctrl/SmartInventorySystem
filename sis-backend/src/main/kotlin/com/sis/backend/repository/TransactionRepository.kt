@@ -1,6 +1,9 @@
 package com.sis.backend.repository
 
 import com.sis.backend.dto.*
+import com.sis.backend.exception.ForbiddenException
+import com.sis.backend.exception.ResourceNotFoundException
+import com.sis.backend.exception.ValidationException
 import com.sis.backend.util.DeltaCalculator
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -17,7 +20,402 @@ class TransactionRepository(
 ) {
     
     private val dateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss")
-    
+
+    fun createDraft(request: CreateTransactionRequest, userId: Long): Long {
+        val insertHeaderSql = """
+            INSERT INTO transactions (
+                warehouse_id, supplier_id, user_id, transaction_type,
+                transaction_subtype, status, note
+            ) VALUES (?, ?, ?, 'IMPORT', 'PURCHASE', 'DRAFT', ?)
+        """.trimIndent()
+        val insertDetailSql = """
+            INSERT INTO transaction_details (
+                transaction_id, product_id, batch_code, manufacture_date,
+                expiry_date, quantity, unit_price, note
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """.trimIndent()
+
+        return dataSource.connection.use { connection ->
+            connection.autoCommit = false
+            try {
+                val transactionId = connection.prepareStatement(
+                    insertHeaderSql,
+                    java.sql.Statement.RETURN_GENERATED_KEYS
+                ).use { statement ->
+                    statement.setLong(1, request.warehouseId)
+                    if (request.supplierId == null) statement.setNull(2, java.sql.Types.INTEGER)
+                    else statement.setLong(2, request.supplierId)
+                    statement.setLong(3, userId)
+                    statement.setString(4, request.note)
+                    statement.executeUpdate()
+                    statement.generatedKeys.use { keys ->
+                        if (!keys.next()) error("Không lấy được ID phiếu nhập vừa tạo.")
+                        keys.getLong(1)
+                    }
+                }
+
+                connection.prepareStatement(insertDetailSql).use { statement ->
+                    request.details.forEach { detail ->
+                        statement.setLong(1, transactionId)
+                        statement.setLong(2, detail.productId)
+                        statement.setString(3, detail.batchCode.orEmpty())
+                        if (detail.manufactureDate == null) statement.setNull(4, java.sql.Types.DATE)
+                        else statement.setDate(4, java.sql.Date.valueOf(detail.manufactureDate))
+                        if (detail.expiryDate == null) statement.setNull(5, java.sql.Types.DATE)
+                        else statement.setDate(5, java.sql.Date.valueOf(detail.expiryDate))
+                        statement.setInt(6, detail.quantity.intValueExact())
+                        statement.setBigDecimal(7, detail.unitPrice ?: BigDecimal.ZERO)
+                        statement.setString(8, detail.note)
+                        statement.addBatch()
+                    }
+                    statement.executeBatch()
+                }
+                connection.commit()
+                transactionId
+            } catch (e: Exception) {
+                connection.rollback()
+                throw e
+            } finally {
+                connection.autoCommit = true
+            }
+        }
+    }
+
+    fun updateImportDraft(
+        transactionId: Long,
+        userId: Long,
+        isAdmin: Boolean,
+        request: UpdateImportDraftRequest
+    ) {
+        dataSource.connection.use { connection ->
+            connection.autoCommit = false
+            try {
+                val header = lockTransaction(connection, transactionId)
+                requireImportDraftOwner(header, userId, isAdmin)
+                connection.prepareStatement(
+                    "UPDATE transactions SET warehouse_id = ?, supplier_id = ?, note = ? WHERE transaction_id = ?"
+                ).use { statement ->
+                    statement.setLong(1, request.warehouseId)
+                    if (request.supplierId == null) statement.setNull(2, java.sql.Types.INTEGER)
+                    else statement.setLong(2, request.supplierId)
+                    statement.setString(3, request.note)
+                    statement.setLong(4, transactionId)
+                    statement.executeUpdate()
+                }
+                request.details?.let { details ->
+                    connection.prepareStatement("DELETE FROM transaction_details WHERE transaction_id = ?").use {
+                        it.setLong(1, transactionId)
+                        it.executeUpdate()
+                    }
+                    insertDetails(connection, transactionId, details)
+                }
+                connection.commit()
+            } catch (e: Exception) {
+                connection.rollback()
+                throw e
+            } finally {
+                connection.autoCommit = true
+            }
+        }
+    }
+
+    fun submitImportDraft(transactionId: Long, userId: Long, isAdmin: Boolean) {
+        withLockedTransaction(transactionId) { connection, header ->
+            requireImportDraftOwner(header, userId, isAdmin)
+            val detailCount = connection.prepareStatement(
+                "SELECT COUNT(*) FROM transaction_details WHERE transaction_id = ?"
+            ).use { statement ->
+                statement.setLong(1, transactionId)
+                statement.executeQuery().use { result -> result.next(); result.getInt(1) }
+            }
+            if (detailCount == 0) throw ValidationException("Phiếu nhập phải có ít nhất một dòng sản phẩm trước khi gửi duyệt.")
+            connection.prepareStatement(
+                "UPDATE transactions SET status = 'PENDING', submitted_at = CURRENT_TIMESTAMP WHERE transaction_id = ?"
+            ).use { statement ->
+                statement.setLong(1, transactionId)
+                statement.executeUpdate()
+            }
+        }
+    }
+
+    fun approveImport(transactionId: Long, approverId: Long) {
+        withLockedTransaction(transactionId) { connection, header ->
+            requireImportStatus(header, "PENDING")
+            if (header.userId == approverId) throw ValidationException("Người lập phiếu không được tự phê duyệt phiếu của mình.")
+            connection.prepareStatement(
+                "UPDATE transactions SET status = 'APPROVED', approved_by = ?, approved_at = CURRENT_TIMESTAMP, rejection_reason = NULL WHERE transaction_id = ?"
+            ).use { statement ->
+                statement.setLong(1, approverId)
+                statement.setLong(2, transactionId)
+                statement.executeUpdate()
+            }
+        }
+    }
+
+    fun rejectImport(transactionId: Long, approverId: Long, reason: String) {
+        withLockedTransaction(transactionId) { connection, header ->
+            requireImportStatus(header, "PENDING")
+            if (header.userId == approverId) throw ValidationException("Người lập phiếu không được tự từ chối phiếu của mình.")
+            connection.prepareStatement(
+                "UPDATE transactions SET status = 'REJECTED', approved_by = ?, approved_at = CURRENT_TIMESTAMP, rejection_reason = ? WHERE transaction_id = ?"
+            ).use { statement ->
+                statement.setLong(1, approverId)
+                statement.setString(2, reason)
+                statement.setLong(3, transactionId)
+                statement.executeUpdate()
+            }
+        }
+    }
+
+    fun confirmImport(transactionId: Long) {
+        withLockedTransaction(transactionId) { connection, header ->
+            requireImportStatus(header, "APPROVED")
+            val details = connection.prepareStatement(
+                "SELECT product_id, batch_code, manufacture_date, expiry_date, quantity, unit_price FROM transaction_details WHERE transaction_id = ? ORDER BY product_id, detail_id FOR UPDATE"
+            ).use { statement ->
+                statement.setLong(1, transactionId)
+                statement.executeQuery().use { result ->
+                    buildList {
+                        while (result.next()) {
+                            add(
+                                ImportLine(
+                                    productId = result.getLong("product_id"),
+                                    batchCode = result.getString("batch_code"),
+                                    manufactureDate = result.getDate("manufacture_date"),
+                                    expiryDate = result.getDate("expiry_date"),
+                                    quantity = result.getInt("quantity"),
+                                    unitPrice = result.getBigDecimal("unit_price")
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+            if (details.isEmpty()) throw ValidationException("Không thể xác nhận phiếu nhập chưa có sản phẩm.")
+
+            val averageByProduct = mutableMapOf<Long, Pair<Int, BigDecimal>>()
+            details.forEach { line ->
+                val current = averageByProduct[line.productId] ?: run {
+                    val product = connection.prepareStatement(
+                        "SELECT cost_price FROM products WHERE product_id = ? FOR UPDATE"
+                    ).use { statement ->
+                        statement.setLong(1, line.productId)
+                        statement.executeQuery().use { result ->
+                            if (!result.next()) throw ResourceNotFoundException("Sản phẩm", line.productId)
+                            result.getBigDecimal("cost_price")
+                        }
+                    }
+                    val currentQuantity = connection.prepareStatement(
+                        "SELECT stock_quantity FROM inventory WHERE product_id = ? ORDER BY inventory_id FOR UPDATE"
+                    ).use { statement ->
+                        statement.setLong(1, line.productId)
+                        statement.executeQuery().use { result ->
+                            var total = 0
+                            while (result.next()) total = Math.addExact(total, result.getInt(1))
+                            total
+                        }
+                    }
+                    currentQuantity to product
+                }
+                val newQuantity = Math.addExact(current.first, line.quantity)
+                val newCost = if (newQuantity == 0) current.second else
+                    (current.second.multiply(BigDecimal.valueOf(current.first.toLong()))
+                        .add(line.unitPrice.multiply(BigDecimal.valueOf(line.quantity.toLong()))))
+                        .divide(BigDecimal.valueOf(newQuantity.toLong()), 2, java.math.RoundingMode.HALF_UP)
+                averageByProduct[line.productId] = newQuantity to newCost
+
+                connection.prepareStatement(
+                    """INSERT INTO inventory (warehouse_id, product_id, batch_code, manufacture_date, expiry_date, stock_quantity)
+                       VALUES (?, ?, ?, ?, ?, ?)
+                       ON DUPLICATE KEY UPDATE stock_quantity = stock_quantity + VALUES(stock_quantity),
+                         manufacture_date = COALESCE(manufacture_date, VALUES(manufacture_date)),
+                         expiry_date = COALESCE(expiry_date, VALUES(expiry_date))"""
+                ).use { statement ->
+                    statement.setLong(1, header.warehouseId)
+                    statement.setLong(2, line.productId)
+                    statement.setString(3, line.batchCode)
+                    if (line.manufactureDate == null) statement.setNull(4, java.sql.Types.DATE)
+                    else statement.setDate(4, line.manufactureDate)
+                    if (line.expiryDate == null) statement.setNull(5, java.sql.Types.DATE)
+                    else statement.setDate(5, line.expiryDate)
+                    statement.setInt(6, line.quantity)
+                    statement.executeUpdate()
+                }
+            }
+            averageByProduct.forEach { (productId, average) ->
+                connection.prepareStatement("UPDATE products SET cost_price = ? WHERE product_id = ?").use { statement ->
+                    statement.setBigDecimal(1, average.second)
+                    statement.setLong(2, productId)
+                    statement.executeUpdate()
+                }
+            }
+            connection.prepareStatement(
+                "UPDATE transactions SET status = 'COMPLETED', completed_at = CURRENT_TIMESTAMP WHERE transaction_id = ? AND status = 'APPROVED'"
+            ).use { statement ->
+                statement.setLong(1, transactionId)
+                if (statement.executeUpdate() != 1) throw ValidationException("Trạng thái phiếu đã thay đổi; vui lòng tải lại.")
+            }
+        }
+    }
+
+    fun cancelImport(transactionId: Long, userId: Long, isAdmin: Boolean) {
+        withLockedTransaction(transactionId) { connection, header ->
+            if (header.transactionType != "IMPORT") throw ValidationException("Chỉ hỗ trợ hủy phiếu nhập.")
+            if (header.status !in setOf("DRAFT", "PENDING", "APPROVED")) {
+                throw ValidationException("Chỉ có thể hủy phiếu chưa hoàn tất.")
+            }
+            if (!isAdmin && header.userId != userId) throw ForbiddenException("Bạn chỉ được hủy phiếu do mình lập.")
+            connection.prepareStatement(
+                "UPDATE transactions SET status = 'CANCELLED', cancelled_at = CURRENT_TIMESTAMP WHERE transaction_id = ?"
+            ).use { statement ->
+                statement.setLong(1, transactionId)
+                statement.executeUpdate()
+            }
+        }
+    }
+
+    fun listImports(
+        warehouseId: Long?, supplierId: Long?, productId: Long?, status: String?, userId: Long?,
+        fromDate: LocalDate?, toDate: LocalDate?, page: Int, size: Int
+    ): Pair<List<TransactionImportListItem>, Long> {
+        require(page >= 1) { "Số trang phải >= 1." }
+        require(size in 1..100) { "Kích thước trang phải từ 1 đến 100." }
+        val conditions = mutableListOf("t.transaction_type = 'IMPORT'")
+        val parameters = mutableListOf<Any>()
+        warehouseId?.let { conditions += "t.warehouse_id = ?"; parameters += it }
+        supplierId?.let { conditions += "t.supplier_id = ?"; parameters += it }
+        productId?.let { conditions += "EXISTS (SELECT 1 FROM transaction_details fd WHERE fd.transaction_id = t.transaction_id AND fd.product_id = ?)"; parameters += it }
+        status?.let { conditions += "t.status = ?"; parameters += it }
+        userId?.let { conditions += "t.user_id = ?"; parameters += it }
+        fromDate?.let { conditions += "t.created_at >= ?"; parameters += java.sql.Date.valueOf(it) }
+        toDate?.let { conditions += "t.created_at < ?"; parameters += java.sql.Date.valueOf(it.plusDays(1)) }
+        val whereClause = "WHERE ${conditions.joinToString(" AND ")}"
+        val countSql = "SELECT COUNT(*) FROM transactions t $whereClause"
+        val dataSql = """
+            SELECT t.transaction_id, t.transaction_type, t.transaction_subtype, t.status, t.created_at,
+                   t.submitted_at, t.approved_at, t.completed_at, t.warehouse_id, w.warehouse_name,
+                   t.supplier_id, s.supplier_name, t.user_id, u.full_name AS created_by_name, t.note,
+                   COUNT(d.detail_id) AS detail_count, COALESCE(SUM(d.quantity), 0) AS total_quantity,
+                   GROUP_CONCAT(DISTINCT p.product_name ORDER BY p.product_name SEPARATOR ', ') AS products
+            FROM transactions t
+            INNER JOIN warehouses w ON w.warehouse_id = t.warehouse_id
+            LEFT JOIN suppliers s ON s.supplier_id = t.supplier_id
+            INNER JOIN users u ON u.user_id = t.user_id
+            LEFT JOIN transaction_details d ON d.transaction_id = t.transaction_id
+            LEFT JOIN products p ON p.product_id = d.product_id
+            $whereClause
+            GROUP BY t.transaction_id
+            ORDER BY t.created_at DESC, t.transaction_id DESC
+            LIMIT ? OFFSET ?
+        """.trimIndent()
+        return dataSource.connection.use { connection ->
+            val total = connection.prepareStatement(countSql).use { statement ->
+                bindParameters(statement, parameters)
+                statement.executeQuery().use { result -> result.next(); result.getLong(1) }
+            }
+            val items = connection.prepareStatement(dataSql).use { statement ->
+                bindParameters(statement, parameters)
+                statement.setInt(parameters.size + 1, size)
+                statement.setLong(parameters.size + 2, (page - 1L) * size)
+                statement.executeQuery().use { result ->
+                    buildList {
+                        while (result.next()) {
+                            add(TransactionImportListItem(
+                                transactionId = result.getLong("transaction_id"),
+                                transactionType = result.getString("transaction_type"),
+                                transactionSubtype = result.getString("transaction_subtype"),
+                                status = result.getString("status"),
+                                createdAt = result.getTimestamp("created_at").toLocalDateTime().format(dateTimeFormatter),
+                                submittedAt = result.getTimestamp("submitted_at")?.toLocalDateTime()?.format(dateTimeFormatter),
+                                approvedAt = result.getTimestamp("approved_at")?.toLocalDateTime()?.format(dateTimeFormatter),
+                                completedAt = result.getTimestamp("completed_at")?.toLocalDateTime()?.format(dateTimeFormatter),
+                                warehouseId = result.getLong("warehouse_id"),
+                                warehouseName = result.getString("warehouse_name"),
+                                supplierId = result.getLong("supplier_id").let { if (result.wasNull()) null else it },
+                                supplierName = result.getString("supplier_name"),
+                                createdById = result.getLong("user_id"),
+                                createdByName = result.getString("created_by_name"),
+                                note = result.getString("note"),
+                                detailCount = result.getInt("detail_count"),
+                                totalQuantity = result.getBigDecimal("total_quantity"),
+                                products = result.getString("products")
+                            ))
+                        }
+                    }
+                }
+            }
+            items to total
+        }
+    }
+
+    private data class ImportLine(
+        val productId: Long, val batchCode: String,
+        val manufactureDate: java.sql.Date?, val expiryDate: java.sql.Date?,
+        val quantity: Int, val unitPrice: BigDecimal
+    )
+
+    private data class LockedTransaction(
+        val userId: Long, val transactionType: String, val status: String, val warehouseId: Long
+    )
+
+    private fun lockTransaction(connection: java.sql.Connection, transactionId: Long): LockedTransaction =
+        connection.prepareStatement(
+            "SELECT user_id, transaction_type, status, warehouse_id FROM transactions WHERE transaction_id = ? FOR UPDATE"
+        ).use { statement ->
+            statement.setLong(1, transactionId)
+            statement.executeQuery().use { result ->
+                if (!result.next()) throw ResourceNotFoundException("Phiếu", transactionId)
+                LockedTransaction(result.getLong("user_id"), result.getString("transaction_type"), result.getString("status"), result.getLong("warehouse_id"))
+            }
+        }
+
+    private fun withLockedTransaction(transactionId: Long, action: (java.sql.Connection, LockedTransaction) -> Unit) {
+        dataSource.connection.use { connection ->
+            connection.autoCommit = false
+            try {
+                val header = lockTransaction(connection, transactionId)
+                action(connection, header)
+                connection.commit()
+            } catch (e: Exception) {
+                connection.rollback()
+                throw e
+            } finally {
+                connection.autoCommit = true
+            }
+        }
+    }
+
+    private fun requireImportDraftOwner(header: LockedTransaction, userId: Long, isAdmin: Boolean) {
+        requireImportStatus(header, "DRAFT")
+        if (!isAdmin && header.userId != userId) throw ForbiddenException("Bạn chỉ được sửa phiếu nhập do mình lập.")
+    }
+
+    private fun requireImportStatus(header: LockedTransaction, expectedStatus: String) {
+        if (header.transactionType != "IMPORT") throw ValidationException("Chỉ hỗ trợ phiếu nhập kho.")
+        if (header.status != expectedStatus) throw ValidationException("Phiếu phải ở trạng thái $expectedStatus để thực hiện thao tác này.")
+    }
+
+    private fun insertDetails(
+        connection: java.sql.Connection, transactionId: Long, details: List<CreateTransactionDetailRequest>
+    ) {
+        if (details.isEmpty()) return
+        val sql = """INSERT INTO transaction_details (transaction_id, product_id, batch_code, manufacture_date, expiry_date, quantity, unit_price, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"""
+        connection.prepareStatement(sql).use { statement ->
+            details.forEach { detail ->
+                statement.setLong(1, transactionId)
+                statement.setLong(2, detail.productId)
+                statement.setString(3, detail.batchCode.orEmpty())
+                if (detail.manufactureDate == null) statement.setNull(4, java.sql.Types.DATE) else statement.setDate(4, java.sql.Date.valueOf(detail.manufactureDate))
+                if (detail.expiryDate == null) statement.setNull(5, java.sql.Types.DATE) else statement.setDate(5, java.sql.Date.valueOf(detail.expiryDate))
+                statement.setInt(6, detail.quantity.intValueExact())
+                statement.setBigDecimal(7, detail.unitPrice ?: BigDecimal.ZERO)
+                statement.setString(8, detail.note)
+                statement.addBatch()
+            }
+            statement.executeBatch()
+        }
+    }
+
     /**
      * Lấy lịch sử biến động với phân trang (UC37).
      * 

@@ -1,6 +1,7 @@
 package com.sis.android.data.remote
 
 import android.content.Context
+import android.util.Log
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
@@ -28,6 +29,8 @@ object RetrofitClient {
         appContext = context.applicationContext
     }
 
+    fun getAppContext(): Context? = appContext
+
     /**
      * Auth Interceptor - Tự động thêm JWT token vào header
      * Token được lấy ĐỘNG từ SharedPreferences mỗi khi gọi API
@@ -46,7 +49,7 @@ object RetrofitClient {
         // Kiểm tra xem endpoint có cần token không
         val isPublicEndpoint = publicEndpoints.any { requestUrl.contains(it) }
         
-        if (isPublicEndpoint) {
+        val response = if (isPublicEndpoint) {
             // Public endpoint, không cần token
             android.util.Log.d("RetrofitAuth", "🔓 Public endpoint: $requestUrl")
             chain.proceed(originalRequest)
@@ -55,9 +58,8 @@ object RetrofitClient {
             val token = appContext?.getSharedPreferences("sis_session", Context.MODE_PRIVATE)
                 ?.getString("token", null)
             
-            if (token != null) {
-                android.util.Log.d("RetrofitAuth", "🔐 Protected endpoint với token: $requestUrl")
-                android.util.Log.d("RetrofitAuth", "Token: ${token.take(20)}...")
+            if (!token.isNullOrBlank()) {
+                Log.d("RetrofitAuth", "🔐 Protected endpoint với token: $requestUrl")
                 val newRequest = originalRequest.newBuilder()
                     .addHeader("Authorization", "Bearer $token")
                     .build()
@@ -68,6 +70,18 @@ object RetrofitClient {
                 chain.proceed(originalRequest)
             }
         }
+
+        // Tự động xử lý khi gặp 401 Unauthorized
+        if (response.code == 401 && !isPublicEndpoint) {
+            Log.e("RetrofitAuth", "❌ 401 Unauthorized! Clearing session token...")
+            appContext?.getSharedPreferences("sis_session", Context.MODE_PRIVATE)
+                ?.edit()
+                ?.remove("token")
+                ?.remove("role")
+                ?.apply()
+        }
+
+        response
     }
 
     private val loggingInterceptor = HttpLoggingInterceptor().apply {
@@ -77,6 +91,7 @@ object RetrofitClient {
     private val okHttpClient = OkHttpClient.Builder()
         .addInterceptor(authInterceptor)      // Thêm token vào header
         .addInterceptor(loggingInterceptor)   // Log request/response
+        .authenticator(TokenAuthenticator())
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .writeTimeout(30, TimeUnit.SECONDS)

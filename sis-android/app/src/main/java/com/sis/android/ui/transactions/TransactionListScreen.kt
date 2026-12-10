@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -24,7 +25,6 @@ import com.sis.android.ui.theme.Dimens
 import com.sis.android.ui.theme.color.CrudColors
 import com.sis.android.ui.theme.style.CrudStyles
 import com.sis.android.ui.viewmodel.InventoryViewModel
-import com.sis.android.ui.viewmodel.TransactionDetailUiState
 import com.sis.android.ui.viewmodel.TransactionFilters
 import com.sis.android.ui.viewmodel.TransactionMovementsUiState
 import java.time.LocalDate
@@ -34,7 +34,8 @@ import java.time.format.DateTimeParseException
 fun TransactionListScreen(
     viewModel: InventoryViewModel,
     onBack: () -> Unit,
-    onOpenDetail: (Long) -> Unit
+    onOpenDetail: (Long) -> Unit,
+    onOpenCreate: () -> Unit
 ) {
     val state by viewModel.transactionMovementsUiState.collectAsState()
     val filters by viewModel.transactionFilters.collectAsState()
@@ -51,9 +52,12 @@ fun TransactionListScreen(
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             AppHeader(
-                title = "Lịch sử biến động",
-                subtitle = "Tra cứu thay đổi tồn kho theo từng phiếu",
+                title = "Phiếu nhập/xuất kho",
+                subtitle = "Quản lý phiếu nhập kho & Lịch sử biến động",
                 actions = {
+                    IconButton(onClick = onOpenCreate) {
+                        Icon(Icons.Default.Add, contentDescription = "Tạo phiếu", tint = Color.White)
+                    }
                     IconButton(onClick = { showFilters = true }) {
                         Icon(Icons.Default.Tune, contentDescription = "Lọc", tint = Color.White)
                     }

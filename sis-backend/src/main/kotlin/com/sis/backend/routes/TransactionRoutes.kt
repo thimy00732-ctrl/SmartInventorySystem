@@ -1,12 +1,19 @@
 package com.sis.backend.routes
 
 import com.sis.backend.controller.TransactionController
+import com.sis.backend.dto.CreateTransactionRequest
+import com.sis.backend.dto.RejectTransactionRequest
+import com.sis.backend.dto.UpdateImportDraftRequest
 import com.sis.backend.security.RolePolicy
+import com.sis.backend.security.getPrincipal
 import com.sis.backend.security.requireRole
 import io.ktor.http.HttpStatusCode
+import io.ktor.server.request.receive
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
+import io.ktor.server.routing.post
+import io.ktor.server.routing.put
 import io.ktor.server.routing.route
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
@@ -21,8 +28,88 @@ import java.time.format.DateTimeParseException
 fun Route.transactionRoutes(
     transactionController: TransactionController
 ) {
-    route("/api/transactions") {
-        
+    route(ApiRoutes.TRANSACTIONS) {
+
+        requireRole(*RolePolicy.TRANSACTION_CREATE.toTypedArray()) {
+            post {
+                val userId = call.getPrincipal()?.userId
+                    ?: throw IllegalArgumentException("Token thiếu thông tin người lập phiếu.")
+                val request = call.receive<CreateTransactionRequest>()
+                val result = transactionController.createImportDraft(request, userId.toLong())
+                call.respond(HttpStatusCode.Created, result)
+            }
+        }
+
+        requireRole(*RolePolicy.TRANSACTION_UPDATE.toTypedArray()) {
+            put("/{id}") {
+                val id = call.parameters["id"]?.toLongOrNull() ?: throw IllegalArgumentException("Transaction ID không hợp lệ.")
+                val principal = call.getPrincipal() ?: throw IllegalArgumentException("Token không hợp lệ.")
+                val request = call.receive<UpdateImportDraftRequest>()
+                call.respond(HttpStatusCode.OK, transactionController.updateImportDraft(id, principal.userId.toLong(), principal.role, request))
+            }
+        }
+
+        requireRole(*RolePolicy.TRANSACTION_SUBMIT.toTypedArray()) {
+            post("/{id}/submit") {
+                val id = call.parameters["id"]?.toLongOrNull() ?: throw IllegalArgumentException("Transaction ID không hợp lệ.")
+                val principal = call.getPrincipal() ?: throw IllegalArgumentException("Token không hợp lệ.")
+                call.respond(HttpStatusCode.OK, transactionController.submitImportDraft(id, principal.userId.toLong(), principal.role))
+            }
+        }
+
+        requireRole(*RolePolicy.TRANSACTION_APPROVE.toTypedArray()) {
+            post("/{id}/approve") {
+                val id = call.parameters["id"]?.toLongOrNull() ?: throw IllegalArgumentException("Transaction ID không hợp lệ.")
+                val principal = call.getPrincipal() ?: throw IllegalArgumentException("Token không hợp lệ.")
+                call.respond(HttpStatusCode.OK, transactionController.approveImport(id, principal.userId.toLong(), principal.role))
+            }
+        }
+
+        requireRole(*RolePolicy.TRANSACTION_REJECT.toTypedArray()) {
+            post("/{id}/reject") {
+                val id = call.parameters["id"]?.toLongOrNull() ?: throw IllegalArgumentException("Transaction ID không hợp lệ.")
+                val principal = call.getPrincipal() ?: throw IllegalArgumentException("Token không hợp lệ.")
+                call.respond(HttpStatusCode.OK, transactionController.rejectImport(id, principal.userId.toLong(), principal.role, call.receive<RejectTransactionRequest>()))
+            }
+        }
+
+        requireRole(*RolePolicy.TRANSACTION_CONFIRM.toTypedArray()) {
+            post("/{id}/confirm") {
+                val id = call.parameters["id"]?.toLongOrNull() ?: throw IllegalArgumentException("Transaction ID không hợp lệ.")
+                val principal = call.getPrincipal() ?: throw IllegalArgumentException("Token không hợp lệ.")
+                call.respond(HttpStatusCode.OK, transactionController.confirmImport(id, principal.role))
+            }
+        }
+
+        requireRole(*RolePolicy.TRANSACTION_CANCEL.toTypedArray()) {
+            post("/{id}/cancel") {
+                val id = call.parameters["id"]?.toLongOrNull() ?: throw IllegalArgumentException("Transaction ID không hợp lệ.")
+                val principal = call.getPrincipal() ?: throw IllegalArgumentException("Token không hợp lệ.")
+                call.respond(HttpStatusCode.OK, transactionController.cancelImport(id, principal.userId.toLong(), principal.role))
+            }
+        }
+
+        requireRole(*RolePolicy.TRANSACTION_IMPORT_LIST.toTypedArray()) {
+            get("/imports") {
+                fun longParam(name: String) = call.request.queryParameters[name]?.let {
+                    it.toLongOrNull() ?: throw IllegalArgumentException("$name phải là số nguyên hợp lệ.")
+                }
+                fun dateParam(name: String) = call.request.queryParameters[name]?.let {
+                    try { LocalDate.parse(it) } catch (e: DateTimeParseException) {
+                        throw IllegalArgumentException("$name phải có định dạng yyyy-MM-dd.")
+                    }
+                }
+                val page = call.request.queryParameters["page"]?.toIntOrNull() ?: 1
+                val size = call.request.queryParameters["size"]?.toIntOrNull() ?: 10
+                val result = transactionController.listImports(
+                    longParam("warehouseId"), longParam("supplierId"), longParam("productId"),
+                    call.request.queryParameters["status"], longParam("userId"), dateParam("fromDate"),
+                    dateParam("toDate"), page, size
+                )
+                call.respond(HttpStatusCode.OK, result)
+            }
+        }
+
         /**
          * UC37: Lấy lịch sử biến động với phân trang.
          * 

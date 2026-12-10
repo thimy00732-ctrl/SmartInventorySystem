@@ -38,12 +38,22 @@ internal fun InventoryFilterBottomSheet(
     initialSupplierId: Long?,
     initialSortBy: String,
     initialSortDirection: String,
+    initialBatchCode: String,
+    initialManufactureDateFrom: String,
+    initialManufactureDateTo: String,
+    initialExpiryDateFrom: String,
+    initialExpiryDateTo: String,
     onApply: (
         warehouseId: Long?,
         categoryId: Long?,
         supplierId: Long?,
         sortBy: String,
-        sortDirection: String
+        sortDirection: String,
+        batchCode: String,
+        manufactureDateFrom: String,
+        manufactureDateTo: String,
+        expiryDateFrom: String,
+        expiryDateTo: String
     ) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -52,6 +62,11 @@ internal fun InventoryFilterBottomSheet(
     var supplierId by remember { mutableStateOf(initialSupplierId?.toString()) }
     var sortBy by remember { mutableStateOf(initialSortBy) }
     var sortDirection by remember { mutableStateOf(initialSortDirection) }
+    var batchCode by remember { mutableStateOf(initialBatchCode) }
+    var manufactureDateFrom by remember { mutableStateOf(initialManufactureDateFrom) }
+    var manufactureDateTo by remember { mutableStateOf(initialManufactureDateTo) }
+    var expiryDateFrom by remember { mutableStateOf(initialExpiryDateFrom) }
+    var expiryDateTo by remember { mutableStateOf(initialExpiryDateTo) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -105,6 +120,41 @@ internal fun InventoryFilterBottomSheet(
                 options = sortDirectionOptions.map { it.value to it.label },
                 onSelect = { sortDirection = it ?: "ASC" }
             )
+            OutlinedTextField(
+                value = batchCode,
+                onValueChange = { batchCode = it },
+                label = { Text("Mã lô (US-79)") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+            OutlinedTextField(
+                value = manufactureDateFrom,
+                onValueChange = { manufactureDateFrom = it },
+                label = { Text("NSX từ ngày (yyyy-MM-dd)") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+            OutlinedTextField(
+                value = manufactureDateTo,
+                onValueChange = { manufactureDateTo = it },
+                label = { Text("NSX đến ngày (yyyy-MM-dd)") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+            OutlinedTextField(
+                value = expiryDateFrom,
+                onValueChange = { expiryDateFrom = it },
+                label = { Text("HSD từ ngày (yyyy-MM-dd)") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+            OutlinedTextField(
+                value = expiryDateTo,
+                onValueChange = { expiryDateTo = it },
+                label = { Text("HSD đến ngày (yyyy-MM-dd)") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
 
             Button(
                 onClick = {
@@ -113,7 +163,12 @@ internal fun InventoryFilterBottomSheet(
                         categoryId?.toLongOrNull(),
                         supplierId?.toLongOrNull(),
                         sortBy,
-                        sortDirection
+                        sortDirection,
+                        batchCode,
+                        manufactureDateFrom,
+                        manufactureDateTo,
+                        expiryDateFrom,
+                        expiryDateTo
                     )
                     onDismiss()
                 },

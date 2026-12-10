@@ -64,6 +64,9 @@ data class InventorySearchFilter(
     val maxQuantity: Int? = null,
     val expiryDateFrom: String? = null,
     val expiryDateTo: String? = null,
+    val batchCode: String? = null,
+    val manufactureDateFrom: String? = null,
+    val manufactureDateTo: String? = null,
     val sortBy: String = "stock_quantity",
     val sortDirection: String = "DESC"
 )

@@ -67,6 +67,11 @@ class InventoryRepository(private val dataSource: DataSource) {
             parameters.add(keyword)
         }
 
+        filter.batchCode?.trim()?.takeIf(String::isNotBlank)?.let {
+            conditions.add("i.batch_code LIKE ? ESCAPE '\\\\'")
+            parameters.add("%${escapeLike(it)}%")
+        }
+
         // Lọc theo kho
         filter.warehouseId?.let {
             conditions.add("i.warehouse_id = ?")
@@ -140,6 +145,23 @@ class InventoryRepository(private val dataSource: DataSource) {
                 parameters.add(date)
             } catch (e: Exception) {
                 throw IllegalArgumentException("Định dạng ngày hết hạn đến không hợp lệ (YYYY-MM-DD).")
+            }
+        }
+
+        filter.manufactureDateFrom?.let {
+            try {
+                conditions.add("i.manufacture_date >= ?")
+                parameters.add(LocalDate.parse(it))
+            } catch (e: Exception) {
+                throw IllegalArgumentException("Định dạng ngày sản xuất từ không hợp lệ (yyyy-MM-dd).")
+            }
+        }
+        filter.manufactureDateTo?.let {
+            try {
+                conditions.add("i.manufacture_date <= ?")
+                parameters.add(LocalDate.parse(it))
+            } catch (e: Exception) {
+                throw IllegalArgumentException("Định dạng ngày sản xuất đến không hợp lệ (yyyy-MM-dd).")
             }
         }
 
@@ -488,6 +510,11 @@ class InventoryRepository(private val dataSource: DataSource) {
             }
         }
     }
+
+    private fun escapeLike(value: String): String = value
+        .replace("\\", "\\\\")
+        .replace("%", "\\%")
+        .replace("_", "\\_")
 
     /**
      * Bind parameters vào PreparedStatement theo kiểu dữ liệu.

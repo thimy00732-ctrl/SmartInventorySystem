@@ -121,6 +121,17 @@ sealed interface TransactionMovementsUiState {
     data class Error(val message: String) : TransactionMovementsUiState
 }
 
+sealed interface TransactionImportsUiState {
+    object Loading : TransactionImportsUiState
+    data class Success(
+        val items: List<TransactionImportItem>,
+        val page: Int,
+        val totalPages: Int,
+        val totalItems: Long
+    ) : TransactionImportsUiState
+    data class Error(val message: String) : TransactionImportsUiState
+}
+
 sealed interface TransactionDetailUiState {
     object Loading : TransactionDetailUiState
     data class Success(val detail: TransactionDetail) : TransactionDetailUiState
@@ -146,6 +157,11 @@ class InventoryViewModel(
         val warehouseId: Long? = null,
         val categoryId: Long? = null,
         val supplierId: Long? = null,
+        val batchCode: String? = null,
+        val manufactureDateFrom: String? = null,
+        val manufactureDateTo: String? = null,
+        val expiryDateFrom: String? = null,
+        val expiryDateTo: String? = null,
         val stockStatus: String = "ALL",
         val sortBy: String = "product_name",
         val sortDirection: String = "ASC"
@@ -225,6 +241,11 @@ class InventoryViewModel(
     val transactionMovementsUiState: StateFlow<TransactionMovementsUiState> =
         _transactionMovementsUiState.asStateFlow()
 
+    private val _transactionImportsUiState =
+        MutableStateFlow<TransactionImportsUiState>(TransactionImportsUiState.Loading)
+    val transactionImportsUiState: StateFlow<TransactionImportsUiState> =
+        _transactionImportsUiState.asStateFlow()
+
     private val _transactionFilters = MutableStateFlow(TransactionFilters())
     val transactionFilters: StateFlow<TransactionFilters> = _transactionFilters.asStateFlow()
 
@@ -270,6 +291,11 @@ class InventoryViewModel(
                     warehouseId = filters.warehouseId,
                     categoryId = filters.categoryId,
                     supplierId = filters.supplierId,
+                    batchCode = filters.batchCode,
+                    manufactureDateFrom = filters.manufactureDateFrom,
+                    manufactureDateTo = filters.manufactureDateTo,
+                    expiryDateFrom = filters.expiryDateFrom,
+                    expiryDateTo = filters.expiryDateTo,
                     stockStatus = filters.stockStatus,
                     sortBy = filters.sortBy,
                     sortDirection = filters.sortDirection,
@@ -322,12 +348,22 @@ class InventoryViewModel(
         categoryId: Long?,
         supplierId: Long?,
         sortBy: String,
-        sortDirection: String
+        sortDirection: String,
+        batchCode: String?,
+        manufactureDateFrom: String?,
+        manufactureDateTo: String?,
+        expiryDateFrom: String?,
+        expiryDateTo: String?
     ) {
         _inventoryFilters.value = _inventoryFilters.value.copy(
             warehouseId = warehouseId,
             categoryId = categoryId,
             supplierId = supplierId,
+            batchCode = batchCode?.trim()?.takeIf(String::isNotEmpty),
+            manufactureDateFrom = manufactureDateFrom?.trim()?.takeIf(String::isNotEmpty),
+            manufactureDateTo = manufactureDateTo?.trim()?.takeIf(String::isNotEmpty),
+            expiryDateFrom = expiryDateFrom?.trim()?.takeIf(String::isNotEmpty),
+            expiryDateTo = expiryDateTo?.trim()?.takeIf(String::isNotEmpty),
             sortBy = sortBy,
             sortDirection = sortDirection
         )
@@ -753,6 +789,25 @@ class InventoryViewModel(
         loadTransactionMovements()
     }
 
+    fun loadImportTransactions(page: Int = 1) {
+        viewModelScope.launch {
+            _transactionImportsUiState.value = TransactionImportsUiState.Loading
+            try {
+                val response = repository.getImportTransactions(page = page)
+                _transactionImportsUiState.value = TransactionImportsUiState.Success(
+                    items = response.items,
+                    page = response.page,
+                    totalPages = response.totalPages,
+                    totalItems = response.totalElements
+                )
+            } catch (e: Exception) {
+                android.util.Log.e("InventoryVM", "Error loading import transactions: ${e.message}", e)
+                _transactionImportsUiState.value =
+                    TransactionImportsUiState.Error(e.localizedMessage ?: "Không thể tải danh sách phiếu nhập")
+            }
+        }
+    }
+
     fun loadTransactionMovements(page: Int = currentTransactionPage) {
         viewModelScope.launch {
             _transactionMovementsUiState.value = TransactionMovementsUiState.Loading
@@ -798,6 +853,146 @@ class InventoryViewModel(
                 _transactionDetailUiState.value =
                     TransactionDetailUiState.Error(e.localizedMessage ?: "Không thể tải chi tiết phiếu")
             }
+        }
+    }
+
+    suspend fun fetchTransactionDetail(transactionId: Long): TransactionDetail =
+        repository.getTransactionDetail(transactionId)
+
+    fun createTransaction(
+        request: CreateTransactionRequest,
+        onSuccess: (TransactionDetail) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            try {
+                val detail = repository.createTransaction(request)
+                onSuccess(detail)
+                loadTransactionMovements()
+                loadImportTransactions()
+            } catch (e: Exception) {
+                onError(e.localizedMessage ?: "Không thể tạo phiếu")
+            }
+        }
+    }
+
+    fun updateTransaction(
+        transactionId: Long,
+        request: UpdateTransactionRequest,
+        onSuccess: (TransactionDetail) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            try {
+                val detail = repository.updateTransaction(transactionId, request)
+                _transactionDetailUiState.value = TransactionDetailUiState.Success(detail)
+                onSuccess(detail)
+                loadTransactionMovements()
+                loadImportTransactions()
+            } catch (e: Exception) {
+                onError(e.localizedMessage ?: "Không thể cập nhật phiếu")
+            }
+        }
+    }
+
+    fun submitTransaction(
+        transactionId: Long,
+        onSuccess: (TransactionDetail) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            try {
+                val detail = repository.submitTransaction(transactionId)
+                _transactionDetailUiState.value = TransactionDetailUiState.Success(detail)
+                onSuccess(detail)
+                loadTransactionMovements()
+                loadImportTransactions()
+            } catch (e: Exception) {
+                onError(e.localizedMessage ?: "Không thể gửi duyệt phiếu")
+            }
+        }
+    }
+
+    fun approveTransaction(
+        transactionId: Long,
+        onSuccess: (TransactionDetail) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            try {
+                val detail = repository.approveTransaction(transactionId)
+                _transactionDetailUiState.value = TransactionDetailUiState.Success(detail)
+                onSuccess(detail)
+                loadTransactionMovements()
+                loadImportTransactions()
+            } catch (e: Exception) {
+                onError(e.localizedMessage ?: "Không thể phê duyệt phiếu")
+            }
+        }
+    }
+
+    fun rejectTransaction(
+        transactionId: Long,
+        reason: String,
+        onSuccess: (TransactionDetail) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            try {
+                val detail = repository.rejectTransaction(transactionId, reason)
+                _transactionDetailUiState.value = TransactionDetailUiState.Success(detail)
+                onSuccess(detail)
+                loadTransactionMovements()
+                loadImportTransactions()
+            } catch (e: Exception) {
+                onError(e.localizedMessage ?: "Không thể từ chối phiếu")
+            }
+        }
+    }
+
+    fun confirmTransaction(
+        transactionId: Long,
+        onSuccess: (TransactionDetail) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            try {
+                val detail = repository.confirmTransaction(transactionId)
+                _transactionDetailUiState.value = TransactionDetailUiState.Success(detail)
+                onSuccess(detail)
+                loadTransactionMovements()
+                loadImportTransactions()
+            } catch (e: Exception) {
+                onError(e.localizedMessage ?: "Không thể xác nhận nhập kho")
+            }
+        }
+    }
+
+    fun cancelTransaction(
+        transactionId: Long,
+        onSuccess: (TransactionDetail) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            try {
+                val detail = repository.cancelTransaction(transactionId)
+                _transactionDetailUiState.value = TransactionDetailUiState.Success(detail)
+                onSuccess(detail)
+                loadTransactionMovements()
+                loadImportTransactions()
+            } catch (e: Exception) {
+                onError(e.localizedMessage ?: "Không thể hủy phiếu")
+            }
+        }
+    }
+
+    suspend fun fetchInventoryFilterOptions() = repository.getInventoryFilterOptions()
+
+    suspend fun fetchProducts(): List<InventoryItem> {
+        return try {
+            repository.getInventory(size = 100).items
+        } catch (e: Exception) {
+            emptyList()
         }
     }
 }

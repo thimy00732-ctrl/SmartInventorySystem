@@ -18,20 +18,21 @@ import com.sis.android.data.model.TransactionDetail
 import com.sis.android.data.model.TransactionDetailItem
 import com.sis.android.ui.components.layout.AppHeader
 import com.sis.android.ui.inventory.InventoryFormatters
+import com.sis.android.ui.inventory.InventoryUserRole
 import com.sis.android.ui.theme.Dimens
 import com.sis.android.ui.theme.color.CrudColors
 import com.sis.android.ui.theme.style.CrudStyles
 import com.sis.android.ui.viewmodel.InventoryViewModel
 import com.sis.android.ui.viewmodel.TransactionDetailUiState
 import java.math.BigDecimal
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
 
 @Composable
 fun TransactionDetailScreen(
     transactionId: Long,
     viewModel: InventoryViewModel,
-    onBack: () -> Unit
+    userRole: InventoryUserRole,
+    onBack: () -> Unit,
+    onEditDraft: () -> Unit
 ) {
     val state by viewModel.transactionDetailUiState.collectAsState()
     LaunchedEffect(transactionId) {
@@ -92,7 +93,18 @@ fun TransactionDetailScreen(
                         }
                     }
                 }
-                is TransactionDetailUiState.Success -> TransactionDetailContent(current.detail)
+                is TransactionDetailUiState.Success -> Column(Modifier.fillMaxSize()) {
+                    Box(Modifier.weight(1f)) {
+                        TransactionDetailContent(current.detail)
+                    }
+                    TransactionActionButtons(
+                        detail = current.detail,
+                        viewModel = viewModel,
+                        userRole = userRole,
+                        onActionCompleted = { viewModel.loadTransactionDetail(transactionId) },
+                        onEditDraft = onEditDraft
+                    )
+                }
             }
         }
     }
@@ -166,11 +178,11 @@ private fun TransactionHeaderCard(detail: TransactionDetail) {
         detail.approvedByName?.let { add("Người duyệt" to it) }
     }
     val timestampFields = buildList {
-        add("Tạo lúc" to formatTransactionDateTime(detail.createdAt))
-        detail.submittedAt?.let { add("Gửi duyệt" to formatTransactionDateTime(it)) }
-        detail.approvedAt?.let { add("Duyệt lúc" to formatTransactionDateTime(it)) }
-        detail.completedAt?.let { add("Hoàn tất" to formatTransactionDateTime(it)) }
-        detail.cancelledAt?.let { add("Đã hủy" to formatTransactionDateTime(it)) }
+        add("Tạo lúc" to InventoryFormatters.formatDateTime(detail.createdAt))
+        detail.submittedAt?.let { add("Gửi duyệt" to InventoryFormatters.formatDateTime(it)) }
+        detail.approvedAt?.let { add("Duyệt lúc" to InventoryFormatters.formatDateTime(it)) }
+        detail.completedAt?.let { add("Hoàn tất" to InventoryFormatters.formatDateTime(it)) }
+        detail.cancelledAt?.let { add("Đã hủy" to InventoryFormatters.formatDateTime(it)) }
     }
 
     Card(
@@ -421,12 +433,6 @@ private fun TransactionStatusBadge(status: String) {
     }
 }
 
-private fun formatTransactionDateTime(value: String): String {
-    val formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
-    return runCatching {
-        LocalDateTime.parse(value.replace(' ', 'T')).format(formatter)
-    }.getOrDefault(value.replace('T', ' '))
-}
 
 private fun formatTransactionQuantity(value: BigDecimal): String =
     value.stripTrailingZeros().toPlainString()
@@ -461,4 +467,175 @@ private fun String.toVietnameseStatus(): String = when (this) {
     "REJECTED" -> "Từ chối"
     "CANCELLED" -> "Đã hủy"
     else -> this
+}
+
+@Composable
+private fun TransactionActionButtons(
+    detail: TransactionDetail,
+    viewModel: InventoryViewModel,
+    userRole: InventoryUserRole,
+    onActionCompleted: () -> Unit,
+    onEditDraft: () -> Unit
+) {
+    var showRejectDialog by remember { mutableStateOf(false) }
+    var rejectReason by remember { mutableStateOf("") }
+    var actionError by remember { mutableStateOf<String?>(null) }
+    var isActionLoading by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        actionError?.let {
+            Surface(color = Color(0xFFFFEBEE), shape = RoundedCornerShape(8.dp)) {
+                Text(it, color = CrudColors.DangerAction, modifier = Modifier.padding(8.dp), fontSize = 12.sp)
+            }
+        }
+
+        if (detail.status == "DRAFT" && detail.transactionType == "IMPORT") {
+            OutlinedButton(onClick = onEditDraft, modifier = Modifier.fillMaxWidth()) {
+                Text("Sửa phiếu nháp (US-42)")
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            when (detail.status) {
+                "DRAFT" -> {
+                    Button(
+                        onClick = {
+                            isActionLoading = true
+                            viewModel.submitTransaction(
+                                transactionId = detail.transactionId,
+                                onSuccess = {
+                                    isActionLoading = false
+                                    onActionCompleted()
+                                },
+                                onError = {
+                                    isActionLoading = false
+                                    actionError = it
+                                }
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = CrudColors.Primary),
+                        enabled = !isActionLoading
+                    ) {
+                        Text("Gửi duyệt (Submit - US-44)")
+                    }
+                }
+                "PENDING" -> if (userRole == InventoryUserRole.ADMIN) {
+                    Button(
+                        onClick = {
+                            isActionLoading = true
+                            viewModel.approveTransaction(
+                                transactionId = detail.transactionId,
+                                onSuccess = {
+                                    isActionLoading = false
+                                    onActionCompleted()
+                                },
+                                onError = {
+                                    isActionLoading = false
+                                    actionError = it
+                                }
+                            )
+                        },
+                        modifier = Modifier.weight(1f).height(48.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = CrudColors.OkText),
+                        enabled = !isActionLoading
+                    ) {
+                        Text("Phê duyệt (US-45)")
+                    }
+                    Button(
+                        onClick = { showRejectDialog = true },
+                        modifier = Modifier.weight(1f).height(48.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = CrudColors.DangerAction),
+                        enabled = !isActionLoading
+                    ) {
+                        Text("Từ chối (US-45)")
+                    }
+                } else {
+                    Text(
+                        "Phiếu đang chờ ADMIN phê duyệt.",
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        color = CrudColors.TextSecondary,
+                        textAlign = TextAlign.Center
+                    )
+                }
+                "APPROVED" -> {
+                    Button(
+                        onClick = {
+                            isActionLoading = true
+                            viewModel.confirmTransaction(
+                                transactionId = detail.transactionId,
+                                onSuccess = {
+                                    isActionLoading = false
+                                    onActionCompleted()
+                                },
+                                onError = {
+                                    isActionLoading = false
+                                    actionError = it
+                                }
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = CrudColors.Primary),
+                        enabled = !isActionLoading
+                    ) {
+                        Text("Xác nhận nhập kho & Cập nhật tồn (US-46, US-47)")
+                    }
+                }
+                else -> {
+                    // Completed, Rejected, Cancelled -> no actions needed
+                }
+            }
+        }
+    }
+
+    if (showRejectDialog) {
+        AlertDialog(
+            onDismissRequest = { showRejectDialog = false },
+            title = { Text("Từ chối phiếu nhập") },
+            text = {
+                OutlinedTextField(
+                    value = rejectReason,
+                    onValueChange = { rejectReason = it },
+                    label = { Text("Lý do từ chối *") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        if (rejectReason.isBlank()) return@TextButton
+                        isActionLoading = true
+                        showRejectDialog = false
+                        viewModel.rejectTransaction(
+                            transactionId = detail.transactionId,
+                            reason = rejectReason,
+                            onSuccess = {
+                                isActionLoading = false
+                                onActionCompleted()
+                            },
+                            onError = {
+                                isActionLoading = false
+                                actionError = it
+                            }
+                        )
+                    }
+                ) {
+                    Text("Xác nhận từ chối", color = CrudColors.DangerAction)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRejectDialog = false }) {
+                    Text("Hủy")
+                }
+            }
+        )
+    }
 }

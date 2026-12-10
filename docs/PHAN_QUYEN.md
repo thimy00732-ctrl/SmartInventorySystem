@@ -119,7 +119,7 @@ Phần nào đặc tả gốc đã nêu rõ (ví dụ chỉ người có quyền
 
 | UC | Chức năng | Admin | Nhân viên | Ghi chú |
 |----|-----------|-------|-----------|---------|
-| UC40 | Tạo phiếu nhập kho | ✓ | ✓ | Phiếu mới ở trạng thái DRAFT |
+| UC40 | Tạo phiếu nhập kho | ✓ | ✓ | `POST /api/transactions`; loại IMPORT, trạng thái DRAFT |
 | UC41 | Thêm sản phẩm vào phiếu nhập | ✓ | ✓ | |
 | UC42 | Cập nhật phiếu nhập | ✓ | Giới hạn | Nhân viên chỉ sửa phiếu do mình lập, khi còn DRAFT |
 | UC43 | Xem chi tiết phiếu nhập | ✓ | ✓ | |

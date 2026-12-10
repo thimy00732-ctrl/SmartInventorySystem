@@ -21,6 +21,11 @@ class InventoryRepository(
         warehouseId: Long? = null,
         categoryId: Long? = null,
         supplierId: Long? = null,
+        batchCode: String? = null,
+        manufactureDateFrom: String? = null,
+        manufactureDateTo: String? = null,
+        expiryDateFrom: String? = null,
+        expiryDateTo: String? = null,
         stockStatus: String? = null,
         sortBy: String? = "product_name",
         sortDirection: String? = "ASC",
@@ -32,6 +37,11 @@ class InventoryRepository(
             warehouseId = warehouseId,
             categoryId = categoryId,
             supplierId = supplierId,
+            batchCode = batchCode,
+            manufactureDateFrom = manufactureDateFrom,
+            manufactureDateTo = manufactureDateTo,
+            expiryDateFrom = expiryDateFrom,
+            expiryDateTo = expiryDateTo,
             stockStatus = stockStatus,
             sortBy = sortBy,
             sortDirection = sortDirection,
@@ -180,6 +190,38 @@ class InventoryRepository(
 
     suspend fun getTransactionDetail(transactionId: Long) =
         apiService.getTransactionDetail(transactionId)
+
+    suspend fun getImportTransactions(
+        warehouseId: Long? = null, supplierId: Long? = null, productId: Long? = null,
+        status: String? = null, userId: Long? = null, fromDate: String? = null,
+        toDate: String? = null, page: Int = 1, size: Int = 10
+    ) = apiService.getImportTransactions(warehouseId, supplierId, productId, status, userId, fromDate, toDate, page, size)
+
+    suspend fun createTransaction(request: CreateTransactionRequest): TransactionDetail =
+        apiService.createTransaction(request)
+
+    suspend fun updateTransaction(transactionId: Long, request: UpdateTransactionRequest): TransactionDetail =
+        apiService.updateTransaction(transactionId, request)
+
+    suspend fun deleteTransaction(transactionId: Long): Boolean {
+        val res = apiService.deleteTransaction(transactionId)
+        return res.isSuccessful
+    }
+
+    suspend fun submitTransaction(transactionId: Long): TransactionDetail =
+        apiService.submitTransaction(transactionId)
+
+    suspend fun approveTransaction(transactionId: Long): TransactionDetail =
+        apiService.approveTransaction(transactionId)
+
+    suspend fun rejectTransaction(transactionId: Long, reason: String): TransactionDetail =
+        apiService.rejectTransaction(transactionId, RejectionRequest(reason))
+
+    suspend fun confirmTransaction(transactionId: Long): TransactionDetail =
+        apiService.confirmTransaction(transactionId)
+
+    suspend fun cancelTransaction(transactionId: Long): TransactionDetail =
+        apiService.cancelTransaction(transactionId)
     
     /**
      * Get filter options for inventory screens

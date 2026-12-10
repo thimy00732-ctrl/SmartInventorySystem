@@ -75,13 +75,21 @@ class MainActivity : ComponentActivity() {
         val scope = rememberCoroutineScope()
 
         // Kiểm tra session đã lưu khi mở app
-        val savedRole = remember { authRepository.getSavedRole() }
+        val token = sessionManager.getAccessToken()
+        val savedRole = remember {
+            if (!token.isNullOrBlank()) {
+                authRepository.getSavedRole()
+            } else {
+                sessionManager.clearSession()
+                null
+            }
+        }
         val savedUserId = remember { sessionManager.getUserId() }
         val savedFullName = remember { sessionManager.getFullName() }
         
         var currentUser by remember {
             mutableStateOf<User?>(
-                if (savedRole != null && savedUserId > 0) {
+                if (savedRole != null && savedUserId > 0 && !token.isNullOrBlank()) {
                     User(
                         user_id = savedUserId,
                         fullName = savedFullName ?: "User",
@@ -260,10 +268,12 @@ fun MainScreen(
                         )
                     }
                     
-                    // Inventory Module - Sprint 2
-                    currentScreen.startsWith("inventory/") -> {
-                        // Parse screen name from route: inventory/list, inventory/alerts, etc.
-                        val screenName = currentScreen.removePrefix("inventory/")
+                    currentScreen.startsWith("receipts/") || currentScreen.startsWith("inventory/") -> {
+                        // Parse screen name from route: inventory/list, receipts/import, etc.
+                        val screenName = when {
+                            currentScreen.startsWith("inventory/") -> currentScreen.removePrefix("inventory/")
+                            else -> "transactions"
+                        }
                         
                         // Map user role to InventoryUserRole
                         val inventoryRole = when (currentUser.role) {
@@ -278,23 +288,6 @@ fun MainScreen(
                             apiService = RetrofitClient.apiService,
                             initialScreen = screenName,
                             onReturnToInventoryList = { currentScreen = "inventory/list" },
-                            onMenuClick = {
-                                scope.launch {
-                                    if (drawerState.isClosed) drawerState.open() else drawerState.close()
-                                }
-                            }
-                        )
-                    }
-                    
-                    currentScreen.startsWith("receipts/") -> {
-                        com.sis.android.ui.components.PlaceholderScreen(
-                            title = when (currentScreen) {
-                                "receipts/import" -> "Phiếu nhập kho"
-                                "receipts/export" -> "Phiếu xuất kho"
-                                "receipts/history" -> "Lịch sử phiếu"
-                                else -> "Quản lý phiếu"
-                            },
-                            description = "Chức năng đang được phát triển. Backend API đang xây dựng.",
                             onMenuClick = {
                                 scope.launch {
                                     if (drawerState.isClosed) drawerState.open() else drawerState.close()
