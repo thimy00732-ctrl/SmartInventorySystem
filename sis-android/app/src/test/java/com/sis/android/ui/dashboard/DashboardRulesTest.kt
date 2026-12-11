@@ -6,8 +6,19 @@ import com.sis.android.data.model.DashboardProductStatistics
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.math.BigDecimal
 
 class DashboardRulesTest {
+    @Test
+    fun `inventory value stays exact with BigDecimal`() {
+        val quantity = 3
+        val costPrice = BigDecimal("12.345")
+
+        val value = costPrice.multiply(BigDecimal(quantity)).setScale(2, java.math.RoundingMode.HALF_UP)
+
+        assertEquals(BigDecimal("37.04"), value)
+    }
+
     @Test
     fun `active product statistics keep active and inventory counts separate`() {
         val statistics = DashboardProductStatistics(

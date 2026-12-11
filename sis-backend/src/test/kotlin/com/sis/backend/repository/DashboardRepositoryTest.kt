@@ -7,6 +7,7 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import java.math.BigDecimal
 import java.time.LocalDate
 import javax.sql.DataSource
 import kotlin.test.assertEquals
@@ -123,6 +124,42 @@ class DashboardRepositoryTest {
         assertEquals("Kho A", rows.single().warehouseName)
         assertEquals(12, rows.single().importQuantity)
         assertEquals(7, rows.single().exportQuantity)
+    }
+
+    @Test
+    fun `inventory value follows warehouse and category filters`() {
+        val all = repository.getInventoryValue(warehouseId = null, categoryId = null)
+        val warehouse301 = repository.getInventoryValue(warehouseId = 301L, categoryId = null)
+        val warehouse302 = repository.getInventoryValue(warehouseId = 302L, categoryId = null)
+        val category302 = repository.getInventoryValue(warehouseId = null, categoryId = 302L)
+
+        assertEquals(BigDecimal("2550000.00"), all.totalValue)
+        assertEquals(105, all.totalQuantity)
+        assertEquals(2, all.productCount)
+        assertEquals(BigDecimal("2050000.00"), warehouse301.totalValue)
+        assertEquals(85, warehouse301.totalQuantity)
+        assertEquals(2, warehouse301.productCount)
+        assertEquals(BigDecimal("500000.00"), warehouse302.totalValue)
+        assertEquals(20, warehouse302.totalQuantity)
+        assertEquals(1, warehouse302.productCount)
+        assertEquals(0, category302.totalValue.compareTo(BigDecimal.ZERO))
+        assertEquals(0, category302.totalQuantity)
+        assertEquals(0, category302.productCount)
+    }
+
+    @Test
+    fun `inventory value is zero when no stock exists`() {
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { statement ->
+                statement.execute("DELETE FROM inventory")
+            }
+        }
+
+        val value = repository.getInventoryValue(warehouseId = null, categoryId = null)
+
+        assertEquals(0, value.totalValue.compareTo(BigDecimal.ZERO))
+        assertEquals(0, value.totalQuantity)
+        assertEquals(0, value.productCount)
     }
 
     @Test

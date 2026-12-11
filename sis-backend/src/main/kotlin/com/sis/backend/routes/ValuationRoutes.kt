@@ -1,8 +1,7 @@
 package com.sis.backend.routes
 
 import com.sis.backend.controller.ValuationController
-import com.sis.backend.security.RolePolicy
-import com.sis.backend.security.requireRole
+import com.sis.backend.security.requireAdmin
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
@@ -30,7 +29,7 @@ fun Route.valuationRoutes(
          * 
          * Note: warehouseId không dùng cho summary, chỉ lọc categoryId.
          */
-        requireRole(*RolePolicy.INVENTORY_VALUATION_SUMMARY.toTypedArray()) {
+        requireAdmin {
             get("/summary") {
                 val warehouseId = call.request.queryParameters["warehouseId"]?.toLongOrNull()
                 val categoryId = call.request.queryParameters["categoryId"]?.toLongOrNull()
@@ -47,7 +46,7 @@ fun Route.valuationRoutes(
          * 
          * CHỈ ADMIN (RolePolicy.INVENTORY_VALUATION).
          */
-        requireRole(*RolePolicy.INVENTORY_VALUATION.toTypedArray()) {
+        requireAdmin {
             get {
                 val warehouseId = call.request.queryParameters["warehouseId"]?.toLongOrNull()
                 val categoryId = call.request.queryParameters["categoryId"]?.toLongOrNull()
