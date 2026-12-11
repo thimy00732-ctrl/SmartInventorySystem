@@ -2,12 +2,14 @@ package com.sis.android.ui.transactions
 
 import android.util.Log
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -30,6 +32,9 @@ import com.sis.android.ui.theme.color.CrudColors
 import com.sis.android.ui.theme.style.CrudStyles
 import com.sis.android.ui.viewmodel.InventoryViewModel
 import java.math.BigDecimal
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
 
 class TransactionDetailFormItem(
     productId: Long = 0L,
@@ -51,6 +56,78 @@ class TransactionDetailFormItem(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+private fun ImportDatePickerField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier
+) {
+    var showPicker by remember { mutableStateOf(false) }
+
+    OutlinedTextField(
+        value = value,
+        onValueChange = {},
+        readOnly = true,
+        label = { Text(label) },
+        trailingIcon = {
+            IconButton(onClick = { showPicker = true }) {
+                Icon(Icons.Default.CalendarMonth, contentDescription = "Chọn $label")
+            }
+        },
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable { showPicker = true },
+        shape = CrudStyles.InputShape,
+        colors = OutlinedTextFieldDefaults.colors(
+            unfocusedContainerColor = CrudColors.SurfaceBackground,
+            focusedContainerColor = Color.White,
+            unfocusedBorderColor = CrudColors.BorderColor,
+            focusedBorderColor = CrudColors.Primary,
+            focusedLabelColor = CrudColors.Primary,
+            unfocusedLabelColor = CrudColors.TextSecondary
+        )
+    )
+
+    if (showPicker) {
+        val initialDate = value.toPickerDateMillis()
+        val pickerState = rememberDatePickerState(initialSelectedDateMillis = initialDate)
+        DatePickerDialog(
+            onDismissRequest = { showPicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pickerState.selectedDateMillis?.let { selectedMillis ->
+                            onValueChange(
+                                Instant.ofEpochMilli(selectedMillis)
+                                    .atZone(ZoneOffset.UTC)
+                                    .toLocalDate()
+                                    .toString()
+                            )
+                        }
+                        showPicker = false
+                    },
+                    enabled = pickerState.selectedDateMillis != null
+                ) {
+                    Text("Chọn")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPicker = false }) { Text("Hủy") }
+            }
+        ) {
+            DatePicker(state = pickerState)
+        }
+    }
+}
+
+private fun String.toPickerDateMillis(): Long? = try {
+    LocalDate.parse(this).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+} catch (_: java.time.format.DateTimeParseException) {
+    null
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 fun TransactionFormScreen(
     viewModel: InventoryViewModel,
     onBack: () -> Unit,
@@ -61,7 +138,7 @@ fun TransactionFormScreen(
     var warehouses by remember { mutableStateOf<List<WarehouseOption>>(emptyList()) }
     var selectedWarehouse by remember { mutableStateOf<WarehouseOption?>(null) }
 
-    var suppliers by remember { mutableStateOf<List<SupplierOption>>(emptyList())
+    var suppliers by remember { mutableStateOf<List<SupplierOption>>(emptyList()) }
     var selectedSupplier by remember { mutableStateOf<SupplierOption?>(null) }
 
     // Strictly loaded from MySQL database via API
@@ -133,8 +210,7 @@ fun TransactionFormScreen(
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             AppHeader(
-                title = if (draftTransactionId == null) "Tạo Phiếu Nhập Kho (DRAFT)" else "Sửa Phiếu Nhập Kho #$draftTransactionId",
-                subtitle = "US-40, US-41, US-42, US-73, US-74, US-75",
+                title = if (draftTransactionId == null) "Tạo Phiếu Nhập Kho " else "Sửa Phiếu Nhập Kho #$draftTransactionId",
                 actions = {
                     TextButton(onClick = onBack) {
                         Text("Hủy", color = Color.White, fontSize = 13.sp)
@@ -287,33 +363,32 @@ fun TransactionFormScreen(
                                     AppTextField(
                                         value = detailItem.unitPrice,
                                         onValueChange = { detailItem.unitPrice = it },
-                                        label = "Đơn giá (Cost)",
+                                        label = "Đơn giá",
                                         keyboardType = KeyboardType.Number,
                                         modifier = Modifier.weight(1f)
                                     )
                                 }
 
-                                // Batch details (US-73, US-74, US-75)
                                 AppTextField(
                                     value = detailItem.batchCode,
                                     onValueChange = { detailItem.batchCode = it },
-                                    label = "Mã lô (Batch Code - US-73)"
+                                    label = "Mã lô"
                                 )
 
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    AppTextField(
+                                    ImportDatePickerField(
                                         value = detailItem.manufactureDate,
                                         onValueChange = { detailItem.manufactureDate = it },
-                                        label = "NSX (yyyy-MM-dd - US-74)",
+                                        label = "NSX",
                                         modifier = Modifier.weight(1f)
                                     )
-                                    AppTextField(
+                                    ImportDatePickerField(
                                         value = detailItem.expiryDate,
                                         onValueChange = { detailItem.expiryDate = it },
-                                        label = "HSD (yyyy-MM-dd - US-75)",
+                                        label = "HSD",
                                         modifier = Modifier.weight(1f)
                                     )
                                 }

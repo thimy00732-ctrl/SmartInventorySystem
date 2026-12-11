@@ -10,9 +10,8 @@ enum class InventoryUserRole {
 }
 
 internal object InventoryRolePolicy {
-    // Backend RolePolicy hiện cấp quyền giữ chỗ cho cả ADMIN và WAREHOUSE_STAFF.
     fun canUpdateReserved(role: InventoryUserRole): Boolean =
-        role == InventoryUserRole.ADMIN || role == InventoryUserRole.WAREHOUSE_STAFF
+        role == InventoryUserRole.ADMIN
 
     fun canManageThresholds(role: InventoryUserRole): Boolean =
         role == InventoryUserRole.ADMIN

@@ -40,6 +40,7 @@ import androidx.compose.material3.OutlinedTextField as Material3OutlinedTextFiel
 @Composable
 fun InventoryScreen(
     viewModel: InventoryViewModel,
+    userRole: InventoryUserRole,
     onGoToProducts: () -> Unit,
     onMenuClick: () -> Unit
 ) {
@@ -329,7 +330,7 @@ fun InventoryScreen(
         InventoryDetailSheet(
             item = item,
             detailState = detailState,
-            canUpdateReserved = true,
+            canUpdateReserved = InventoryRolePolicy.canUpdateReserved(userRole),
             onDismiss = {
                 selectedItem = null
                 viewModel.clearInventoryDetail()

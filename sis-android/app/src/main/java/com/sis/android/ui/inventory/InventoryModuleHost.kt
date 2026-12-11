@@ -75,6 +75,7 @@ fun InventoryModuleHost(
     when (currentScreen) {
         InventoryModuleScreen.LIST -> InventoryScreen(
             viewModel = viewModel,
+            userRole = userRole,
             onGoToProducts = onGoToProducts,
             onMenuClick = onMenuClick
         )

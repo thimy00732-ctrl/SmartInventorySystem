@@ -1,7 +1,11 @@
 package com.sis.android.data.repository
 
+import com.google.gson.JsonParseException
+import com.google.gson.JsonParser
 import com.sis.android.data.model.*
 import com.sis.android.data.remote.ApiService
+import java.io.IOException
+import retrofit2.HttpException
 
 /**
  * Repository for Inventory Module (UC29-UC39)
@@ -211,8 +215,13 @@ class InventoryRepository(
     suspend fun submitTransaction(transactionId: Long): TransactionDetail =
         apiService.submitTransaction(transactionId)
 
-    suspend fun approveTransaction(transactionId: Long): TransactionDetail =
+    suspend fun approveTransaction(transactionId: Long): TransactionDetail = try {
         apiService.approveTransaction(transactionId)
+    } catch (e: HttpException) {
+        val message = e.response()?.errorBody()?.string()?.let(::parseApiErrorMessage)
+        if (message.isNullOrBlank()) throw e
+        throw IOException(message, e)
+    }
 
     suspend fun rejectTransaction(transactionId: Long, reason: String): TransactionDetail =
         apiService.rejectTransaction(transactionId, RejectionRequest(reason))
@@ -239,5 +248,16 @@ class InventoryRepository(
             android.util.Log.e("InventoryRepo", "❌ Error getInventoryFilterOptions: ${e.message}", e)
             null
         }
+    }
+
+    private fun parseApiErrorMessage(body: String): String? = try {
+        JsonParser.parseString(body)
+            .takeIf { it.isJsonObject }
+            ?.asJsonObject
+            ?.get("message")
+            ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }
+            ?.asString
+    } catch (_: JsonParseException) {
+        null
     }
 }

@@ -1,0 +1,13 @@
+{
+  "name": "smart-inventory-android-ui-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test --test-concurrency=1"
+  },
+  "devDependencies": {
+    "bcryptjs": "^3.0.2",
+    "mysql2": "^3.14.4",
+    "selenium-webdriver": "^4.35.0"
+  }
+}

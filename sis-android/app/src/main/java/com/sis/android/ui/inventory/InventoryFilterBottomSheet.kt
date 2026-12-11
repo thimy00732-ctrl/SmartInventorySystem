@@ -1,5 +1,6 @@
 package com.sis.android.ui.inventory
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -8,6 +9,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -24,6 +28,11 @@ import com.sis.android.data.model.SupplierOption
 import com.sis.android.data.model.WarehouseOption
 import com.sis.android.ui.theme.color.CrudColors
 import com.sis.android.ui.theme.style.CrudStyles
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -123,38 +132,40 @@ internal fun InventoryFilterBottomSheet(
             OutlinedTextField(
                 value = batchCode,
                 onValueChange = { batchCode = it },
-                label = { Text("Mã lô (US-79)") },
+                label = { Text("Mã lô") },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
             )
-            OutlinedTextField(
+            InventoryDatePickerField(
                 value = manufactureDateFrom,
                 onValueChange = { manufactureDateFrom = it },
-                label = { Text("NSX từ ngày (yyyy-MM-dd)") },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true
+                label = "NSX từ ngày"
             )
-            OutlinedTextField(
+            InventoryDatePickerField(
                 value = manufactureDateTo,
                 onValueChange = { manufactureDateTo = it },
-                label = { Text("NSX đến ngày (yyyy-MM-dd)") },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true
+                label = "NSX đến ngày"
             )
-            OutlinedTextField(
+            InventoryDatePickerField(
                 value = expiryDateFrom,
                 onValueChange = { expiryDateFrom = it },
-                label = { Text("HSD từ ngày (yyyy-MM-dd)") },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true
+                label = "HSD từ ngày"
             )
-            OutlinedTextField(
+            InventoryDatePickerField(
                 value = expiryDateTo,
                 onValueChange = { expiryDateTo = it },
-                label = { Text("HSD đến ngày (yyyy-MM-dd)") },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true
+                label = "HSD đến ngày"
             )
+
+            val dateRangeError = inventoryDateRangeError(
+                manufactureDateFrom,
+                manufactureDateTo,
+                expiryDateFrom,
+                expiryDateTo
+            )
+            dateRangeError?.let {
+                Text(it, color = CrudColors.DangerAction, style = MaterialTheme.typography.bodySmall)
+            }
 
             Button(
                 onClick = {
@@ -173,6 +184,7 @@ internal fun InventoryFilterBottomSheet(
                     onDismiss()
                 },
                 modifier = Modifier.fillMaxWidth(),
+                enabled = dateRangeError == null,
                 shape = CrudStyles.ButtonShape,
                 colors = ButtonDefaults.buttonColors(containerColor = CrudColors.Primary)
             ) {
@@ -181,6 +193,89 @@ internal fun InventoryFilterBottomSheet(
             Spacer(Modifier.height(8.dp))
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun InventoryDatePickerField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String
+) {
+    var showPicker by remember { mutableStateOf(false) }
+
+    OutlinedTextField(
+        value = value.toDateDisplay(),
+        onValueChange = {},
+        readOnly = true,
+        label = { Text(label) },
+        trailingIcon = {
+            if (value.isBlank()) {
+                IconButton(onClick = { showPicker = true }) {
+                    Icon(Icons.Default.CalendarMonth, contentDescription = "Chọn $label")
+                }
+            } else {
+                IconButton(onClick = { onValueChange("") }) {
+                    Icon(Icons.Default.Close, contentDescription = "Xóa $label")
+                }
+            }
+        },
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { showPicker = true },
+        singleLine = true,
+        shape = CrudStyles.InputShape,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = CrudColors.Primary,
+            unfocusedBorderColor = CrudColors.BorderColor,
+            focusedContainerColor = Color.White,
+            unfocusedContainerColor = Color.White
+        )
+    )
+
+    if (showPicker) {
+        val pickerState = rememberDatePickerState(
+            initialSelectedDateMillis = value.toDatePickerMillis()
+        )
+        DatePickerDialog(
+            onDismissRequest = { showPicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pickerState.selectedDateMillis?.let { selectedMillis ->
+                            onValueChange(
+                                Instant.ofEpochMilli(selectedMillis)
+                                    .atZone(ZoneOffset.UTC)
+                                    .toLocalDate()
+                                    .toString()
+                            )
+                        }
+                        showPicker = false
+                    },
+                    enabled = pickerState.selectedDateMillis != null
+                ) {
+                    Text("Chọn")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPicker = false }) { Text("Hủy") }
+            }
+        ) {
+            DatePicker(state = pickerState)
+        }
+    }
+}
+
+private fun String.toDatePickerMillis(): Long? = try {
+    LocalDate.parse(this).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+} catch (_: DateTimeParseException) {
+    null
+}
+
+private fun String.toDateDisplay(): String = try {
+    LocalDate.parse(this).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+} catch (_: DateTimeParseException) {
+    this
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

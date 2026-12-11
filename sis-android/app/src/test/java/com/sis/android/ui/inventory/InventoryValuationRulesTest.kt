@@ -42,8 +42,8 @@ class InventoryValuationRulesTest {
     }
 
     @Test
-    fun `quyen giao dien khop voi role policy hien co`() {
-        assertEquals(true, InventoryRolePolicy.canUpdateReserved(InventoryUserRole.WAREHOUSE_STAFF))
+    fun `chi admin duoc cap nhat so luong giu cho`() {
+        assertEquals(false, InventoryRolePolicy.canUpdateReserved(InventoryUserRole.WAREHOUSE_STAFF))
         assertEquals(false, InventoryRolePolicy.canManageThresholds(InventoryUserRole.WAREHOUSE_STAFF))
         assertEquals(false, InventoryRolePolicy.canViewValuation(InventoryUserRole.WAREHOUSE_STAFF))
         assertEquals(true, InventoryRolePolicy.canUpdateReserved(InventoryUserRole.ADMIN))

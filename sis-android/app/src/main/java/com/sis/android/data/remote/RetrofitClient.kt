@@ -2,6 +2,7 @@ package com.sis.android.data.remote
 
 import android.content.Context
 import android.util.Log
+import com.sis.android.BuildConfig
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
@@ -16,7 +17,7 @@ object RetrofitClient {
      * - Máy ảo Android Emulator: 10.0.2.2 trỏ đến localhost của máy host
      * - Thiết bị thật: thay bằng IP của máy chủ trên cùng mạng LAN (VD: "http://192.168.1.x:8080/")
      */
-    private const val BASE_URL = "http://10.0.2.2:8080/"
+    private const val BASE_URL = BuildConfig.API_BASE_URL
 
     // Lưu context để có thể lấy token động
     private var appContext: Context? = null

@@ -163,7 +163,12 @@ private fun TransactionDetailContent(detail: TransactionDetail) {
             }
         }
         items(detail.details, key = { it.detailId }) { item ->
-            TransactionDetailItemCard(item)
+            TransactionDetailItemCard(
+                item = item,
+                transactionType = detail.transactionType,
+                status = detail.status,
+                completedAt = detail.completedAt
+            )
         }
     }
 }
@@ -270,7 +275,12 @@ private fun TransactionHeaderCard(detail: TransactionDetail) {
 }
 
 @Composable
-private fun TransactionDetailItemCard(item: TransactionDetailItem) {
+private fun TransactionDetailItemCard(
+    item: TransactionDetailItem,
+    transactionType: String,
+    status: String,
+    completedAt: String?
+) {
     Card(
         colors = CardDefaults.cardColors(containerColor = CrudColors.CardBg),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
@@ -320,6 +330,11 @@ private fun TransactionDetailItemCard(item: TransactionDetailItem) {
                     add("Ngày sản xuất" to InventoryFormatters.formatDate(it))
                 }
                 item.expiryDate?.let { add("Hạn sử dụng" to InventoryFormatters.formatDate(it)) }
+                if (transactionType == "EXPORT" && status == "COMPLETED") {
+                    completedAt?.let {
+                        add("Ngày xuất lô" to InventoryFormatters.formatDateTime(it))
+                    }
+                }
                 item.unitPrice?.let { add("Đơn giá" to InventoryFormatters.formatCurrency(it)) }
                 item.lineValue?.let { add("Thành tiền" to InventoryFormatters.formatCurrency(it)) }
                 item.systemQuantity?.let {
@@ -496,7 +511,7 @@ private fun TransactionActionButtons(
 
         if (detail.status == "DRAFT" && detail.transactionType == "IMPORT") {
             OutlinedButton(onClick = onEditDraft, modifier = Modifier.fillMaxWidth()) {
-                Text("Sửa phiếu nháp (US-42)")
+                Text("Sửa phiếu nháp")
             }
         }
 
@@ -525,7 +540,7 @@ private fun TransactionActionButtons(
                         colors = ButtonDefaults.buttonColors(containerColor = CrudColors.Primary),
                         enabled = !isActionLoading
                     ) {
-                        Text("Gửi duyệt (Submit - US-44)")
+                        Text("Gửi duyệt")
                     }
                 }
                 "PENDING" -> if (userRole == InventoryUserRole.ADMIN) {
@@ -548,7 +563,7 @@ private fun TransactionActionButtons(
                         colors = ButtonDefaults.buttonColors(containerColor = CrudColors.OkText),
                         enabled = !isActionLoading
                     ) {
-                        Text("Phê duyệt (US-45)")
+                        Text("Phê duyệt")
                     }
                     Button(
                         onClick = { showRejectDialog = true },
@@ -556,7 +571,7 @@ private fun TransactionActionButtons(
                         colors = ButtonDefaults.buttonColors(containerColor = CrudColors.DangerAction),
                         enabled = !isActionLoading
                     ) {
-                        Text("Từ chối (US-45)")
+                        Text("Từ chối")
                     }
                 } else {
                     Text(
@@ -586,7 +601,7 @@ private fun TransactionActionButtons(
                         colors = ButtonDefaults.buttonColors(containerColor = CrudColors.Primary),
                         enabled = !isActionLoading
                     ) {
-                        Text("Xác nhận nhập kho & Cập nhật tồn (US-46, US-47)")
+                        Text("Xác nhận nhập kho")
                     }
                 }
                 else -> {

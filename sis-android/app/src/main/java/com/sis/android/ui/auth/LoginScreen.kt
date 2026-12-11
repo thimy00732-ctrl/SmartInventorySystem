@@ -410,14 +410,8 @@ fun LoginScreen(
                                             rememberLogin = rememberAccount
                                         )
 
-                                        // Kiểm tra email khớp vai trò đã chọn.
-                                        if (role != selectedRole) {
-                                            repository.logout()
-                                            errorMessage =
-                                                "Email không thuộc vai trò đã chọn."
-                                        } else {
-                                            onLoginSuccess(role)
-                                        }
+                                        // Đăng nhập thành công với role từ backend
+                                        onLoginSuccess(role)
                                     } catch (e: CancellationException) {
                                         throw e
                                     } catch (e: IOException) {

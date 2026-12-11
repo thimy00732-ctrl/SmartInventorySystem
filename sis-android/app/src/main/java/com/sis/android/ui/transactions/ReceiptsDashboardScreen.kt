@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
@@ -122,13 +123,23 @@ fun ReceiptsDashboardScreen(
                             )
                         }
 
-                        IconButton(
-                            onClick = { /* Notification action */ },
-                            modifier = Modifier
-                                .size(42.dp)
-                                .background(Color.White.copy(alpha = 0.15f), RoundedCornerShape(50))
-                        ) {
-                            Icon(Icons.Default.Notifications, contentDescription = "Thông báo", tint = Color.White)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(
+                                onClick = onMenuClick,
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .background(Color.White.copy(alpha = 0.15f), RoundedCornerShape(50))
+                            ) {
+                                Icon(Icons.Default.Menu, contentDescription = "Menu", tint = Color.White)
+                            }
+                            IconButton(
+                                onClick = { /* Notification action */ },
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .background(Color.White.copy(alpha = 0.15f), RoundedCornerShape(50))
+                            ) {
+                                Icon(Icons.Default.Notifications, contentDescription = "Thông báo", tint = Color.White)
+                            }
                         }
                     }
 
