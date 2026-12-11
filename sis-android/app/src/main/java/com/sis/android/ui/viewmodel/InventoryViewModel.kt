@@ -972,6 +972,19 @@ class InventoryViewModel(
         }
     }
 
+    suspend fun getFefoRecommendation(
+        warehouseId: Long,
+        productId: Long,
+        requestedQuantity: java.math.BigDecimal
+    ): com.sis.android.data.model.FefoRecommendationResponse? {
+        return try {
+            repository.getFefoRecommendation(warehouseId, productId, requestedQuantity)
+        } catch (e: Exception) {
+            android.util.Log.e("InventoryVM", "Error fetching FEFO recommendation: ${e.message}", e)
+            null
+        }
+    }
+
     fun resetCreateExportState() {
         _createExportUiState.value = CreateExportUiState.Idle
     }

@@ -28,6 +28,7 @@ import com.sis.android.ui.components.layout.AppHeader
 import com.sis.android.ui.theme.color.CrudColors
 import com.sis.android.ui.viewmodel.CreateExportUiState
 import com.sis.android.ui.viewmodel.InventoryViewModel
+import kotlinx.coroutines.launch
 import com.sis.android.ui.viewmodel.WarehouseUiState
 import java.math.BigDecimal
 
@@ -54,6 +55,7 @@ fun TransactionFormScreen(
 
     val warehouseState by viewModel.warehouseUiState.collectAsStateWithLifecycle()
     val createState by viewModel.createExportUiState.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
 
     // ─── Form state ───────────────────────────────────────────────────────────
     var selectedWarehouse by remember { mutableStateOf<WarehouseOption?>(null) }
@@ -355,6 +357,20 @@ fun TransactionFormScreen(
                         subtype = selectedSubtype,
                         canDelete = items.size > 1,
                         onDelete = { items = items.toMutableList().also { it.removeAt(idx) } },
+                        onFefoClick = {
+                            if (selectedWarehouse != null && item.productId > 0) {
+                                scope.launch {
+                                    val qty = if (item.quantity > BigDecimal.ZERO) item.quantity else BigDecimal("1")
+                                    val res = viewModel.getFefoRecommendation(selectedWarehouse!!.warehouseId, item.productId, qty)
+                                    val firstBatch = res?.allocations?.firstOrNull()?.batchCode
+                                    if (!firstBatch.isNullOrBlank()) {
+                                        items = items.toMutableList().also {
+                                            it[idx] = item.copy(batchCode = firstBatch)
+                                        }
+                                    }
+                                }
+                            }
+                        },
                         onUpdate = { updated ->
                             items = items.toMutableList().also { it[idx] = updated }
                             errorMessage = ""
@@ -625,6 +641,7 @@ private fun ExportItemCard(
     subtype: String,
     canDelete: Boolean,
     onDelete: () -> Unit,
+    onFefoClick: () -> Unit = {},
     onUpdate: (ExportItemState) -> Unit
 ) {
     Card(
@@ -648,9 +665,17 @@ private fun ExportItemCard(
                         Text("${index + 1}", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                 }
-                if (canDelete) {
-                    IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Default.Delete, null, tint = CrudColors.DangerAction, modifier = Modifier.size(18.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(
+                        onClick = onFefoClick,
+                        contentPadding = PaddingValues(horizontal = 6.dp)
+                    ) {
+                        Text("Gợi ý FEFO", fontSize = 11.sp, color = CrudColors.Primary, fontWeight = FontWeight.Bold)
+                    }
+                    if (canDelete) {
+                        IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
+                            Icon(Icons.Default.Delete, null, tint = CrudColors.DangerAction, modifier = Modifier.size(18.dp))
+                        }
                     }
                 }
             }

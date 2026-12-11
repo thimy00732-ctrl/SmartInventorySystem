@@ -443,6 +443,15 @@ interface ApiService {
         @Body request: com.sis.android.data.model.CancelExportTransactionRequest
     ): com.sis.android.data.model.CancelExportTransactionResponse
 
+    // ========== FEFO RECOMMENDATION (US-80) ==========
+
+    @GET("api/inventory/recommend-fefo")
+    suspend fun getFefoRecommendation(
+        @Query("warehouseId") warehouseId: Long,
+        @Query("productId") productId: Long,
+        @Query("requestedQuantity") requestedQuantity: java.math.BigDecimal
+    ): com.sis.android.data.model.FefoRecommendationResponse
+
     // ========== WAREHOUSES ==========
 
     @GET("api/warehouses")

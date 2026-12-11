@@ -227,7 +227,14 @@ class InventoryRepository(
             com.sis.android.data.model.CancelExportTransactionRequest(cancellationReason)
         )
 
-    // ==================== US-77: Expiry Alerts ====================
+    // ==================== US-77: Expiry Alerts & US-80 FEFO ====================
+
+    suspend fun getFefoRecommendation(
+        warehouseId: Long,
+        productId: Long,
+        requestedQuantity: java.math.BigDecimal
+    ): com.sis.android.data.model.FefoRecommendationResponse =
+        apiService.getFefoRecommendation(warehouseId, productId, requestedQuantity)
 
     suspend fun getExpiryAlerts(
         warehouseId: Long? = null,
