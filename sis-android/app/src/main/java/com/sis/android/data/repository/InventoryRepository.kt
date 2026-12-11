@@ -227,6 +227,19 @@ class InventoryRepository(
             com.sis.android.data.model.CancelExportTransactionRequest(cancellationReason)
         )
 
+    // ==================== US-77: Expiry Alerts ====================
+
+    suspend fun getExpiryAlerts(
+        warehouseId: Long? = null,
+        daysThreshold: Int = 30,
+        categoryId: Long? = null,
+        supplierId: Long? = null,
+        keyword: String? = null,
+        page: Int = 1,
+        size: Int = 10
+    ): com.sis.android.data.model.InventoryExpiryAlertPageResponse =
+        apiService.getExpiryAlerts(warehouseId, daysThreshold, categoryId, supplierId, keyword, page, size)
+
     suspend fun getWarehouses(): List<com.sis.android.data.model.WarehouseOption> =
         apiService.getWarehouses()
     

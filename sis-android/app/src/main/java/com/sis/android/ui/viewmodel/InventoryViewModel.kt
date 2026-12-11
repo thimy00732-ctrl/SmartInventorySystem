@@ -937,7 +937,48 @@ class InventoryViewModel(
         }
     }
 
+    // ==================== US-77: Expiry Alerts ====================
+
+    private val _expiryAlertsUiState = MutableStateFlow<ExpiryAlertsUiState>(ExpiryAlertsUiState.Loading)
+    val expiryAlertsUiState: StateFlow<ExpiryAlertsUiState> = _expiryAlertsUiState.asStateFlow()
+
+    fun loadExpiryAlerts(
+        warehouseId: Long? = null,
+        daysThreshold: Int = 30,
+        categoryId: Long? = null,
+        supplierId: Long? = null,
+        keyword: String? = null,
+        page: Int = 1,
+        size: Int = 10
+    ) {
+        viewModelScope.launch {
+            _expiryAlertsUiState.value = ExpiryAlertsUiState.Loading
+            try {
+                val response = repository.getExpiryAlerts(
+                    warehouseId = warehouseId,
+                    daysThreshold = daysThreshold,
+                    categoryId = categoryId,
+                    supplierId = supplierId,
+                    keyword = keyword,
+                    page = page,
+                    size = size
+                )
+                _expiryAlertsUiState.value = ExpiryAlertsUiState.Success(response)
+            } catch (e: Exception) {
+                android.util.Log.e("InventoryVM", "Error loading expiry alerts: ${e.message}", e)
+                _expiryAlertsUiState.value =
+                    ExpiryAlertsUiState.Error(e.localizedMessage ?: "Không thể tải danh sách cảnh báo cận hạn")
+            }
+        }
+    }
+
     fun resetCreateExportState() {
         _createExportUiState.value = CreateExportUiState.Idle
     }
+}
+
+sealed class ExpiryAlertsUiState {
+    object Loading : ExpiryAlertsUiState()
+    data class Success(val response: com.sis.android.data.model.InventoryExpiryAlertPageResponse) : ExpiryAlertsUiState()
+    data class Error(val message: String) : ExpiryAlertsUiState()
 }

@@ -321,6 +321,19 @@ interface ApiService {
         @Query("keyword") keyword: String? = null
     ): AlertSummary
 
+    // ========== EXPIRY ALERTS (US-77) ==========
+
+    @GET("api/inventory/expiry-alerts")
+    suspend fun getExpiryAlerts(
+        @Query("warehouseId") warehouseId: Long? = null,
+        @Query("daysThreshold") daysThreshold: Int = 30,
+        @Query("categoryId") categoryId: Long? = null,
+        @Query("supplierId") supplierId: Long? = null,
+        @Query("keyword") keyword: String? = null,
+        @Query("page") page: Int = 1,
+        @Query("size") size: Int = 10
+    ): com.sis.android.data.model.InventoryExpiryAlertPageResponse
+
     // ========== THRESHOLDS (UC33) ==========
     
     @GET("api/products/thresholds")

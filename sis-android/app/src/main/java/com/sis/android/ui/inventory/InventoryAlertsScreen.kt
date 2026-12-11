@@ -41,6 +41,7 @@ fun InventoryAlertsScreen(
     onGoToThresholds: () -> Unit
 ) {
     val alertUiState by viewModel.alertUiState.collectAsState()
+    val expiryAlertsState by viewModel.expiryAlertsUiState.collectAsState()
     val alertFilters by viewModel.alertFilters.collectAsState()
     val filterOptions by viewModel.filterOptions.collectAsState()
     
@@ -148,12 +149,24 @@ fun InventoryAlertsScreen(
                         onClick = { selectedTab = 1 },
                         text = { Text("Vượt mức") }
                     )
+                    Tab(
+                        selected = selectedTab == 2,
+                        onClick = {
+                            selectedTab = 2
+                            viewModel.loadExpiryAlerts()
+                        },
+                        text = { Text("Cận hạn sử dụng") }
+                    )
                 }
 
                 // Content list
                 AppCard(
                     modifier = Modifier.fillMaxSize(),
-                    title = if (selectedTab == 0) "Danh sách tồn thấp" else "Danh sách vượt mức"
+                    title = when (selectedTab) {
+                        0 -> "Danh sách tồn thấp"
+                        1 -> "Danh sách vượt mức"
+                        else -> "Danh sách cận hạn sử dụng (US-77)"
+                    }
                 ) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         when (val state = alertUiState) {
@@ -228,7 +241,7 @@ fun InventoryAlertsScreen(
                                             }
                                         }
                                     }
-                                } else {
+                                } else if (selectedTab == 1) {
                                     // Over stock tab with client-side pagination
                                     val totalOverStockPages = (state.overStockAlerts.size + pageSize - 1) / pageSize
                                     val startIndex = (currentOverStockPage - 1) * pageSize
@@ -266,6 +279,42 @@ fun InventoryAlertsScreen(
                                                         if (currentOverStockPage < totalOverStockPages) currentOverStockPage++
                                                     }
                                                 )
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    // Expiry Alerts Tab (US-77)
+                                    when (val expState = expiryAlertsState) {
+                                        is com.sis.android.ui.viewmodel.ExpiryAlertsUiState.Loading -> {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.align(Alignment.Center),
+                                                color = CrudColors.Primary
+                                            )
+                                        }
+                                        is com.sis.android.ui.viewmodel.ExpiryAlertsUiState.Error -> {
+                                            Text(
+                                                expState.message,
+                                                modifier = Modifier.align(Alignment.Center).padding(16.dp),
+                                                color = CrudColors.DangerAction
+                                            )
+                                        }
+                                        is com.sis.android.ui.viewmodel.ExpiryAlertsUiState.Success -> {
+                                            if (expState.response.items.isEmpty()) {
+                                                Text(
+                                                    "Không có sản phẩm/lô hàng cận hạn sử dụng!",
+                                                    modifier = Modifier.align(Alignment.Center).padding(16.dp),
+                                                    color = CrudColors.TextSecondary
+                                                )
+                                            } else {
+                                                LazyColumn(
+                                                    modifier = Modifier.fillMaxSize(),
+                                                    contentPadding = PaddingValues(12.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                                ) {
+                                                    items(expState.response.items) { alertItem ->
+                                                        ExpiryAlertCard(alertItem)
+                                                    }
+                                                }
                                             }
                                         }
                                     }
@@ -511,6 +560,43 @@ private fun OverStockAlertCard(alert: OverStockAlert) {
                         .padding(8.dp)
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun ExpiryAlertCard(item: com.sis.android.data.model.InventoryExpiryAlertItem) {
+    val (badgeBg, badgeText, label) = when (item.alertLevel) {
+        "CRITICAL" -> Triple(Color(0xFFFFEBEE), Color(0xFFC62828), "🔴 Rất gấp (${item.daysRemaining} ngày)")
+        "WARNING" -> Triple(Color(0xFFFFF3E0), Color(0xFFE65100), "🟠 Cảnh báo (${item.daysRemaining} ngày)")
+        else -> Triple(Color(0xFFFFFDE7), Color(0xFFF57F17), "🟡 Chú ý (${item.daysRemaining} ngày)")
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        border = BorderStroke(1.dp, CrudColors.BorderColor),
+        shape = CrudStyles.CardShape
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(item.productName, fontWeight = FontWeight.Bold, color = CrudColors.TextPrimary, fontSize = 15.sp)
+                    Text("${item.sku} · Lô ${item.batchCode} · ${item.warehouseName}", color = CrudColors.TextSecondary, fontSize = 12.sp)
+                }
+                Surface(color = badgeBg, shape = RoundedCornerShape(50)) {
+                    Text(label, modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp), color = badgeText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            Text("Tồn kho: ${item.stockQuantity.toPlainString()} ${item.unit} · Hạn dùng: ${item.expiryDate}", color = CrudColors.TextSecondary, fontSize = 12.sp)
         }
     }
 }
