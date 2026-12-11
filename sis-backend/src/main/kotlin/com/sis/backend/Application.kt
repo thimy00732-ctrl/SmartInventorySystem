@@ -30,6 +30,7 @@ import com.sis.backend.routes.productRoutes
 import com.sis.backend.routes.stockLedgerRoutes
 import com.sis.backend.routes.supplierRoutes
 import com.sis.backend.routes.transactionRoutes
+import com.sis.backend.routes.warehouseRoutes
 import com.sis.backend.routes.valuationRoutes
 import com.sis.backend.security.configureAuthentication
 import com.sis.backend.service.AlertService
@@ -201,7 +202,7 @@ fun Application.module() {
             )
         )
         
-        // Sprint 2 - Transactions API (UC37, UC38)
+        // Sprint 2 - Transactions API (UC37, UC38, US-49)
         transactionRoutes(
             transactionController = TransactionController(
                 TransactionService(
@@ -209,6 +210,9 @@ fun Application.module() {
                 )
             )
         )
+
+        // Warehouses API (dùng cho dropdown)
+        warehouseRoutes(dataSource)
     }
 }
 
