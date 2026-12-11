@@ -94,7 +94,13 @@ object DeltaCalculator {
     ): String {
         return when (transactionType) {
             "IMPORT" -> "Nhập hàng"
-            "EXPORT" -> "Xuất hàng"
+            "EXPORT" -> when (adjustmentReason) {
+                "SALE" -> "Xuất bán hàng"
+                "DISPOSAL" -> "Xuất hủy / thanh lý"
+                "INTERNAL" -> "Xuất chuyển nội bộ"
+                "OTHER" -> "Xuất kho khác"
+                else -> "Xuất hàng"
+            }
             "TRANSFER" -> "Chuyển kho"
             "STOCKTAKE" -> "Kiểm kê"
             "ADJUSTMENT" -> when (adjustmentReason) {
