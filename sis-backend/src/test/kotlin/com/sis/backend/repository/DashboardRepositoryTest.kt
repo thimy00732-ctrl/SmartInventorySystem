@@ -74,6 +74,15 @@ class DashboardRepositoryTest {
     }
 
     @Test
+    fun `low stock KPI excludes products not allocated to selected warehouse`() {
+        val warehouse301 = repository.getKpis(warehouseId = 301L, categoryId = null, nearExpiryDays = 30)
+        val warehouse302 = repository.getKpis(warehouseId = 302L, categoryId = null, nearExpiryDays = 30)
+
+        assertEquals(1, warehouse301.lowStockCount)
+        assertEquals(1, warehouse302.lowStockCount)
+    }
+
+    @Test
     fun `low stock rows are scoped by warehouse and include missing inventory`() {
         val rows = repository.getLowStockProducts(warehouseId = null, categoryId = null)
 
@@ -90,9 +99,9 @@ class DashboardRepositoryTest {
         val category301 = repository.getLowStockProducts(warehouseId = null, categoryId = 301L)
         val category302 = repository.getLowStockProducts(warehouseId = null, categoryId = 302L)
 
-        assertEquals(2, warehouse301.size)
+        assertEquals(1, warehouse301.size)
         assertTrue(warehouse301.all { it.warehouseId == 301L })
-        assertEquals(2, warehouse302.size)
+        assertEquals(1, warehouse302.size)
         assertTrue(warehouse302.all { it.warehouseId == 302L })
         assertEquals(1, category301.size)
         assertTrue(category301.all { it.productId == 301L })

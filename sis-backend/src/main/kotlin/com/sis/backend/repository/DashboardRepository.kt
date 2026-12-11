@@ -108,6 +108,13 @@ class DashboardRepository(
                 LEFT JOIN scoped_warehouses w
                     ON w.warehouse_id = i.warehouse_id
                 GROUP BY p.product_id, p.min_stock, p.max_stock
+                ${
+                    if (warehouseId != null) {
+                        "HAVING COUNT(CASE WHEN w.warehouse_id IS NOT NULL THEN i.inventory_id END) > 0"
+                    } else {
+                        ""
+                    }
+                }
             ),
             expiring AS (
                 SELECT i.inventory_id, i.stock_quantity, i.expiry_date
@@ -267,7 +274,8 @@ class DashboardRepository(
               AND w.warehouse_id = ?
               AND ${conditions.joinToString(" AND ")}
             GROUP BY p.product_id, p.sku, p.product_name, w.warehouse_id, w.warehouse_name, p.min_stock
-            HAVING COALESCE(SUM(i.stock_quantity), 0) < p.min_stock
+            HAVING COUNT(i.inventory_id) > 0
+               AND COALESCE(SUM(i.stock_quantity), 0) < p.min_stock
             ORDER BY (p.min_stock - COALESCE(SUM(i.stock_quantity), 0)) DESC, p.product_name
             LIMIT ?
             """.trimIndent()

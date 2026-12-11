@@ -48,6 +48,7 @@
               "    pm.expect(row.stockQuantity).to.be.below(row.minStock);",
               "    pm.expect(row.shortageQuantity).to.eql(row.minStock - row.stockQuantity);",
               "  });",
+              "  pm.expect(body.kpis.lowStockCount).to.eql(body.lowStockProducts.length);",
               "});"
             ]
           }
