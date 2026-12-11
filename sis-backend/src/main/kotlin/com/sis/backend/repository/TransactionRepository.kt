@@ -2,6 +2,7 @@ package com.sis.backend.repository
 
 import com.sis.backend.dto.*
 import com.sis.backend.util.DeltaCalculator
+import com.sis.backend.util.StocktakeAdjustmentMarker
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -82,7 +83,9 @@ class TransactionRepository(
             LEFT JOIN users u ON t.user_id = u.user_id
         """.trimIndent()
         
-        val conditions = mutableListOf<String>()
+        val conditions = mutableListOf(
+            "NOT (t.transaction_type = 'ADJUSTMENT' AND t.note LIKE '${StocktakeAdjustmentMarker.NOTE_PREFIX}%')"
+        )
         val parameters = mutableListOf<Any>()
         
         productId?.let {

@@ -245,9 +245,13 @@ File [ApiRoutes.kt](../sis-backend/src/main/kotlin/com/sis/backend/routes/ApiRou
 - Transactions
   - `/api/transactions/movements`
   - `/api/transactions/{id}`
+  - `/api/transactions/{id}/print`
 - Valuation
   - `/api/inventory/valuation`
   - `/api/inventory/valuation/summary`
+- Stocktake
+  - `/api/stocktakes`
+  - `/api/stocktakes/{id}`
 
 ### 6.2 Tập trung nghiệp vụ theo Sprint 2
 
@@ -266,6 +270,28 @@ Theo [SPEC_inventory.md](./SPEC_inventory.md), dự án đang phát triển theo
 - UC39: Định giá tồn kho
 
 Các use case này là nền tảng của module `sprint 2` hiện có trong backend.
+
+### 6.3 Kiểm kê kho (US59–67, US70–72, US108–110)
+
+Các API kiểm kê dùng dữ liệu giao dịch và chi tiết giao dịch hiện có trong schema:
+
+| Method | Endpoint | Quyền | Chức năng |
+|---|---|---|---|
+| POST | `/api/stocktakes` | ADMIN, WAREHOUSE_STAFF | Tạo phiếu kiểm kê ở trạng thái nháp |
+| GET | `/api/stocktakes` | ADMIN, WAREHOUSE_STAFF | Tra cứu lịch sử; hỗ trợ `warehouseId`, `status`, `page`, `size` |
+| GET | `/api/stocktakes/{id}` | ADMIN, WAREHOUSE_STAFF | Xem phiếu và các dòng kiểm kê |
+| GET | `/api/stocktakes/{id}/candidates` | ADMIN, WAREHOUSE_STAFF | Liệt kê lô tồn kho hiện có để kiểm đếm |
+| POST | `/api/stocktakes/{id}/items` | ADMIN, WAREHOUSE_STAFF | Thêm lô tồn kho vào phiếu |
+| POST | `/api/stocktakes/{id}/scan` | ADMIN, WAREHOUSE_STAFF | Quét SKU/barcode; trả danh sách lựa chọn nếu khớp nhiều lô |
+| PATCH | `/api/stocktakes/{id}/items/{detailId}/count` | ADMIN, WAREHOUSE_STAFF | Ghi số lượng thực tế, chấp nhận số 0 |
+| POST | `/api/stocktakes/{id}/submit` | ADMIN, WAREHOUSE_STAFF | Gửi phiếu chờ duyệt |
+| POST | `/api/stocktakes/{id}/approve` | ADMIN | Duyệt phiếu |
+| POST | `/api/stocktakes/{id}/reject` | ADMIN | Từ chối phiếu |
+| POST | `/api/stocktakes/{id}/apply` | ADMIN | Áp dụng chênh lệch vào tồn kho |
+
+Luồng là `DRAFT → PENDING → APPROVED → COMPLETED`; duyệt và áp dụng là hai thao tác riêng. Chỉ các dòng tồn kho/lô đã tồn tại mới được kiểm đếm. Nếu tồn kho thay đổi sau lúc chụp số liệu hệ thống, thao tác áp dụng bị từ chối để người dùng kiểm đếm lại. Chênh lệch tạo giao dịch điều chỉnh; UC36/UC37 loại các giao dịch điều chỉnh tự sinh này khỏi tổng biến động để tránh tính cùng chênh lệch hai lần.
+
+API in giao dịch trả JSON tại `GET /api/transactions/{id}/print`. Postman collection 43 request kiểm thử luồng kiểm kê nằm tại [SmartInventory-Stocktake.postman_collection.json](../postman/collections/SmartInventory-Stocktake.postman_collection.json); collection kiểm tra cả luồng từ chối, mã không hợp lệ, số đếm âm/0, phân quyền, lịch sử và các loại phiếu in. Hai lượt điều chỉnh thiếu/thừa trên cùng lô đưa số tồn cuối về mức ban đầu, nhưng vẫn ghi các phiếu kiểm kê/điều chỉnh và làm tồn kho thay đổi tạm thời. Collection yêu cầu xác nhận rõ cơ sở dữ liệu trước các request có thể ghi dữ liệu; các kiểm thử in phiếu nhập/xuất cần có giao dịch hoàn tất tương ứng trong database.
 
 ---
 
@@ -343,8 +369,11 @@ Dự án có các quy ước rõ ràng, thể hiện ở [CLAUDE.md](../CLAUDE.m
 ```bash
 ./gradlew build
 ./gradlew test
+./gradlew integrationTest
 ./gradlew run
 ```
+
+Integration tests dùng cơ sở dữ liệu `warehouse_test`; không trỏ test vào cơ sở dữ liệu đang dùng thật.
 
 ### 10.2 Android
 
@@ -369,6 +398,7 @@ Một số module đã có code và test thực tế như:
 - `InventoryController`, `InventoryService`, `InventoryRepository`
 - `AlertService`, `AlertRepository`
 - `ValuationService`, `ValuationRepository`
+- `StocktakeService`, `StocktakeRepository` và các route kiểm kê
 - test classes trong [sis-backend/src/test/kotlin/com/sis/backend](../sis-backend/src/test/kotlin/com/sis/backend)
 
 Điều này cho thấy dự án đang đi đúng hướng theo đặc tả được định nghĩa trong [SPEC_inventory.md](./SPEC_inventory.md).

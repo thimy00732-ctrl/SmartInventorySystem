@@ -75,6 +75,15 @@ fun Route.transactionRoutes(
          * ADMIN và STAFF đều được xem (RolePolicy.TRANSACTION_DETAIL).
          */
         requireRole(*RolePolicy.TRANSACTION_DETAIL.toTypedArray()) {
+            get("/{id}/print") {
+                val transactionId = call.parameters["id"]?.toLongOrNull()
+                    ?: throw IllegalArgumentException("Transaction ID không hợp lệ")
+                call.respond(
+                    HttpStatusCode.OK,
+                    transactionController.getPrintData(transactionId)
+                )
+            }
+
             get("/{id}") {
                 val transactionId = call.parameters["id"]?.toLongOrNull()
                     ?: throw IllegalArgumentException("Transaction ID không hợp lệ")

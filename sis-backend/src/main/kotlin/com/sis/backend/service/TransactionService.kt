@@ -3,6 +3,7 @@ package com.sis.backend.service
 import com.sis.backend.dto.PageResult
 import com.sis.backend.dto.TransactionDetailResponse
 import com.sis.backend.dto.TransactionMovementResponse
+import com.sis.backend.dto.TransactionPrintResponse
 import com.sis.backend.exception.ResourceNotFoundException
 import com.sis.backend.exception.ValidationException
 import com.sis.backend.repository.TransactionRepository
@@ -125,5 +126,37 @@ class TransactionService(
     suspend fun getTransactionDetail(transactionId: Long): TransactionDetailResponse = withContext(Dispatchers.IO) {
         transactionRepository.getTransactionDetail(transactionId)
             ?: throw ResourceNotFoundException("Transaction", transactionId)
+    }
+
+    suspend fun getPrintData(transactionId: Long): TransactionPrintResponse = withContext(Dispatchers.IO) {
+        val detail = transactionRepository.getTransactionDetail(transactionId)
+            ?: throw ResourceNotFoundException("Phiếu giao dịch", transactionId)
+        if (detail.transactionType !in setOf("IMPORT", "EXPORT", "STOCKTAKE")) {
+            throw ValidationException("Chỉ hỗ trợ in phiếu nhập, xuất và kiểm kê.")
+        }
+        TransactionPrintResponse(
+            transactionId = detail.transactionId,
+            transactionType = detail.transactionType,
+            transactionSubtype = detail.transactionSubtype,
+            status = detail.status,
+            note = detail.note,
+            createdAt = detail.createdAt,
+            submittedAt = detail.submittedAt,
+            approvedAt = detail.approvedAt,
+            completedAt = detail.completedAt,
+            warehouseId = detail.warehouseId,
+            warehouseName = detail.warehouseName,
+            supplierId = detail.supplierId,
+            supplierName = detail.supplierName,
+            createdById = detail.createdById,
+            createdByName = detail.createdByName,
+            approvedById = detail.approvedById,
+            approvedByName = detail.approvedByName,
+            details = if (detail.transactionType == "STOCKTAKE") {
+                detail.details.map { it.copy(quantity = null, unitPrice = null, lineValue = null) }
+            } else {
+                detail.details
+            }
+        )
     }
 }

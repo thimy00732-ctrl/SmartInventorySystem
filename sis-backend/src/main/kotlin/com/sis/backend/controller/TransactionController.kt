@@ -52,4 +52,7 @@ class TransactionController(
     suspend fun getTransactionDetail(transactionId: Long): TransactionDetailResponse {
         return transactionService.getTransactionDetail(transactionId)
     }
+
+    suspend fun getPrintData(transactionId: Long) =
+        transactionService.getPrintData(transactionId)
 }

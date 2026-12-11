@@ -29,6 +29,19 @@ object ApiRoutes {
     // ===== Transactions (UC37, UC38) =====
     const val TRANSACTION_MOVEMENTS = "/api/transactions/movements"
     const val TRANSACTION_BY_ID = "/api/transactions/{id}"
+    const val TRANSACTION_PRINT = "/api/transactions/{id}/print"
+
+    // ===== Stocktake (UC59-67, UC70-72) =====
+    const val STOCKTAKES = "/api/stocktakes"
+    const val STOCKTAKE_BY_ID = "/api/stocktakes/{id}"
+    const val STOCKTAKE_CANDIDATES = "/api/stocktakes/{id}/candidates"
+    const val STOCKTAKE_ITEMS = "/api/stocktakes/{id}/items"
+    const val STOCKTAKE_SCAN = "/api/stocktakes/{id}/scan"
+    const val STOCKTAKE_COUNT = "/api/stocktakes/{id}/items/{detailId}/count"
+    const val STOCKTAKE_SUBMIT = "/api/stocktakes/{id}/submit"
+    const val STOCKTAKE_APPROVE = "/api/stocktakes/{id}/approve"
+    const val STOCKTAKE_REJECT = "/api/stocktakes/{id}/reject"
+    const val STOCKTAKE_APPLY = "/api/stocktakes/{id}/apply"
     
     // ===== Valuation (UC39) =====
     const val VALUATION = "/api/inventory/valuation"

@@ -9,6 +9,7 @@ import com.sis.backend.controller.InventoryController
 import com.sis.backend.controller.ProductController
 import com.sis.backend.controller.StockLedgerController
 import com.sis.backend.controller.SupplierController
+import com.sis.backend.controller.StocktakeController
 import com.sis.backend.controller.ThresholdController
 import com.sis.backend.controller.TransactionController
 import com.sis.backend.controller.ValuationController
@@ -18,6 +19,7 @@ import com.sis.backend.repository.InventoryRepository
 import com.sis.backend.repository.ProductRepository
 import com.sis.backend.repository.StockLedgerRepository
 import com.sis.backend.repository.SupplierRepository
+import com.sis.backend.repository.StocktakeRepository
 import com.sis.backend.repository.ThresholdRepository
 import com.sis.backend.repository.TransactionRepository
 import com.sis.backend.repository.ValuationRepository
@@ -29,6 +31,7 @@ import com.sis.backend.routes.inventoryRoutes
 import com.sis.backend.routes.productRoutes
 import com.sis.backend.routes.stockLedgerRoutes
 import com.sis.backend.routes.supplierRoutes
+import com.sis.backend.routes.stocktakeRoutes
 import com.sis.backend.routes.transactionRoutes
 import com.sis.backend.routes.valuationRoutes
 import com.sis.backend.security.configureAuthentication
@@ -38,6 +41,7 @@ import com.sis.backend.service.InventoryService
 import com.sis.backend.service.ProductService
 import com.sis.backend.service.StockLedgerService
 import com.sis.backend.service.SupplierService
+import com.sis.backend.service.StocktakeService
 import com.sis.backend.service.ThresholdService
 import com.sis.backend.service.TransactionService
 import com.sis.backend.service.ValuationService
@@ -206,6 +210,14 @@ fun Application.module() {
             transactionController = TransactionController(
                 TransactionService(
                     TransactionRepository(dataSource)
+                )
+            )
+        )
+
+        stocktakeRoutes(
+            StocktakeController(
+                StocktakeService(
+                    StocktakeRepository(dataSource)
                 )
             )
         )

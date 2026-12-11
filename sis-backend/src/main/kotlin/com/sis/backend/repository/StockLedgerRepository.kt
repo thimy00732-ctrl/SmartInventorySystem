@@ -2,6 +2,7 @@ package com.sis.backend.repository
 
 import com.sis.backend.dto.StockLedgerItemResponse
 import com.sis.backend.dto.StockLedgerTotalResponse
+import com.sis.backend.util.StocktakeAdjustmentMarker
 import java.math.BigDecimal
 import java.time.LocalDate
 import javax.sql.DataSource
@@ -64,6 +65,8 @@ class StockLedgerRepository(
                 FROM transactions t 
                 JOIN transaction_details d ON d.transaction_id = t.transaction_id
                 WHERE t.status = 'COMPLETED'
+                  AND NOT (t.transaction_type = 'ADJUSTMENT'
+                           AND t.note LIKE '${StocktakeAdjustmentMarker.NOTE_PREFIX}%')
                 UNION ALL
                 SELECT t.transaction_id, t.completed_at, t.target_warehouse_id, d.product_id,
                        'TRANSFER_IN', d.quantity
@@ -234,6 +237,8 @@ class StockLedgerRepository(
                 FROM transactions t 
                 JOIN transaction_details d ON d.transaction_id = t.transaction_id
                 WHERE t.status = 'COMPLETED'
+                  AND NOT (t.transaction_type = 'ADJUSTMENT'
+                           AND t.note LIKE '${StocktakeAdjustmentMarker.NOTE_PREFIX}%')
                 UNION ALL
                 SELECT t.transaction_id, t.completed_at, t.target_warehouse_id, d.product_id,
                        'TRANSFER_IN', d.quantity
