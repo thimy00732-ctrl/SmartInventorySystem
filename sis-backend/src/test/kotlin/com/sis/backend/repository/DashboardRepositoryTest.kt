@@ -146,6 +146,18 @@ class DashboardRepositoryTest {
     }
 
     @Test
+    fun `overstock rows aggregate to one row per product across all warehouses`() {
+        val rows = repository.getOverStockProducts(null, null, true)
+
+        assertEquals(1, rows.size)
+        assertEquals(302L, rows.single().productId)
+        assertEquals(0L, rows.single().warehouseId)
+        assertEquals("Tất cả kho", rows.single().warehouseName)
+        assertEquals(100, rows.single().stockQuantity)
+        assertEquals(50, rows.single().excessQuantity)
+    }
+
+    @Test
     fun `overstock rows exclude products at or below maximum`() {
         val rows = repository.getOverStockProducts(302L, 301L, true)
 

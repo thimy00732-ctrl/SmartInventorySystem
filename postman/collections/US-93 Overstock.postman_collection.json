@@ -93,6 +93,42 @@
       ]
     },
     {
+      "name": "US-93 Overstock - all warehouses aggregated",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/dashboard",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "dashboard"]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"All warehouses show one row per product\", () => {",
+              "  const body = pm.response.json();",
+              "  const productIds = body.overStockProducts.map(row => row.productId);",
+              "  pm.expect(new Set(productIds).size).to.eql(productIds.length);",
+              "  body.overStockProducts.forEach(row => {",
+              "    pm.expect(row.warehouseId).to.eql(0);",
+              "    pm.expect(row.warehouseName).to.eql(\"Tất cả kho\");",
+              "  });",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "name": "US-93 Overstock - empty filter",
       "request": {
         "method": "GET",

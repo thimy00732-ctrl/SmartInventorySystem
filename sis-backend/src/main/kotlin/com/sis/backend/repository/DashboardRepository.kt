@@ -301,18 +301,43 @@ class DashboardRepository(
         includeValue: Boolean,
         limit: Int = 10
     ): List<DashboardOverStockResponse> {
-        val conditions = mutableListOf("w.is_active = TRUE", "p.is_active = TRUE")
+        val conditions = mutableListOf("p.is_active = TRUE")
         val parameters = mutableListOf<Any>()
-        warehouseId?.let {
-            conditions.add("w.warehouse_id = ?")
-            parameters.add(it)
-        }
         categoryId?.let {
             conditions.add("p.category_id = ?")
             parameters.add(it)
         }
 
-        val sql = """
+        val sql = if (warehouseId == null) {
+            """
+            SELECT
+                p.product_id,
+                p.sku,
+                p.product_name,
+                0 AS warehouse_id,
+                'Tất cả kho' AS warehouse_name,
+                COALESCE(SUM(
+                    CASE WHEN w.is_active = TRUE THEN i.stock_quantity ELSE 0 END
+                ), 0) AS stock_quantity,
+                p.max_stock,
+                p.cost_price
+            FROM products p
+            LEFT JOIN inventory i
+                ON i.product_id = p.product_id
+            LEFT JOIN warehouses w ON w.warehouse_id = i.warehouse_id
+            WHERE ${conditions.joinToString(" AND ")}
+            GROUP BY p.product_id, p.sku, p.product_name, p.max_stock, p.cost_price
+            HAVING COALESCE(SUM(
+                CASE WHEN w.is_active = TRUE THEN i.stock_quantity ELSE 0 END
+            ), 0) > p.max_stock
+            ORDER BY (COALESCE(SUM(
+                CASE WHEN w.is_active = TRUE THEN i.stock_quantity ELSE 0 END
+            ), 0) - p.max_stock) DESC, p.product_name
+            LIMIT ?
+            """.trimIndent()
+        } else {
+            parameters.add(0, warehouseId)
+            """
             SELECT
                 p.product_id,
                 p.sku,
@@ -326,14 +351,17 @@ class DashboardRepository(
             CROSS JOIN warehouses w
             LEFT JOIN inventory i
                 ON i.product_id = p.product_id AND i.warehouse_id = w.warehouse_id
-            WHERE ${conditions.joinToString(" AND ")}
+            WHERE w.is_active = TRUE
+              AND w.warehouse_id = ?
+              AND ${conditions.joinToString(" AND ")}
             GROUP BY p.product_id, p.sku, p.product_name, w.warehouse_id, w.warehouse_name,
                      p.max_stock, p.cost_price
             HAVING COALESCE(SUM(i.stock_quantity), 0) > p.max_stock
             ORDER BY (COALESCE(SUM(i.stock_quantity), 0) - p.max_stock) DESC,
-                     p.product_name, w.warehouse_name
+                     p.product_name
             LIMIT ?
-        """.trimIndent()
+            """.trimIndent()
+        }
 
         return dataSource.connection.use { connection ->
             connection.prepareStatement(sql).use { statement ->
