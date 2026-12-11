@@ -463,6 +463,36 @@ class TransactionRepository(
     }
 
     /**
+     * US-78 / UC78: Lấy ngày hết hạn (expiry_date) của lô hàng từ bảng inventory.
+     */
+    fun getBatchExpiryDate(
+        warehouseId: Long,
+        productId: Long,
+        batchCode: String
+    ): LocalDate? {
+        val query = """
+            SELECT expiry_date
+            FROM inventory
+            WHERE warehouse_id = ? AND product_id = ? AND batch_code = ?
+        """.trimIndent()
+
+        return dataSource.connection.use { conn ->
+            conn.prepareStatement(query).use { stmt ->
+                stmt.setLong(1, warehouseId)
+                stmt.setLong(2, productId)
+                stmt.setString(3, batchCode.trim())
+                stmt.executeQuery().use { rs ->
+                    if (rs.next()) {
+                        rs.getDate("expiry_date")?.toLocalDate()
+                    } else {
+                        null
+                    }
+                }
+            }
+        }
+    }
+
+    /**
      * US-49 / UC49: Tạo phiếu xuất kho ở trạng thái DRAFT.
      * Sử dụng JDBC transaction để insert vào `transactions` và `transaction_details`.
      */

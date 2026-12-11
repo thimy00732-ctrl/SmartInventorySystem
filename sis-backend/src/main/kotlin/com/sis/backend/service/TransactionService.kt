@@ -190,6 +190,20 @@ class TransactionService(
                     "Sản phẩm ID ${item.productId}$batchInfo chỉ còn ${availableQty.toPlainString()} khả dụng trong kho, không đủ xuất ${item.quantity.toPlainString()}"
                 )
             }
+
+            // US-78 / UC78: Cảnh báo và chặn xuất hàng hết hạn sử dụng (trừ loại DISPOSAL)
+            if (request.subtype != "DISPOSAL" && item.batchCode.isNotBlank()) {
+                val expiryDate = transactionRepository.getBatchExpiryDate(
+                    warehouseId = request.warehouseId,
+                    productId = item.productId,
+                    batchCode = item.batchCode
+                )
+                if (expiryDate != null && expiryDate.isBefore(java.time.LocalDate.now())) {
+                    throw ValidationException(
+                        "Lô '${item.batchCode}' của sản phẩm ID ${item.productId} đã hết hạn sử dụng vào ngày $expiryDate. Không được phép xuất kho (trừ loại xuất hủy DISPOSAL)"
+                    )
+                }
+            }
         }
 
         transactionRepository.createExportDraftTransaction(userId, request)
@@ -265,6 +279,20 @@ class TransactionService(
                 throw ValidationException(
                     "Sản phẩm ID ${item.productId}$batchInfo chỉ còn ${availableQty.toPlainString()} khả dụng trong kho, không đủ xuất ${item.quantity.toPlainString()}"
                 )
+            }
+
+            // US-78 / UC78: Cảnh báo và chặn xuất hàng hết hạn sử dụng (trừ loại DISPOSAL)
+            if (request.subtype != "DISPOSAL" && item.batchCode.isNotBlank()) {
+                val expiryDate = transactionRepository.getBatchExpiryDate(
+                    warehouseId = request.warehouseId,
+                    productId = item.productId,
+                    batchCode = item.batchCode
+                )
+                if (expiryDate != null && expiryDate.isBefore(java.time.LocalDate.now())) {
+                    throw ValidationException(
+                        "Lô '${item.batchCode}' của sản phẩm ID ${item.productId} đã hết hạn sử dụng vào ngày $expiryDate. Không được phép xuất kho (trừ loại xuất hủy DISPOSAL)"
+                    )
+                }
             }
         }
 
