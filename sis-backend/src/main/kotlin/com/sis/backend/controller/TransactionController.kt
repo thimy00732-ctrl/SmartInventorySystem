@@ -102,4 +102,13 @@ class TransactionController(
         transactionId: Long,
         userId: Long
     ) = transactionService.completeExport(transactionId, userId)
+
+    /**
+     * US-57 / UC57: Hủy phiếu xuất kho DRAFT hoặc PENDING.
+     */
+    suspend fun cancelExport(
+        transactionId: Long,
+        userId: Long,
+        cancellationReason: String
+    ) = transactionService.cancelExport(transactionId, userId, cancellationReason)
 }

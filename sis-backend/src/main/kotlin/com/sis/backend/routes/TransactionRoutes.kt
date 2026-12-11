@@ -202,5 +202,25 @@ fun Route.transactionRoutes(
 
             call.respond(HttpStatusCode.OK, result)
         }
+
+        /**
+         * US-57 / UC57: Hủy phiếu xuất kho DRAFT hoặc PENDING và giải phóng reserved_quantity.
+         * 
+         * POST /api/transactions/export/{id}/cancel
+         */
+        post("/export/{id}/cancel") {
+            val userId = try {
+                call.getUserId()
+            } catch (_: Exception) {
+                1L // Fallback user_id = 1 cho việc test trực tiếp
+            }
+            val transactionId = call.parameters["id"]?.toLongOrNull()
+                ?: throw IllegalArgumentException("Transaction ID không hợp lệ")
+
+            val request = call.receive<com.sis.backend.dto.CancelExportTransactionRequest>()
+            val result = transactionController.cancelExport(transactionId, userId, request.cancellationReason)
+
+            call.respond(HttpStatusCode.OK, result)
+        }
     }
 }

@@ -360,4 +360,27 @@ class TransactionService(
 
         transactionRepository.completeExportTransaction(transactionId, userId)
     }
+
+    /**
+     * US-57 / UC57: Hủy phiếu xuất kho DRAFT hoặc PENDING và giải phóng reserved_quantity (nếu PENDING).
+     */
+    suspend fun cancelExport(
+        transactionId: Long,
+        userId: Long,
+        cancellationReason: String
+    ): com.sis.backend.dto.CancelExportTransactionResponse = withContext(Dispatchers.IO) {
+        if (cancellationReason.isBlank()) {
+            throw ValidationException("Lý do hủy phiếu không được để trống")
+        }
+
+        val existing = transactionRepository.getTransactionDetail(transactionId)
+            ?: throw ResourceNotFoundException("Transaction", transactionId)
+
+        val validStatus = setOf("DRAFT", "PENDING")
+        if (existing.status !in validStatus) {
+            throw ValidationException("Chỉ cho phép hủy phiếu ở trạng thái DRAFT hoặc PENDING. Trạng thái hiện tại: ${existing.status}")
+        }
+
+        transactionRepository.cancelExportTransaction(transactionId, userId, cancellationReason)
+    }
 }

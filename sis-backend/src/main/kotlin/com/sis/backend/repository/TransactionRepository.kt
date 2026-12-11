@@ -1146,6 +1146,107 @@ class TransactionRepository(
         )
     }
 
+    /**
+     * US-57 / UC57: Hủy phiếu xuất kho DRAFT/PENDING và GIẢI PHÓNG reserved_quantity (nếu PENDING).
+     */
+    fun cancelExportTransaction(
+        transactionId: Long,
+        userId: Long,
+        cancellationReason: String
+    ): CancelExportTransactionResponse {
+        val updateTxSql = """
+            UPDATE transactions
+            SET status = 'CANCELLED', rejection_reason = ?, cancelled_at = NOW(), updated_at = NOW()
+            WHERE transaction_id = ? AND status IN ('DRAFT', 'PENDING')
+        """.trimIndent()
+
+        val selectTxInfoSql = "SELECT warehouse_id, status FROM transactions WHERE transaction_id = ?"
+
+        val selectDetailsSql = """
+            SELECT product_id, batch_code, quantity
+            FROM transaction_details
+            WHERE transaction_id = ?
+        """.trimIndent()
+
+        val releaseReservedQtySql = """
+            UPDATE inventory
+            SET reserved_quantity = reserved_quantity - ?, updated_at = NOW()
+            WHERE warehouse_id = ? AND product_id = ? AND batch_code = ?
+        """.trimIndent()
+
+        var warehouseId: Long = -1
+        var prevStatus = ""
+
+        dataSource.connection.use { conn ->
+            conn.autoCommit = false
+            try {
+                conn.prepareStatement(selectTxInfoSql).use { stmt ->
+                    stmt.setLong(1, transactionId)
+                    stmt.executeQuery().use { rs ->
+                        if (rs.next()) {
+                            warehouseId = rs.getLong("warehouse_id")
+                            prevStatus = rs.getString("status") ?: ""
+                        } else {
+                            throw java.sql.SQLException("Không tìm thấy phiếu xuất kho")
+                        }
+                    }
+                }
+
+                conn.prepareStatement(updateTxSql).use { stmt ->
+                    stmt.setString(1, cancellationReason)
+                    stmt.setLong(2, transactionId)
+                    val rows = stmt.executeUpdate()
+                    if (rows == 0) {
+                        throw java.sql.SQLException("Hủy phiếu thất bại: Phiếu không ở trạng thái DRAFT hoặc PENDING")
+                    }
+                }
+
+                // Nếu trạng thái trước đó là PENDING (đã bị giữ chỗ), giải phóng số lượng giữ chỗ
+                if (prevStatus == "PENDING") {
+                    val items = mutableListOf<Triple<Long, String, BigDecimal>>()
+                    conn.prepareStatement(selectDetailsSql).use { stmt ->
+                        stmt.setLong(1, transactionId)
+                        stmt.executeQuery().use { rs ->
+                            while (rs.next()) {
+                                items.add(
+                                    Triple(
+                                        rs.getLong("product_id"),
+                                        rs.getString("batch_code") ?: "",
+                                        rs.getBigDecimal("quantity")
+                                    )
+                                )
+                            }
+                        }
+                    }
+
+                    conn.prepareStatement(releaseReservedQtySql).use { stmt ->
+                        for ((productId, batchCode, qty) in items) {
+                            stmt.setBigDecimal(1, qty)
+                            stmt.setLong(2, warehouseId)
+                            stmt.setLong(3, productId)
+                            stmt.setString(4, batchCode.trim())
+                            stmt.addBatch()
+                        }
+                        stmt.executeBatch()
+                    }
+                }
+
+                conn.commit()
+            } catch (e: Exception) {
+                conn.rollback()
+                throw e
+            } finally {
+                conn.autoCommit = true
+            }
+        }
+
+        return CancelExportTransactionResponse(
+            transactionId = transactionId,
+            cancellationReason = cancellationReason,
+            cancelledAt = LocalDate.now().toString()
+        )
+    }
+
     private fun bindParameters(stmt: java.sql.PreparedStatement, params: List<Any>) {
         params.forEachIndexed { index, value ->
             when (value) {

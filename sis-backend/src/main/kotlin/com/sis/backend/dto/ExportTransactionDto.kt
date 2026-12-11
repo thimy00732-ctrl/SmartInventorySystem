@@ -39,6 +39,11 @@ data class RejectExportTransactionRequest(
 )
 
 @Serializable
+data class CancelExportTransactionRequest(
+    val cancellationReason: String
+)
+
+@Serializable
 data class CreateExportTransactionResponse(
     val transactionId: Long,
     val transactionType: String = "EXPORT",
@@ -95,4 +100,14 @@ data class CompleteExportTransactionResponse(
     val status: String = "COMPLETED",
     val completedAt: String,
     val message: String = "Xác nhận xuất kho hoàn tất thành công. Tồn kho đã được trừ thực tế."
+)
+
+@Serializable
+data class CancelExportTransactionResponse(
+    val transactionId: Long,
+    val transactionType: String = "EXPORT",
+    val status: String = "CANCELLED",
+    val cancellationReason: String,
+    val cancelledAt: String,
+    val message: String = "Hủy phiếu xuất kho thành công. Số lượng giữ chỗ đã được giải phóng (nếu có)."
 )
