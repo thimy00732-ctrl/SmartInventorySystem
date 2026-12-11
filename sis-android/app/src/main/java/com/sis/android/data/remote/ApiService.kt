@@ -19,6 +19,7 @@ import com.sis.android.data.model.ThresholdProduct
 import com.sis.android.data.model.UpdateThresholdRequest
 import com.sis.android.data.model.StockLedgerResponse
 import com.sis.android.data.model.ValuationResponse
+import com.sis.android.data.model.DashboardResponse
 import retrofit2.http.*
 import retrofit2.Response
 
@@ -93,6 +94,16 @@ data class ChangePasswordRequest(
 // ─── API Interface ─────────────────────────────────────────────────────────────
 
 interface ApiService {
+
+    // ========== DASHBOARD (US-89-97) ==========
+
+    @GET("api/dashboard")
+    suspend fun getDashboard(
+        @Query("warehouseId") warehouseId: Long? = null,
+        @Query("categoryId") categoryId: Long? = null,
+        @Query("fromDate") fromDate: String? = null,
+        @Query("toDate") toDate: String? = null
+    ): DashboardResponse
 
     // ========== AUTH & USER MANAGEMENT ==========
     

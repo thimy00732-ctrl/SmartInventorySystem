@@ -1,0 +1,42 @@
+package com.sis.android.ui.dashboard
+
+import com.sis.android.data.model.DashboardExpiringLot
+import com.sis.android.data.model.DashboardMovementPoint
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class DashboardRulesTest {
+    @Test
+    fun `movement chart max uses largest import or export quantity`() {
+        val points = listOf(
+            DashboardMovementPoint("2026-01-01", 10, 4),
+            DashboardMovementPoint("2026-01-02", 3, 17)
+        )
+
+        assertEquals(17, dashboardChartMaximum(points))
+    }
+
+    @Test
+    fun `expired lot is distinguished from near expiry lot`() {
+        val expired = DashboardExpiringLot(
+            inventoryId = 1,
+            batchCode = "LOT-1",
+            noBatch = false,
+            productId = 1,
+            sku = "SKU-1",
+            productName = "Product",
+            warehouseId = 1,
+            warehouseName = "Warehouse",
+            manufactureDate = "2025-01-01",
+            expiryDate = "2026-01-01",
+            daysUntilExpiry = -2,
+            stockQuantity = 4,
+            availableQuantity = 3,
+            status = "EXPIRED"
+        )
+
+        assertTrue(expired.status == "EXPIRED")
+        assertEquals(-2, expired.daysUntilExpiry)
+    }
+}

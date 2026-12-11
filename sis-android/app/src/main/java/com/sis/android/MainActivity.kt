@@ -24,6 +24,7 @@ import com.sis.android.data.model.ManagedStaff
 import com.sis.android.data.remote.RetrofitClient
 import com.sis.android.di.AppModule
 import com.sis.android.ui.inventory.InventoryModuleHost
+import com.sis.android.ui.dashboard.DashboardScreen
 import com.sis.android.ui.products.BarcodeScannerScreen
 import com.sis.android.ui.products.ProductDetailScreen
 import com.sis.android.ui.products.ProductFormScreen
@@ -247,11 +248,11 @@ fun MainScreen(
             ) {
                 // Staff Management Screens
                 when {
-                    // Dashboard - Sprint 3 (placeholder)
+                    // Dashboard - US-89 đến US-97
                     currentScreen == "dashboard" -> {
-                        com.sis.android.ui.components.PlaceholderScreen(
-                            title = "Tổng quan",
-                            description = "Chức năng tổng quan sẽ được phát triển trong Sprint 3",
+                        DashboardScreen(
+                            apiService = RetrofitClient.apiService,
+                            isAdmin = currentUser.role == "ADMIN",
                             onMenuClick = {
                                 scope.launch {
                                     if (drawerState.isClosed) drawerState.open() else drawerState.close()

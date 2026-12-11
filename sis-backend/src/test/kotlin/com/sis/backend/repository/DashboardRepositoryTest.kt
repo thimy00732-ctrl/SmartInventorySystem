@@ -1,0 +1,114 @@
+package com.sis.backend.repository
+
+import com.sis.backend.config.TestDatabaseConfig
+import com.sis.backend.fixture.DashboardFixture
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeAll
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
+import java.time.LocalDate
+import javax.sql.DataSource
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+class DashboardRepositoryTest {
+    private lateinit var dataSource: DataSource
+    private lateinit var repository: DashboardRepository
+
+    @BeforeAll
+    fun setupAll() {
+        dataSource = TestDatabaseConfig.createTestDataSource()
+        repository = DashboardRepository(dataSource)
+    }
+
+    @BeforeEach
+    fun setup() {
+        TestDatabaseConfig.cleanupTestData(dataSource)
+        DashboardFixture.setupTestData(dataSource)
+    }
+
+    @AfterEach
+    fun cleanup() {
+        TestDatabaseConfig.cleanupTestData(dataSource)
+    }
+
+    @Test
+    fun `kpis calculate per warehouse and exclude inactive records`() {
+        val kpis = repository.getKpis(warehouseId = null, categoryId = null, nearExpiryDays = 30)
+
+        assertEquals(3, kpis.activeProductCount)
+        assertEquals(4, kpis.lowStockCount)
+        assertEquals(1, kpis.overStockCount)
+        assertEquals(1, kpis.expiringLotCount)
+        assertEquals(5, kpis.expiringProductQuantity)
+        assertEquals(0, kpis.expiredLotCount)
+    }
+
+    @Test
+    fun `low stock rows are scoped by warehouse and include missing inventory`() {
+        val rows = repository.getLowStockProducts(warehouseId = null, categoryId = null)
+
+        assertEquals(4, rows.size)
+        assertTrue(rows.any { it.warehouseId == 302L && it.productId == 303L && it.stockQuantity == 0 })
+        assertTrue(rows.none { it.warehouseId == 303L })
+    }
+
+    @Test
+    fun `overstock rows expose excess quantity and value`() {
+        val rows = repository.getOverStockProducts(
+            warehouseId = 301L,
+            categoryId = null,
+            includeValue = true
+        )
+
+        assertEquals(1, rows.size)
+        assertEquals(30, rows.single().excessQuantity)
+        assertEquals("750000.00", rows.single().stockValue?.toPlainString())
+    }
+
+    @Test
+    fun `movement series includes only completed import and export transactions`() {
+        val today = LocalDate.now()
+        val rows = repository.getMovementSeries(
+            warehouseId = 301L,
+            categoryId = null,
+            fromDate = today.minusDays(2),
+            toExclusive = today.plusDays(1)
+        )
+
+        assertEquals(1, rows.size)
+        assertEquals(12, rows.single().importQuantity)
+        assertEquals(7, rows.single().exportQuantity)
+    }
+
+    @Test
+    fun `warehouse movement series compares completed import and export quantities`() {
+        val today = LocalDate.now()
+        val rows = repository.getWarehouseMovementSeries(
+            warehouseId = null,
+            categoryId = null,
+            fromDate = today.minusDays(2),
+            toExclusive = today.plusDays(1)
+        )
+
+        assertEquals(1, rows.size)
+        assertEquals("Kho A", rows.single().warehouseName)
+        assertEquals(12, rows.single().importQuantity)
+        assertEquals(7, rows.single().exportQuantity)
+    }
+
+    @Test
+    fun `expiring lots distinguish near expiry and expired lots`() {
+        val rows = repository.getExpiringLots(
+            warehouseId = null,
+            categoryId = null,
+            nearExpiryDays = 30
+        )
+
+        assertEquals(1, rows.size)
+        assertEquals("NEAR_EXPIRY", rows.single().status)
+        assertEquals(10L, rows.single().daysUntilExpiry)
+    }
+}

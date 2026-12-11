@@ -7,6 +7,9 @@ package com.sis.backend.routes
  * Dùng trong route definition và test.
  */
 object ApiRoutes {
+    // ===== Dashboard (US-89 -> US-97) =====
+    const val DASHBOARD = "/api/dashboard"
+
     // ===== Inventory (UC29-32) =====
     const val INVENTORY = "/api/inventory"
     const val INVENTORY_BY_ID = "/api/inventory/{id}"

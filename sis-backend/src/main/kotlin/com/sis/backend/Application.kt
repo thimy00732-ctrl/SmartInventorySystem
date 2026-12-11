@@ -5,6 +5,7 @@ import com.sis.backend.config.DatabaseConfig
 import com.sis.backend.config.configureStatusPages
 import com.sis.backend.controller.AlertController
 import com.sis.backend.controller.CategoryController
+import com.sis.backend.controller.DashboardController
 import com.sis.backend.controller.InventoryController
 import com.sis.backend.controller.ProductController
 import com.sis.backend.controller.StockLedgerController
@@ -14,6 +15,7 @@ import com.sis.backend.controller.TransactionController
 import com.sis.backend.controller.ValuationController
 import com.sis.backend.repository.AlertRepository
 import com.sis.backend.repository.CategoryRepository
+import com.sis.backend.repository.DashboardRepository
 import com.sis.backend.repository.InventoryRepository
 import com.sis.backend.repository.ProductRepository
 import com.sis.backend.repository.StockLedgerRepository
@@ -25,6 +27,7 @@ import com.sis.backend.repository.WarehouseRepository
 import com.sis.backend.routes.alertRoutes
 import com.sis.backend.routes.authRoutes
 import com.sis.backend.routes.categoryRoutes
+import com.sis.backend.routes.dashboardRoutes
 import com.sis.backend.routes.inventoryRoutes
 import com.sis.backend.routes.productRoutes
 import com.sis.backend.routes.stockLedgerRoutes
@@ -34,6 +37,7 @@ import com.sis.backend.routes.valuationRoutes
 import com.sis.backend.security.configureAuthentication
 import com.sis.backend.service.AlertService
 import com.sis.backend.service.CategoryService
+import com.sis.backend.service.DashboardService
 import com.sis.backend.service.InventoryService
 import com.sis.backend.service.ProductService
 import com.sis.backend.service.StockLedgerService
@@ -123,6 +127,15 @@ fun Application.module() {
 
         // Authentication & Authorization Routes (UC01-UC07)
         authRoutes(dataSource)
+
+        dashboardRoutes(
+            DashboardController(
+                DashboardService(
+                    DashboardRepository(dataSource),
+                    nearExpiryDays = environment.config.property("inventory.nearExpiryDays").getString().toInt()
+                )
+            )
+        )
 
         // Category CRUD Routes
         categoryRoutes(
