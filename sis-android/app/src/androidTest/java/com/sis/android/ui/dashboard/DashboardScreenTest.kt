@@ -2,11 +2,14 @@ package com.sis.android.ui.dashboard
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.sis.android.data.model.*
 import com.sis.android.ui.viewmodel.DashboardDateRange
@@ -51,6 +54,10 @@ class DashboardScreenTest {
         composeRule.onNodeWithText("Vượt mức").performClick()
         composeRule.onNodeWithText("SP-HIGH").performScrollTo()
         composeRule.onNodeWithText("SP-HIGH").assertIsDisplayed()
+        composeRule.onNodeWithText("Tồn 100 · Max 50").performScrollTo()
+        composeRule.onNodeWithText("Tồn 100 · Max 50").assertIsDisplayed()
+        composeRule.onNodeWithText("Vượt 50", substring = true).performScrollTo()
+        composeRule.onNodeWithText("Vượt 50", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("Cận hạn").performClick()
         composeRule.onNodeWithText("LOT-EXP").performScrollTo()
         composeRule.onNodeWithText("LOT-EXP").assertIsDisplayed()
@@ -72,6 +79,13 @@ class DashboardScreenTest {
         }
 
         composeRule.onAllNodesWithText("Giá trị tồn kho").assertCountEquals(0)
+        composeRule.onNodeWithTag("dashboard-list").performScrollToNode(hasText("Sắp hết"))
+        composeRule.onNodeWithText("Vượt mức").performClick()
+        composeRule.onNodeWithText("SP-HIGH").performScrollTo()
+        composeRule.onNodeWithText("SP-HIGH").assertIsDisplayed()
+        composeRule.onNodeWithText("Tồn 100 · Max 50").performScrollTo()
+        composeRule.onNodeWithText("Tồn 100 · Max 50").assertIsDisplayed()
+        composeRule.onAllNodesWithText("1.250.000", substring = true).assertCountEquals(0)
     }
 
     private fun dashboardData() = DashboardResponse(

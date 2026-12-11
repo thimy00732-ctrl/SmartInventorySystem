@@ -1,0 +1,132 @@
+{
+  "info": {
+    "_postman_id": "8ae3cf25-34dd-4d4d-8392-71c6bb10a97d",
+    "name": "Smart Inventory System - US-93 Overstock",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "fromDate", "value": "2026-11-12" },
+    { "key": "toDate", "value": "2026-12-11" },
+    { "key": "warehouseId", "value": "1" },
+    { "key": "categoryId", "value": "1" }
+  ],
+  "item": [
+    {
+      "name": "US-93 Overstock - ADMIN with filters",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/dashboard?warehouseId={{warehouseId}}&categoryId={{categoryId}}&fromDate={{fromDate}}&toDate={{toDate}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "dashboard"],
+          "query": [
+            { "key": "warehouseId", "value": "{{warehouseId}}" },
+            { "key": "categoryId", "value": "{{categoryId}}" },
+            { "key": "fromDate", "value": "{{fromDate}}" },
+            { "key": "toDate", "value": "{{toDate}}" }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Overstock rows follow filters\", () => {",
+              "  const body = pm.response.json();",
+              "  pm.expect(body).to.have.property(\"overStockProducts\");",
+              "  body.overStockProducts.forEach(row => {",
+              "    pm.expect(row.warehouseId).to.eql(Number(pm.variables.get(\"warehouseId\")));",
+              "    pm.expect(row.stockQuantity).to.be.above(row.maxStock);",
+              "    pm.expect(row.excessQuantity).to.eql(row.stockQuantity - row.maxStock);",
+              "    pm.expect(row.stockValue).to.be.a(\"string\");",
+              "  });",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "US-93 Overstock - STAFF hides value",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [{ "key": "token", "value": "{{staffToken}}", "type": "string" }]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/dashboard?warehouseId={{warehouseId}}&categoryId={{categoryId}}&fromDate={{fromDate}}&toDate={{toDate}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "dashboard"],
+          "query": [
+            { "key": "warehouseId", "value": "{{warehouseId}}" },
+            { "key": "categoryId", "value": "{{categoryId}}" },
+            { "key": "fromDate", "value": "{{fromDate}}" },
+            { "key": "toDate", "value": "{{toDate}}" }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"STAFF receives rows without stock value\", () => {",
+              "  const body = pm.response.json();",
+              "  body.overStockProducts.forEach(row => pm.expect(row).not.to.have.property(\"stockValue\"));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "US-93 Overstock - empty filter",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/dashboard?warehouseId=999999&categoryId=999999",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "dashboard"],
+          "query": [
+            { "key": "warehouseId", "value": "999999" },
+            { "key": "categoryId", "value": "999999" }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Empty filtered overstock list\", () => {",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.overStockProducts).to.deep.eql([]);",
+              "  pm.expect(body.kpis.overStockCount).to.eql(0);",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

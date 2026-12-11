@@ -113,6 +113,30 @@ class DashboardServiceTest {
     }
 
     @Test
+    fun `dashboard passes warehouse and category filters to overstock products`() = runBlocking {
+        every { repository.getFilterOptions() } returns DashboardFiltersResponse(emptyList(), emptyList())
+        every { repository.getKpis(any(), any(), any()) } returns emptyKpis()
+        every { repository.getMovementSeries(any(), any(), any(), any()) } returns emptyList()
+        every { repository.getWarehouseMovementSeries(any(), any(), any(), any()) } returns emptyList()
+        every { repository.getTopMovingProducts(any(), any(), any(), any()) } returns emptyList()
+        every { repository.getLowStockProducts(any(), any()) } returns emptyList()
+        every { repository.getOverStockProducts(301L, 20L, true) } returns emptyList()
+        every { repository.getExpiringLots(any(), any(), any()) } returns emptyList()
+        every { repository.getInventoryValue(301L, 20L) } returns
+            DashboardInventoryValueResponse(BigDecimal("125000.00"), 10, 1)
+
+        DashboardService(repository).getDashboard(
+            warehouseId = 301L,
+            categoryId = 20L,
+            fromDate = null,
+            toDate = null,
+            includeInventoryValue = true
+        )
+
+        verify(exactly = 1) { repository.getOverStockProducts(301L, 20L, true) }
+    }
+
+    @Test
     fun `invalid date range is rejected`() {
         assertFailsWith<ValidationException> {
             runBlocking {

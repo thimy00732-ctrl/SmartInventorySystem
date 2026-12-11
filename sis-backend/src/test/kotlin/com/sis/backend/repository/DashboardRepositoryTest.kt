@@ -130,6 +130,50 @@ class DashboardRepositoryTest {
     }
 
     @Test
+    fun `overstock rows follow selected warehouse and category`() {
+        val warehouse301 = repository.getOverStockProducts(301L, null, true)
+        val warehouse302 = repository.getOverStockProducts(302L, null, true)
+        val category301 = repository.getOverStockProducts(null, 301L, true)
+        val category302 = repository.getOverStockProducts(null, 302L, true)
+
+        assertEquals(1, warehouse301.size)
+        assertTrue(warehouse301.all { it.warehouseId == 301L })
+        assertTrue(warehouse302.isEmpty())
+        assertEquals(1, category301.size)
+        assertTrue(category301.all { it.productId == 302L })
+        assertTrue(category302.isEmpty())
+    }
+
+    @Test
+    fun `overstock rows exclude products at or below maximum`() {
+        val rows = repository.getOverStockProducts(302L, 301L, true)
+
+        assertTrue(rows.isEmpty())
+    }
+
+    @Test
+    fun `overstock rows exclude inactive products`() {
+        val rows = repository.getOverStockProducts(301L, 301L, true)
+
+        assertTrue(rows.none { it.productId == 304L })
+    }
+
+    @Test
+    fun `overstock rows are empty for unmatched filters`() {
+        val rows = repository.getOverStockProducts(303L, 302L, true)
+
+        assertTrue(rows.isEmpty())
+    }
+
+    @Test
+    fun `overstock value is omitted for staff`() {
+        val rows = repository.getOverStockProducts(301L, null, false)
+
+        assertEquals(1, rows.size)
+        assertEquals(null, rows.single().stockValue)
+    }
+
+    @Test
     fun `movement series includes only completed import and export transactions`() {
         val today = LocalDate.now()
         val rows = repository.getMovementSeries(
