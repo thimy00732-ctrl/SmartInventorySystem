@@ -125,5 +125,24 @@ fun Route.transactionRoutes(
 
             call.respond(HttpStatusCode.OK, result)
         }
+
+        /**
+         * US-54 / UC54: Gửi duyệt phiếu xuất kho DRAFT và TĂNG reserved_quantity.
+         * 
+         * POST /api/transactions/export/{id}/submit
+         */
+        post("/export/{id}/submit") {
+            val userId = try {
+                call.getUserId()
+            } catch (_: Exception) {
+                1L // Fallback user_id = 1 cho việc test trực tiếp
+            }
+            val transactionId = call.parameters["id"]?.toLongOrNull()
+                ?: throw IllegalArgumentException("Transaction ID không hợp lệ")
+
+            val result = transactionController.submitExportForApproval(transactionId, userId)
+
+            call.respond(HttpStatusCode.OK, result)
+        }
     }
 }

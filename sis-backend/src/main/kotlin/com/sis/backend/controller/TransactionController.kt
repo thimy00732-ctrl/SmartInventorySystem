@@ -69,4 +69,12 @@ class TransactionController(
         userId: Long,
         request: com.sis.backend.dto.UpdateExportTransactionRequest
     ) = transactionService.updateExportDraft(transactionId, userId, request)
+
+    /**
+     * US-54 / UC54: Gửi duyệt phiếu xuất kho DRAFT và TĂNG reserved_quantity.
+     */
+    suspend fun submitExportForApproval(
+        transactionId: Long,
+        userId: Long
+    ) = transactionService.submitExportForApproval(transactionId, userId)
 }

@@ -270,4 +270,37 @@ class TransactionService(
 
         transactionRepository.updateExportDraftTransaction(transactionId, userId, request)
     }
+
+    /**
+     * US-54 / UC54: Gửi duyệt phiếu xuất kho DRAFT và TĂNG reserved_quantity trong inventory.
+     */
+    suspend fun submitExportForApproval(
+        transactionId: Long,
+        userId: Long
+    ): com.sis.backend.dto.SubmitExportTransactionResponse = withContext(Dispatchers.IO) {
+        val existing = transactionRepository.getTransactionDetail(transactionId)
+            ?: throw ResourceNotFoundException("Transaction", transactionId)
+
+        if (existing.status != "DRAFT") {
+            throw ValidationException("Chỉ cho phép gửi duyệt phiếu ở trạng thái DRAFT. Trạng thái hiện tại: ${existing.status}")
+        }
+
+        // Re-verify available quantity for all details
+        for (item in existing.details) {
+            val qty = item.quantity ?: java.math.BigDecimal.ZERO
+            val availableQty = transactionRepository.getAvailableQuantity(
+                warehouseId = existing.warehouseId,
+                productId = item.productId,
+                batchCode = item.batchCode ?: ""
+            )
+            if (qty > availableQty) {
+                val batchInfo = if (!item.batchCode.isNullOrBlank()) " (Lô '${item.batchCode}')" else ""
+                throw ValidationException(
+                    "Sản phẩm ${item.productName}$batchInfo chỉ còn ${availableQty.toPlainString()} khả dụng trong kho, không đủ gửi duyệt số lượng xuất ${qty.toPlainString()}"
+                )
+            }
+        }
+
+        transactionRepository.submitExportTransactionForApproval(transactionId, userId)
+    }
 }

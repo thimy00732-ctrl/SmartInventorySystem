@@ -727,6 +727,106 @@ class TransactionRepository(
         )
     }
 
+    /**
+     * US-54 / UC54: Gửi duyệt phiếu xuất kho DRAFT và TĂNG reserved_quantity trong inventory.
+     * Sử dụng JDBC transaction atomic để cập nhật `status = 'PENDING'`, `submitted_at = NOW()`
+     * và tăng `reserved_quantity = reserved_quantity + quantity` trong bảng `inventory`.
+     */
+    fun submitExportTransactionForApproval(
+        transactionId: Long,
+        userId: Long
+    ): SubmitExportTransactionResponse {
+        val updateTxSql = """
+            UPDATE transactions
+            SET status = 'PENDING', submitted_at = NOW(), updated_at = NOW()
+            WHERE transaction_id = ? AND status = 'DRAFT'
+        """.trimIndent()
+
+        val selectDetailsSql = """
+            SELECT product_id, batch_code, quantity
+            FROM transaction_details
+            WHERE transaction_id = ?
+        """.trimIndent()
+
+        val selectWarehouseSql = "SELECT warehouse_id FROM transactions WHERE transaction_id = ?"
+
+        val updateReservedQtySql = """
+            UPDATE inventory
+            SET reserved_quantity = reserved_quantity + ?, updated_at = NOW()
+            WHERE warehouse_id = ? AND product_id = ? AND batch_code = ?
+        """.trimIndent()
+
+        var warehouseId: Long = -1
+
+        dataSource.connection.use { conn ->
+            conn.autoCommit = false
+            try {
+                // Fetch warehouse_id
+                conn.prepareStatement(selectWarehouseSql).use { stmt ->
+                    stmt.setLong(1, transactionId)
+                    stmt.executeQuery().use { rs ->
+                        if (rs.next()) {
+                            warehouseId = rs.getLong("warehouse_id")
+                        } else {
+                            throw java.sql.SQLException("Không tìm thấy phiếu xuất kho")
+                        }
+                    }
+                }
+
+                // Update status = PENDING
+                conn.prepareStatement(updateTxSql).use { stmt ->
+                    stmt.setLong(1, transactionId)
+                    val rows = stmt.executeUpdate()
+                    if (rows == 0) {
+                        throw java.sql.SQLException("Gửi duyệt thất bại: Phiếu không ở trạng thái DRAFT")
+                    }
+                }
+
+                // Fetch details and update reserved_quantity
+                val items = mutableListOf<Triple<Long, String, BigDecimal>>()
+                conn.prepareStatement(selectDetailsSql).use { stmt ->
+                    stmt.setLong(1, transactionId)
+                    stmt.executeQuery().use { rs ->
+                        while (rs.next()) {
+                            items.add(
+                                Triple(
+                                    rs.getLong("product_id"),
+                                    rs.getString("batch_code") ?: "",
+                                    rs.getBigDecimal("quantity")
+                                )
+                            )
+                        }
+                    }
+                }
+
+                conn.prepareStatement(updateReservedQtySql).use { stmt ->
+                    for ((productId, batchCode, qty) in items) {
+                        stmt.setBigDecimal(1, qty)
+                        stmt.setLong(2, warehouseId)
+                        stmt.setLong(3, productId)
+                        stmt.setString(4, batchCode.trim())
+                        stmt.addBatch()
+                    }
+                    stmt.executeBatch()
+                }
+
+                conn.commit()
+            } catch (e: Exception) {
+                conn.rollback()
+                throw e
+            } finally {
+                conn.autoCommit = true
+            }
+        }
+
+        return SubmitExportTransactionResponse(
+            transactionId = transactionId,
+            transactionType = "EXPORT",
+            status = "PENDING",
+            submittedAt = LocalDate.now().toString()
+        )
+    }
+
     private fun bindParameters(stmt: java.sql.PreparedStatement, params: List<Any>) {
         params.forEachIndexed { index, value ->
             when (value) {

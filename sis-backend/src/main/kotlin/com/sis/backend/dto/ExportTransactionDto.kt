@@ -53,3 +53,12 @@ data class CreateExportTransactionResponse(
     @Serializable(with = BigDecimalSerializer::class)
     val totalValue: BigDecimal
 )
+
+@Serializable
+data class SubmitExportTransactionResponse(
+    val transactionId: Long,
+    val transactionType: String = "EXPORT",
+    val status: String = "PENDING",
+    val submittedAt: String,
+    val message: String = "Gửi duyệt phiếu xuất kho thành công. Số lượng giữ chỗ đã được cập nhật."
+)
