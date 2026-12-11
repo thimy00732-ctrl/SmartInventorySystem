@@ -863,6 +863,20 @@ class InventoryViewModel(
         }
     }
 
+    fun updateExportDraft(transactionId: Long, request: CreateExportTransactionRequest) {
+        viewModelScope.launch {
+            _createExportUiState.value = CreateExportUiState.Loading
+            try {
+                val response = repository.updateExportTransaction(transactionId, request)
+                _createExportUiState.value = CreateExportUiState.Success(response)
+            } catch (e: Exception) {
+                android.util.Log.e("InventoryVM", "Error updating export draft: ${e.message}", e)
+                _createExportUiState.value =
+                    CreateExportUiState.Error(e.localizedMessage ?: "Không thể cập nhật phiếu xuất")
+            }
+        }
+    }
+
     fun resetCreateExportState() {
         _createExportUiState.value = CreateExportUiState.Idle
     }

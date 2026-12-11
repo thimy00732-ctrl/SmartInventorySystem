@@ -42,6 +42,7 @@ import java.math.BigDecimal
 @Composable
 fun TransactionFormScreen(
     viewModel: InventoryViewModel,
+    transactionToEdit: TransactionDetail? = null,
     onBack: () -> Unit,
     onCreatedSuccess: (transactionId: Long) -> Unit
 ) {
@@ -91,7 +92,7 @@ fun TransactionFormScreen(
         ) {
             // Header
             AppHeader(
-                title = "Tạo phiếu xuất kho",
+                title = if (transactionToEdit == null) "Tạo phiếu xuất kho" else "Cập nhật phiếu xuất kho DRAFT",
                 subtitle = "Trạng thái: DRAFT",
                 actions = {
                     TextButton(onClick = onBack) {
@@ -417,7 +418,11 @@ fun TransactionFormScreen(
                                     )
                                 }
                             )
-                            viewModel.createExportDraft(request)
+                            if (transactionToEdit != null) {
+                                viewModel.updateExportDraft(transactionToEdit.transactionId, request)
+                            } else {
+                                viewModel.createExportDraft(request)
+                            }
                         }
                     },
                     enabled = createState !is CreateExportUiState.Loading,

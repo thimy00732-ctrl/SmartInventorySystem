@@ -390,10 +390,16 @@ interface ApiService {
         @Path("id") transactionId: Long
     ): TransactionDetail
 
-    // ========== EXPORT TRANSACTION (US-49) ==========
+    // ========== EXPORT TRANSACTION (US-49, US-53) ==========
 
     @POST("api/transactions/export")
     suspend fun createExportTransaction(
+        @Body request: com.sis.android.data.model.CreateExportTransactionRequest
+    ): com.sis.android.data.model.CreateExportTransactionResponse
+
+    @PUT("api/transactions/export/{id}")
+    suspend fun updateExportTransaction(
+        @Path("id") transactionId: Long,
         @Body request: com.sis.android.data.model.CreateExportTransactionRequest
     ): com.sis.android.data.model.CreateExportTransactionResponse
 
