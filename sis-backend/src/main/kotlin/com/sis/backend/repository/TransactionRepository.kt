@@ -430,6 +430,39 @@ class TransactionRepository(
     }
 
     /**
+     * US-52 / UC52: Lấy số lượng tồn kho khả dụng (stock_quantity - reserved_quantity)
+     * của sản phẩm/lô tại kho xuất nguồn.
+     */
+    fun getAvailableQuantity(
+        warehouseId: Long,
+        productId: Long,
+        batchCode: String
+    ): BigDecimal {
+        val query = """
+            SELECT (stock_quantity - reserved_quantity) AS available_qty
+            FROM inventory
+            WHERE warehouse_id = ?
+              AND product_id = ?
+              AND batch_code = ?
+        """.trimIndent()
+
+        return dataSource.connection.use { conn ->
+            conn.prepareStatement(query).use { stmt ->
+                stmt.setLong(1, warehouseId)
+                stmt.setLong(2, productId)
+                stmt.setString(3, batchCode.trim())
+                stmt.executeQuery().use { rs ->
+                    if (rs.next()) {
+                        rs.getBigDecimal("available_qty") ?: BigDecimal.ZERO
+                    } else {
+                        BigDecimal.ZERO
+                    }
+                }
+            }
+        }
+    }
+
+    /**
      * US-49 / UC49: Tạo phiếu xuất kho ở trạng thái DRAFT.
      * Sử dụng JDBC transaction để insert vào `transactions` và `transaction_details`.
      */

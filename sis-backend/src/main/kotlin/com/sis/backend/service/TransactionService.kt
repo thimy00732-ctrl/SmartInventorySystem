@@ -177,6 +177,19 @@ class TransactionService(
                 throw ValidationException("Sản phẩm ID ${item.productId} với mã lô '${item.batchCode}' bị trùng lặp trong phiếu xuất kho")
             }
             seenProductBatches.add(key)
+
+            // US-52 / UC52: Kiểm tra số lượng tồn kho khả dụng
+            val availableQty = transactionRepository.getAvailableQuantity(
+                warehouseId = request.warehouseId,
+                productId = item.productId,
+                batchCode = item.batchCode
+            )
+            if (item.quantity > availableQty) {
+                val batchInfo = if (item.batchCode.isNotBlank()) " (Lô '${item.batchCode}')" else ""
+                throw ValidationException(
+                    "Sản phẩm ID ${item.productId}$batchInfo chỉ còn ${availableQty.toPlainString()} khả dụng trong kho, không đủ xuất ${item.quantity.toPlainString()}"
+                )
+            }
         }
 
         transactionRepository.createExportDraftTransaction(userId, request)
