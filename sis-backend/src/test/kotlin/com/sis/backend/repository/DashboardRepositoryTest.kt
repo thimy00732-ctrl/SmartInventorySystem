@@ -67,8 +67,8 @@ class DashboardRepositoryTest {
         val warehouse301 = repository.getKpis(warehouseId = 301L, categoryId = null, nearExpiryDays = 30)
         val warehouse302 = repository.getKpis(warehouseId = 302L, categoryId = null, nearExpiryDays = 30)
 
-        assertEquals(3, warehouse301.activeProductCount)
-        assertEquals(3, warehouse302.activeProductCount)
+        assertEquals(2, warehouse301.activeProductCount)
+        assertEquals(2, warehouse302.activeProductCount)
         assertEquals(2, warehouse301.inventoryProductCount)
         assertEquals(1, warehouse302.inventoryProductCount)
     }

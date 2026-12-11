@@ -70,6 +70,16 @@ class DashboardRepository(
         val parameters = mutableListOf<Any>()
         categoryId?.let(parameters::add)
         warehouseId?.let(parameters::add)
+        val activeProductCountSql = if (warehouseId == null) {
+            "(SELECT COUNT(*) FROM scoped_products)"
+        } else {
+            """
+            (SELECT COUNT(DISTINCT i.product_id)
+             FROM inventory i
+             INNER JOIN scoped_products p ON p.product_id = i.product_id
+             INNER JOIN scoped_warehouses w ON w.warehouse_id = i.warehouse_id)
+            """
+        }
 
         val sql = """
             WITH scoped_products AS (
@@ -107,7 +117,7 @@ class DashboardRepository(
                 WHERE i.expiry_date IS NOT NULL
             )
             SELECT
-                (SELECT COUNT(*) FROM scoped_products)
+                $activeProductCountSql
                     AS active_product_count,
                 (SELECT COUNT(DISTINCT i.product_id)
                  FROM inventory i
