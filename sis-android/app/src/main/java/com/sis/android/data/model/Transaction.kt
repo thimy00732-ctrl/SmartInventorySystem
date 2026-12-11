@@ -133,5 +133,27 @@ data class SubmitExportTransactionResponse(
     @SerializedName("message") val message: String
 )
 
+data class RejectExportTransactionRequest(
+    @SerializedName("rejectionReason") val rejectionReason: String
+)
+
+data class ApproveExportTransactionResponse(
+    @SerializedName("transactionId") val transactionId: Long,
+    @SerializedName("transactionType") val transactionType: String = "EXPORT",
+    @SerializedName("status") val status: String = "APPROVED",
+    @SerializedName("approvedById") val approvedById: Long,
+    @SerializedName("approvedAt") val approvedAt: String,
+    @SerializedName("message") val message: String
+)
+
+data class RejectExportTransactionResponse(
+    @SerializedName("transactionId") val transactionId: Long,
+    @SerializedName("transactionType") val transactionType: String = "EXPORT",
+    @SerializedName("status") val status: String = "REJECTED",
+    @SerializedName("rejectionReason") val rejectionReason: String,
+    @SerializedName("approvedById") val approvedById: Long,
+    @SerializedName("message") val message: String
+)
+
 // Model đơn giản cho dropdown chọn kho — dùng WarehouseOption từ WarehouseOption.kt
 

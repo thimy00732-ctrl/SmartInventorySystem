@@ -65,6 +65,8 @@ fun TransactionFormScreen(
     var note by remember { mutableStateOf("") }
     var items by remember { mutableStateOf(listOf(emptyExportItem())) }
     var errorMessage by remember { mutableStateOf("") }
+    var showRejectDialog by remember { mutableStateOf(false) }
+    var rejectionReasonInput by remember { mutableStateOf("") }
 
     // ─── Xử lý kết quả tạo phiếu ─────────────────────────────────────────────
     LaunchedEffect(createState) {
@@ -452,7 +454,7 @@ fun TransactionFormScreen(
                         }
                     }
 
-                    if (transactionToEdit != null) {
+                    if (transactionToEdit != null && (transactionToEdit.status == "DRAFT" || transactionToEdit.status.isBlank())) {
                         Button(
                             onClick = {
                                 viewModel.submitExportTransaction(transactionToEdit.transactionId) {
@@ -471,9 +473,75 @@ fun TransactionFormScreen(
                             Text("Gửi duyệt", fontSize = 14.sp, fontWeight = FontWeight.Bold)
                         }
                     }
+
+                    if (transactionToEdit != null && transactionToEdit.status == "PENDING") {
+                        Button(
+                            onClick = {
+                                viewModel.approveExportTransaction(transactionToEdit.transactionId) {
+                                    onCreatedSuccess(transactionToEdit.transactionId)
+                                }
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(52.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF27844B))
+                        ) {
+                            Text("Duyệt", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        }
+
+                        Button(
+                            onClick = { showRejectDialog = true },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(52.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = CrudColors.DangerAction)
+                        ) {
+                            Text("Từ chối", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
             }
         }
+    }
+
+    if (showRejectDialog && transactionToEdit != null) {
+        AlertDialog(
+            onDismissRequest = { showRejectDialog = false },
+            title = { Text("Từ chối phiếu xuất kho") },
+            text = {
+                Column {
+                    Text("Nhập lý do từ chối (bắt buộc):", fontSize = 13.sp)
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = rejectionReasonInput,
+                        onValueChange = { rejectionReasonInput = it },
+                        placeholder = { Text("VD: Tồn kho thực tế không đủ...") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        if (rejectionReasonInput.isNotBlank()) {
+                            viewModel.rejectExportTransaction(transactionToEdit.transactionId, rejectionReasonInput) {
+                                showRejectDialog = false
+                                onCreatedSuccess(transactionToEdit.transactionId)
+                            }
+                        }
+                    }
+                ) {
+                    Text("Xác nhận từ chối", color = CrudColors.DangerAction)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRejectDialog = false }) {
+                    Text("Hủy")
+                }
+            }
+        )
     }
 }
 

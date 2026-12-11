@@ -889,6 +889,30 @@ class InventoryViewModel(
         }
     }
 
+    fun approveExportTransaction(transactionId: Long, onSuccess: () -> Unit = {}) {
+        viewModelScope.launch {
+            try {
+                val response = repository.approveExportTransaction(transactionId)
+                android.util.Log.d("InventoryVM", "✅ Approved transaction $transactionId: ${response.message}")
+                onSuccess()
+            } catch (e: Exception) {
+                android.util.Log.e("InventoryVM", "❌ Error approving export transaction: ${e.message}", e)
+            }
+        }
+    }
+
+    fun rejectExportTransaction(transactionId: Long, rejectionReason: String, onSuccess: () -> Unit = {}) {
+        viewModelScope.launch {
+            try {
+                val response = repository.rejectExportTransaction(transactionId, rejectionReason)
+                android.util.Log.d("InventoryVM", "✅ Rejected transaction $transactionId: ${response.message}")
+                onSuccess()
+            } catch (e: Exception) {
+                android.util.Log.e("InventoryVM", "❌ Error rejecting export transaction: ${e.message}", e)
+            }
+        }
+    }
+
     fun resetCreateExportState() {
         _createExportUiState.value = CreateExportUiState.Idle
     }
