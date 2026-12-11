@@ -1,0 +1,132 @@
+{
+  "info": {
+    "_postman_id": "db1d6302-a07e-42f1-8998-df7820197aa2",
+    "name": "Smart Inventory System - US-92 Low Stock",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "fromDate", "value": "2026-11-12" },
+    { "key": "toDate", "value": "2026-12-11" },
+    { "key": "warehouseId", "value": "1" },
+    { "key": "categoryId", "value": "1" }
+  ],
+  "item": [
+    {
+      "name": "US-92 Low stock - ADMIN with filters",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/dashboard?warehouseId={{warehouseId}}&categoryId={{categoryId}}&fromDate={{fromDate}}&toDate={{toDate}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "dashboard"],
+          "query": [
+            { "key": "warehouseId", "value": "{{warehouseId}}" },
+            { "key": "categoryId", "value": "{{categoryId}}" },
+            { "key": "fromDate", "value": "{{fromDate}}" },
+            { "key": "toDate", "value": "{{toDate}}" }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Low stock rows follow filters\", () => {",
+              "  const body = pm.response.json();",
+              "  pm.expect(body).to.have.property(\"lowStockProducts\");",
+              "  body.lowStockProducts.forEach(row => {",
+              "    pm.expect(row.warehouseId).to.eql(Number(pm.variables.get(\"warehouseId\")));",
+              "    pm.expect(row.stockQuantity).to.be.below(row.minStock);",
+              "    pm.expect(row.shortageQuantity).to.eql(row.minStock - row.stockQuantity);",
+              "  });",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "US-92 Low stock - STAFF with filters",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [{ "key": "token", "value": "{{staffToken}}", "type": "string" }]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/dashboard?warehouseId={{warehouseId}}&categoryId={{categoryId}}&fromDate={{fromDate}}&toDate={{toDate}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "dashboard"],
+          "query": [
+            { "key": "warehouseId", "value": "{{warehouseId}}" },
+            { "key": "categoryId", "value": "{{categoryId}}" },
+            { "key": "fromDate", "value": "{{fromDate}}" },
+            { "key": "toDate", "value": "{{toDate}}" }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"STAFF receives filtered low stock rows\", () => {",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.lowStockProducts).to.be.an(\"array\");",
+              "  body.lowStockProducts.forEach(row => pm.expect(row.stockQuantity).to.be.below(row.minStock));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "US-92 Low stock - empty filter",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/dashboard?warehouseId=999999&categoryId=999999",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "dashboard"],
+          "query": [
+            { "key": "warehouseId", "value": "999999" },
+            { "key": "categoryId", "value": "999999" }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Empty filtered low stock list\", () => {",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.lowStockProducts).to.deep.eql([]);",
+              "  pm.expect(body.kpis.lowStockCount).to.eql(0);",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

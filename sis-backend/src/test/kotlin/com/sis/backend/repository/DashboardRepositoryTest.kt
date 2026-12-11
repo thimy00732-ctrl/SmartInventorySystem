@@ -83,6 +83,40 @@ class DashboardRepositoryTest {
     }
 
     @Test
+    fun `low stock rows follow selected warehouse and category`() {
+        val warehouse301 = repository.getLowStockProducts(warehouseId = 301L, categoryId = null)
+        val warehouse302 = repository.getLowStockProducts(warehouseId = 302L, categoryId = null)
+        val category301 = repository.getLowStockProducts(warehouseId = null, categoryId = 301L)
+        val category302 = repository.getLowStockProducts(warehouseId = null, categoryId = 302L)
+
+        assertEquals(2, warehouse301.size)
+        assertTrue(warehouse301.all { it.warehouseId == 301L })
+        assertEquals(2, warehouse302.size)
+        assertTrue(warehouse302.all { it.warehouseId == 302L })
+        assertEquals(2, category301.size)
+        assertTrue(category301.all { it.productId == 301L })
+        assertEquals(2, category302.size)
+        assertTrue(category302.all { it.productId == 303L })
+    }
+
+    @Test
+    fun `low stock rows exclude products at or above minimum`() {
+        val rows = repository.getLowStockProducts(warehouseId = 302L, categoryId = 301L)
+
+        assertEquals(1, rows.size)
+        assertEquals(301L, rows.single().productId)
+        assertEquals(0, rows.single().stockQuantity)
+        assertEquals(10, rows.single().shortageQuantity)
+    }
+
+    @Test
+    fun `low stock rows are empty when filters have no matching products`() {
+        val rows = repository.getLowStockProducts(warehouseId = 303L, categoryId = 302L)
+
+        assertTrue(rows.isEmpty())
+    }
+
+    @Test
     fun `overstock rows expose excess quantity and value`() {
         val rows = repository.getOverStockProducts(
             warehouseId = 301L,
