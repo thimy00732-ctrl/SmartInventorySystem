@@ -10,6 +10,7 @@ data class DashboardResponse(
     val updatedAt: String,
     val filters: DashboardFiltersResponse,
     val kpis: DashboardKpisResponse,
+    val productStatistics: DashboardProductStatisticsResponse,
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val inventoryValue: DashboardInventoryValueResponse? = null,
     val movementSeries: List<DashboardMovementPointResponse>,
@@ -41,6 +42,7 @@ data class DashboardCategoryOptionResponse(
 @Serializable
 data class DashboardKpisResponse(
     val activeProductCount: Int,
+    val inventoryProductCount: Int,
     val lowStockCount: Int,
     val overStockCount: Int,
     val expiringLotCount: Int,
@@ -48,6 +50,12 @@ data class DashboardKpisResponse(
     val expiredLotCount: Int,
     val expiredProductQuantity: Int,
     val nearExpiryDays: Int
+)
+
+@Serializable
+data class DashboardProductStatisticsResponse(
+    val activeProductCount: Int,
+    val inventoryProductCount: Int
 )
 
 @Serializable

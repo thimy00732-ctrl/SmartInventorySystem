@@ -39,11 +39,26 @@ class DashboardRepositoryTest {
         val kpis = repository.getKpis(warehouseId = null, categoryId = null, nearExpiryDays = 30)
 
         assertEquals(3, kpis.activeProductCount)
+        assertEquals(2, kpis.inventoryProductCount)
         assertEquals(4, kpis.lowStockCount)
         assertEquals(1, kpis.overStockCount)
         assertEquals(1, kpis.expiringLotCount)
         assertEquals(5, kpis.expiringProductQuantity)
         assertEquals(0, kpis.expiredLotCount)
+    }
+
+    @Test
+    fun `active product count is zero when no active products exist`() {
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { statement ->
+                statement.execute("UPDATE products SET is_active = FALSE")
+            }
+        }
+
+        val kpis = repository.getKpis(warehouseId = null, categoryId = null, nearExpiryDays = 30)
+
+        assertEquals(0, kpis.activeProductCount)
+        assertEquals(0, kpis.inventoryProductCount)
     }
 
     @Test

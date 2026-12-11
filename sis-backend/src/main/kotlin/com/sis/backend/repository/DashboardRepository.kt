@@ -106,6 +106,12 @@ class DashboardRepository(
             )
             SELECT
                 (SELECT COUNT(*) FROM scoped_products) AS active_product_count,
+                (SELECT COUNT(DISTINCT i.product_id)
+                 FROM inventory i
+                 INNER JOIN scoped_products p ON p.product_id = i.product_id
+                 INNER JOIN scoped_warehouses w ON w.warehouse_id = i.warehouse_id
+                 WHERE i.stock_quantity > 0)
+                    AS inventory_product_count,
                 (SELECT COUNT(*) FROM product_warehouse_stock WHERE total_stock < min_stock)
                     AS low_stock_count,
                 (SELECT COUNT(*) FROM product_warehouse_stock WHERE total_stock > max_stock)
@@ -133,6 +139,7 @@ class DashboardRepository(
                     resultSet.next()
                     DashboardKpisResponse(
                         activeProductCount = resultSet.getInt("active_product_count"),
+                        inventoryProductCount = resultSet.getInt("inventory_product_count"),
                         lowStockCount = resultSet.getInt("low_stock_count"),
                         overStockCount = resultSet.getInt("over_stock_count"),
                         expiringLotCount = resultSet.getInt("expiring_lot_count"),

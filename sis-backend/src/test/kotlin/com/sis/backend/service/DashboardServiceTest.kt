@@ -105,5 +105,5 @@ class DashboardServiceTest {
         assertEquals(0, response.expiringLots.size)
     }
 
-    private fun emptyKpis() = DashboardKpisResponse(0, 0, 0, 0, 0, 0, 0, 30)
+    private fun emptyKpis() = DashboardKpisResponse(0, 0, 0, 0, 0, 0, 0, 0, 30)
 }

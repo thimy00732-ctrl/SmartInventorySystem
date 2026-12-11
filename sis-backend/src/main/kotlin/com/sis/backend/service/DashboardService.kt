@@ -1,6 +1,7 @@
 package com.sis.backend.service
 
 import com.sis.backend.dto.DashboardResponse
+import com.sis.backend.dto.DashboardProductStatisticsResponse
 import com.sis.backend.exception.ValidationException
 import com.sis.backend.repository.DashboardRepository
 import kotlinx.coroutines.Dispatchers
@@ -47,10 +48,16 @@ class DashboardService(
                 )
         }.toList()
 
+        val kpis = dashboardRepository.getKpis(warehouseId, categoryId, nearExpiryDays)
+
         DashboardResponse(
             updatedAt = LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME),
             filters = dashboardRepository.getFilterOptions(),
-            kpis = dashboardRepository.getKpis(warehouseId, categoryId, nearExpiryDays),
+            kpis = kpis,
+            productStatistics = DashboardProductStatisticsResponse(
+                activeProductCount = kpis.activeProductCount,
+                inventoryProductCount = kpis.inventoryProductCount
+            ),
             inventoryValue = if (includeInventoryValue) {
                 dashboardRepository.getInventoryValue(warehouseId, categoryId)
             } else {

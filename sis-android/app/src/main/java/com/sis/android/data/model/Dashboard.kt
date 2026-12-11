@@ -7,6 +7,7 @@ data class DashboardResponse(
     @SerializedName("updatedAt") val updatedAt: String,
     @SerializedName("filters") val filters: DashboardFilters,
     @SerializedName("kpis") val kpis: DashboardKpis,
+    @SerializedName("productStatistics") val productStatistics: DashboardProductStatistics,
     @SerializedName("inventoryValue") val inventoryValue: DashboardInventoryValue? = null,
     @SerializedName("movementSeries") val movementSeries: List<DashboardMovementPoint>,
     @SerializedName("warehouseMovementSeries") val warehouseMovementSeries: List<DashboardWarehouseMovement>,
@@ -40,6 +41,11 @@ data class DashboardKpis(
     @SerializedName("expiredLotCount") val expiredLotCount: Int,
     @SerializedName("expiredProductQuantity") val expiredProductQuantity: Int,
     @SerializedName("nearExpiryDays") val nearExpiryDays: Int
+)
+
+data class DashboardProductStatistics(
+    @SerializedName("activeProductCount") val activeProductCount: Int,
+    @SerializedName("inventoryProductCount") val inventoryProductCount: Int
 )
 
 data class DashboardInventoryValue(

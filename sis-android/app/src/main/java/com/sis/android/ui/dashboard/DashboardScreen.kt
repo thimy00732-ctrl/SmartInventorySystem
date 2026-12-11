@@ -138,7 +138,15 @@ internal fun DashboardContent(
 
         item {
             val cards = buildList {
-                add(KpiCardData("Sản phẩm đang kinh doanh", data.kpis.activeProductCount.toString(), "SKU có tồn trong phạm vi lọc", Icons.Default.Inventory2, CrudColors.Primary))
+                add(
+                    KpiCardData(
+                        "Sản phẩm đang kinh doanh",
+                        data.productStatistics.activeProductCount.toString(),
+                        "${data.productStatistics.inventoryProductCount} SKU có tồn trong phạm vi lọc",
+                        Icons.Default.Inventory2,
+                        CrudColors.Primary
+                    )
+                )
                 if (isAdmin && data.inventoryValue != null) {
                     add(KpiCardData("Giá trị tồn kho", formatCurrency(data.inventoryValue.totalValue), "Theo giá vốn hiện tại", Icons.Default.Payments, CrudColors.Primary))
                 }

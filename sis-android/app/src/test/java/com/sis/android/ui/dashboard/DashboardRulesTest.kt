@@ -2,11 +2,23 @@ package com.sis.android.ui.dashboard
 
 import com.sis.android.data.model.DashboardExpiringLot
 import com.sis.android.data.model.DashboardMovementPoint
+import com.sis.android.data.model.DashboardProductStatistics
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DashboardRulesTest {
+    @Test
+    fun `active product statistics keep active and inventory counts separate`() {
+        val statistics = DashboardProductStatistics(
+            activeProductCount = 3,
+            inventoryProductCount = 2
+        )
+
+        assertEquals(3, statistics.activeProductCount)
+        assertEquals(2, statistics.inventoryProductCount)
+    }
+
     @Test
     fun `movement chart max uses largest import or export quantity`() {
         val points = listOf(

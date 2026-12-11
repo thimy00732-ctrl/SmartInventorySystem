@@ -36,6 +36,7 @@ class DashboardScreenTest {
         }
 
         composeRule.onNodeWithText("Giá trị tồn kho").assertIsDisplayed()
+        composeRule.onNodeWithText("2 SKU có tồn trong phạm vi lọc").assertIsDisplayed()
         composeRule.onNodeWithText("1.250.000", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("Theo kho").performClick()
         composeRule.onAllNodesWithText("Kho A").assertCountEquals(2)
@@ -81,6 +82,10 @@ class DashboardScreenTest {
             expiredLotCount = 1,
             expiredProductQuantity = 2,
             nearExpiryDays = 30
+        ),
+        productStatistics = DashboardProductStatistics(
+            activeProductCount = 3,
+            inventoryProductCount = 2
         ),
         inventoryValue = DashboardInventoryValue(
             totalValue = BigDecimal("1250000"),
