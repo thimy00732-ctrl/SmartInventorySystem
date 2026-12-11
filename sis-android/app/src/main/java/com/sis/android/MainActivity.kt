@@ -4,807 +4,175 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.Assignment
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.sis.android.data.model.Product
-import com.sis.android.data.model.Category
-import com.sis.android.data.model.Supplier
-import com.sis.android.data.model.User
-import com.sis.android.data.model.ManagedStaff
 import com.sis.android.data.remote.RetrofitClient
 import com.sis.android.di.AppModule
-import com.sis.android.ui.inventory.InventoryModuleHost
-import com.sis.android.ui.products.BarcodeScannerScreen
-import com.sis.android.ui.products.ProductDetailScreen
-import com.sis.android.ui.products.ProductFormScreen
-import com.sis.android.ui.products.ProductListScreen
-import com.sis.android.ui.categories.CategoryListScreen
-import com.sis.android.ui.categories.CategoryDetailScreen
-import com.sis.android.ui.categories.CategoryFormScreen
-import com.sis.android.ui.suppliers.SupplierListScreen
-import com.sis.android.ui.suppliers.SupplierDetailScreen
-import com.sis.android.ui.suppliers.SupplierFormScreen
-import com.sis.android.ui.navigation.AppNavigationDrawer
-import com.sis.android.ui.auth.LoginScreen
-import com.sis.android.ui.staffmanagement.StaffManagementDetailScreen
-import com.sis.android.ui.staffmanagement.StaffManagementFormScreen
-import com.sis.android.ui.staffmanagement.StaffManagementListScreen
-import com.sis.android.ui.staffmanagement.StaffManagementViewModel
+import com.sis.android.ui.inventory.InventoryAlertsScreen
 import com.sis.android.ui.theme.SISTheme
-import com.sis.android.ui.viewmodel.ProductViewModel
-import com.sis.android.ui.viewmodel.CategoryViewModel
-import com.sis.android.ui.viewmodel.SupplierViewModel
 import com.sis.android.ui.theme.color.CrudColors
-import kotlinx.coroutines.launch
+import com.sis.android.ui.transactions.TransactionDetailScreen
+import com.sis.android.ui.transactions.TransactionFormScreen
+import com.sis.android.ui.transactions.TransactionListScreen
+import com.sis.android.ui.viewmodel.InventoryViewModel
 
 /*
  * Activity chính của ứng dụng Android.
- * File này điều khiển màn hình đang hiển thị và lựa chọn màn hình mặc định
- * để test các module đang phát triển như quản lý tồn kho trong giai đoạn đầu.
+ * Cấu hình hiển thị trực tiếp các màn hình Module Xuất kho (US-49 đến US-80) để phục vụ Manual Test.
  */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        
-        // Khởi tạo RetrofitClient với context để có thể gửi JWT token
+
+        // Khởi tạo RetrofitClient
         RetrofitClient.initialize(this)
-        
+
         enableEdgeToEdge()
         setContent {
             SISTheme {
-                MainApp()
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    StockOutManualTestHost()
+                }
             }
         }
     }
 
     @Composable
-    private fun MainApp() {
-        val sessionManager = remember { AppModule.provideSessionManager(this) }
-        val authRepository = remember { AppModule.provideAuthRepository(this) }
-        val staffRepository = remember { AppModule.provideStaffRepository() }
-        val scope = rememberCoroutineScope()
+    private fun StockOutManualTestHost() {
+        val authRepository = remember { AppModule.provideAuthRepository(this@MainActivity) }
+        var isAuthReady by remember { mutableStateOf(false) }
 
-        // Kiểm tra session đã lưu khi mở app
-        val savedRole = remember { authRepository.getSavedRole() }
-        val savedUserId = remember { sessionManager.getUserId() }
-        val savedFullName = remember { sessionManager.getFullName() }
-        
-        var currentUser by remember {
-            mutableStateOf<User?>(
-                if (savedRole != null && savedUserId > 0) {
-                    User(
-                        user_id = savedUserId,
-                        fullName = savedFullName ?: "User",
-                        email = authRepository.getRememberedEmail(),
-                        role = savedRole,
-                        is_active = true
-                    )
-                } else {
-                    null
-                }
-            )
+        // Tự động đăng nhập lấy JWT token thực tế từ Backend khi khởi chạy để tránh lỗi HTTP 401
+        LaunchedEffect(Unit) {
+            try {
+                authRepository.login("admin@warehouse.vn", "admin123", true)
+            } catch (e: Exception) {
+                android.util.Log.e("MainActivity", "Lỗi tự động đăng nhập Admin: ${e.message}")
+            } finally {
+                isAuthReady = true
+            }
         }
 
-        if (currentUser == null) {
-            // Chưa đăng nhập → hiện màn hình Login
-            LoginScreen(
-                onLoginSuccess = { role ->
-                    // Tạo User object từ session sau khi login thành công
-                    currentUser = User(
-                        user_id = sessionManager.getUserId(),
-                        fullName = sessionManager.getFullName() ?: "User",
-                        email = authRepository.getRememberedEmail(),
-                        role = role,
-                        is_active = true
-                    )
-                }
-            )
-        } else {
-            // Đã đăng nhập → hiện màn hình chính với Navigation
-            MainScreen(
-                currentUser = currentUser!!,
-                sessionManager = sessionManager,
-                staffRepository = staffRepository,
-                onLogout = {
-                    // Xử lý logout
-                    scope.launch {
-                        authRepository.logout()
-                        currentUser = null // Trigger re-composition to show login screen
-                    }
-                }
-            )
+        if (!isAuthReady) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = CrudColors.Primary)
+            }
+            return
         }
-    }
-}
 
-/**
- * Bottom Navigation Items
- */
-sealed class BottomNavItem(
-    val route: String,
-    val title: String,
-    val icon: ImageVector
-) {
-    object Products : BottomNavItem("LIST", "Sản phẩm", Icons.Default.Inventory)
-    object Categories : BottomNavItem("CATEGORIES", "Danh mục", Icons.Default.Category)
-    object Suppliers : BottomNavItem("SUPPLIERS", "NCC", Icons.Default.Business)
-    object Scanner : BottomNavItem("SCANNER", "Quét", Icons.Default.QrCodeScanner)
-}
+        var selectedTab by remember { mutableStateOf(0) }
+        var selectedDetailTransactionId by remember { mutableStateOf<Long?>(null) }
 
-@Composable
-fun MainScreen(
-    currentUser: User,
-    sessionManager: com.sis.android.data.session.SessionManager,
-    staffRepository: com.sis.android.data.repository.StaffManagementRepository,
-    onLogout: () -> Unit
-) {
-    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
-    val scope = rememberCoroutineScope()
-
-    // ViewModels
-    val productViewModel: ProductViewModel = viewModel<ProductViewModel>()
-    val categoryViewModel: CategoryViewModel = viewModel<CategoryViewModel>()
-    val supplierViewModel: SupplierViewModel = viewModel<SupplierViewModel>()
-    val staffViewModel: StaffManagementViewModel = viewModel<StaffManagementViewModel>(
-        factory = StaffManagementViewModel.Factory(
-            repository = staffRepository,
-            sessionManager = sessionManager
+        val inventoryRepository = remember { AppModule.provideInventoryRepository() }
+        val inventoryViewModel: InventoryViewModel = viewModel(
+            factory = InventoryViewModel.Factory(inventoryRepository)
         )
-    )
 
-    // Current screen state
-    var currentScreen by remember { mutableStateOf("LIST") }
-
-    // Staff management states
-    var selectedStaff by remember { mutableStateOf<ManagedStaff?>(null) }
-    var showAddStaffForm by remember { mutableStateOf(false) }
-    var showEditStaffForm by remember { mutableStateOf(false) }
-
-    // Bottom nav items
-    val bottomNavItems = listOf(
-        BottomNavItem.Products,
-        BottomNavItem.Categories,
-        BottomNavItem.Suppliers,
-        BottomNavItem.Scanner
-    )
-
-    ModalNavigationDrawer(
-        drawerState = drawerState,
-        drawerContent = {
-            AppNavigationDrawer(
-                currentUser = currentUser,
-                currentRoute = currentScreen,
-                onNavigate = { route ->
-                    currentScreen = route
-                    scope.launch {
-                        drawerState.close()
-                    }
-                },
-                onCloseDrawer = {
-                    scope.launch {
-                        drawerState.close()
-                    }
-                },
-                onLogout = onLogout
-            )
-        }
-    ) {
         Scaffold(
             containerColor = Color.White,
             bottomBar = {
-                // Chỉ hiện bottom nav khi KHÔNG ở màn hình Staff Management
-                // Inventory module VẪN HIỂN thị bottom nav
-                if (!currentScreen.startsWith("STAFF")) {
-                    NavigationBar(
-                        containerColor = Color.White,
-                        contentColor = CrudColors.Primary,
-                        tonalElevation = 0.dp
-                    ) {
-                        bottomNavItems.forEach { item ->
-                            val selected = currentScreen == item.route ||
-                                    (item.route == "LIST" && (currentScreen == "FORM" || currentScreen == "DETAIL"))
-
-                            NavigationBarItem(
-                                icon = {
-                                    Icon(
-                                        imageVector = item.icon,
-                                        contentDescription = item.title
-                                    )
-                                },
-                                label = { Text(item.title) },
-                                selected = selected,
-                                onClick = {
-                                    currentScreen = item.route
-                                },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = CrudColors.Primary,
-                                    selectedTextColor = CrudColors.Primary,
-                                    indicatorColor = Color(0xFFE8F5E9),
-                                    unselectedIconColor = Color(0xFF374151),
-                                    unselectedTextColor = Color(0xFF6B7280)
-                                )
-                            )
-                        }
-                    }
+                NavigationBar(
+                    containerColor = Color.White,
+                    contentColor = CrudColors.Primary,
+                    tonalElevation = 4.dp
+                ) {
+                    NavigationBarItem(
+                        selected = selectedTab == 0,
+                        onClick = {
+                            selectedTab = 0
+                            selectedDetailTransactionId = null
+                        },
+                        icon = { Icon(Icons.Default.Assignment, contentDescription = "Tạo phiếu xuất") },
+                        label = { Text("Tạo / Sửa xuất", fontSize = 11.sp) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = CrudColors.Primary,
+                            selectedTextColor = CrudColors.Primary,
+                            indicatorColor = Color(0xFFE8F5E9)
+                        )
+                    )
+                    NavigationBarItem(
+                        selected = selectedTab == 1,
+                        onClick = {
+                            selectedTab = 1
+                            selectedDetailTransactionId = null
+                            inventoryViewModel.loadTransactionMovements()
+                        },
+                        icon = { Icon(Icons.Default.History, contentDescription = "Lịch sử xuất kho") },
+                        label = { Text("Lịch sử xuất", fontSize = 11.sp) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = CrudColors.Primary,
+                            selectedTextColor = CrudColors.Primary,
+                            indicatorColor = Color(0xFFE8F5E9)
+                        )
+                    )
+                    NavigationBarItem(
+                        selected = selectedTab == 2,
+                        onClick = {
+                            selectedTab = 2
+                            selectedDetailTransactionId = null
+                            inventoryViewModel.loadExpiryAlerts()
+                        },
+                        icon = { Icon(Icons.Default.Warning, contentDescription = "Cảnh báo FEFO") },
+                        label = { Text("Cảnh báo FEFO", fontSize = 11.sp) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = CrudColors.Primary,
+                            selectedTextColor = CrudColors.Primary,
+                            indicatorColor = Color(0xFFE8F5E9)
+                        )
+                    )
                 }
             }
         ) { paddingValues ->
-            Surface(
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(paddingValues),
-                color = Color.White
+                    .padding(paddingValues)
             ) {
-                // Staff Management Screens
-                when {
-                    // Dashboard - Sprint 3 (placeholder)
-                    currentScreen == "dashboard" -> {
-                        com.sis.android.ui.components.PlaceholderScreen(
-                            title = "Tổng quan",
-                            description = "Chức năng tổng quan sẽ được phát triển trong Sprint 3",
-                            onMenuClick = {
-                                scope.launch {
-                                    if (drawerState.isClosed) drawerState.open() else drawerState.close()
-                                }
-                            }
-                        )
-                    }
-                    
-                    // Inventory Module - Sprint 2
-                    currentScreen.startsWith("inventory/") -> {
-                        // Parse screen name from route: inventory/list, inventory/alerts, etc.
-                        val screenName = currentScreen.removePrefix("inventory/")
-                        
-                        // Map user role to InventoryUserRole
-                        val inventoryRole = when (currentUser.role) {
-                            "ADMIN" -> com.sis.android.ui.inventory.InventoryUserRole.ADMIN
-                            "WAREHOUSE_STAFF" -> com.sis.android.ui.inventory.InventoryUserRole.WAREHOUSE_STAFF
-                            else -> com.sis.android.ui.inventory.InventoryUserRole.WAREHOUSE_STAFF
-                        }
-                        
-                        InventoryModuleHost(
-                            onGoToProducts = { currentScreen = "LIST" },
-                            userRole = inventoryRole,
-                            apiService = RetrofitClient.apiService,
-                            initialScreen = screenName,
-                            onReturnToInventoryList = { currentScreen = "inventory/list" },
-                            onMenuClick = {
-                                scope.launch {
-                                    if (drawerState.isClosed) drawerState.open() else drawerState.close()
-                                }
-                            }
-                        )
-                    }
-                    
-                    currentScreen.startsWith("receipts/") -> {
-                        com.sis.android.ui.components.PlaceholderScreen(
-                            title = when (currentScreen) {
-                                "receipts/import" -> "Phiếu nhập kho"
-                                "receipts/export" -> "Phiếu xuất kho"
-                                "receipts/history" -> "Lịch sử phiếu"
-                                else -> "Quản lý phiếu"
-                            },
-                            description = "Chức năng đang được phát triển. Backend API đang xây dựng.",
-                            onMenuClick = {
-                                scope.launch {
-                                    if (drawerState.isClosed) drawerState.open() else drawerState.close()
-                                }
-                            }
-                        )
-                    }
-                    
-                    currentScreen == "stock-take" -> {
-                        com.sis.android.ui.components.PlaceholderScreen(
-                            title = "Kiểm kê tồn kho",
-                            description = "Chức năng đang được phát triển. Backend API đang xây dựng.",
-                            onMenuClick = {
-                                scope.launch {
-                                    if (drawerState.isClosed) drawerState.open() else drawerState.close()
-                                }
-                            }
-                        )
-                    }
-                    
-                    currentScreen == "batches" -> {
-                        com.sis.android.ui.components.PlaceholderScreen(
-                            title = "Quản lý lô hàng",
-                            description = "Chức năng đang được phát triển. Backend API đang xây dựng.",
-                            onMenuClick = {
-                                scope.launch {
-                                    if (drawerState.isClosed) drawerState.open() else drawerState.close()
-                                }
-                            }
-                        )
-                    }
-                    
-                    currentScreen == "assistant" -> {
-                        com.sis.android.ui.components.PlaceholderScreen(
-                            title = "Trợ lý AI",
-                            description = "Chức năng đang được phát triển. Tích hợp AI chatbot đang trong giai đoạn thử nghiệm.",
-                            onMenuClick = {
-                                scope.launch {
-                                    if (drawerState.isClosed) drawerState.open() else drawerState.close()
-                                }
-                            }
-                        )
-                    }
-                    
-                    currentScreen.startsWith("reports/") -> {
-                        com.sis.android.ui.components.PlaceholderScreen(
-                            title = when (currentScreen) {
-                                "reports/inventory" -> "Báo cáo tồn kho"
-                                "reports/movements" -> "Báo cáo xuất nhập"
-                                "reports/expiry" -> "Báo cáo hàng cận hạn"
-                                "reports/stocktake" -> "Báo cáo kiểm kê"
-                                "reports/value" -> "Báo cáo giá trị tồn kho"
-                                else -> "Báo cáo & Thống kê"
-                            },
-                            description = "Chức năng đang được phát triển. Backend API đang xây dựng.",
-                            onMenuClick = {
-                                scope.launch {
-                                    if (drawerState.isClosed) drawerState.open() else drawerState.close()
-                                }
-                            }
-                        )
-                    }
-                    
-                    currentScreen.startsWith("settings/") || currentScreen == "warehouses" || currentScreen == "locations" || currentScreen == "parameters" || currentScreen == "audit-log" -> {
-                        com.sis.android.ui.components.PlaceholderScreen(
-                            title = "Quản lý hệ thống",
-                            description = "Chức năng đang được phát triển. Backend API đang xây dựng.",
-                            onMenuClick = {
-                                scope.launch {
-                                    if (drawerState.isClosed) drawerState.open() else drawerState.close()
-                                }
-                            }
-                        )
-                    }
-                    
-                    currentScreen == "STAFF_LIST" -> {
-                        StaffManagementListScreen(
-                            isAdmin = currentUser.role == "ADMIN",
-                            viewModel = staffViewModel,
-                            onAddStaff = {
-                                showAddStaffForm = true
-                                currentScreen = "STAFF_FORM_ADD"
-                            },
-                            onOpenStaff = { staff ->
-                                selectedStaff = staff
-                                currentScreen = "STAFF_DETAIL"
-                            }
-                        )
-                    }
-
-                    currentScreen == "STAFF_FORM_ADD" -> {
-                        val uiState by staffViewModel.uiState.collectAsStateWithLifecycle()
-                        StaffManagementFormScreen(
-                            staff = null,
-                            isLoading = uiState.isLoading,
-                            onBack = {
-                                currentScreen = "STAFF_LIST"
-                                showAddStaffForm = false
-                            },
-                            onSave = { fullName, email, phone, password, role ->
-                                staffViewModel.addStaff(fullName, email, phone, password, role)
-                                currentScreen = "STAFF_LIST"
-                                showAddStaffForm = false
-                            }
-                        )
-                    }
-
-                    currentScreen == "STAFF_FORM_EDIT" && selectedStaff != null -> {
-                        val uiState by staffViewModel.uiState.collectAsStateWithLifecycle()
-                        StaffManagementFormScreen(
-                            staff = selectedStaff,
-                            isLoading = uiState.isLoading,
-                            onBack = {
-                                currentScreen = "STAFF_DETAIL"
-                                showEditStaffForm = false
-                            },
-                            onSave = { fullName, email, phone, _, role ->
-                                val updated = selectedStaff!!.copy(
-                                    fullName = fullName,
-                                    email = email,
-                                    phone = phone,
-                                    role = role
-                                )
-                                staffViewModel.updateStaff(updated)
-                                selectedStaff = updated
-                                currentScreen = "STAFF_DETAIL"
-                                showEditStaffForm = false
-                            }
-                        )
-                    }
-
-                    currentScreen == "STAFF_DETAIL" && selectedStaff != null -> {
-                        val uiState by staffViewModel.uiState.collectAsStateWithLifecycle()
-                        val latestStaff = uiState.staff.find { it.id == selectedStaff!!.id }
-                            ?: selectedStaff!!
-
-                        StaffManagementDetailScreen(
-                            staff = latestStaff,
-                            isAdmin = currentUser.role == "ADMIN",
-                            onBack = {
-                                selectedStaff = null
-                                currentScreen = "STAFF_LIST"
-                            },
-                            onEdit = {
-                                showEditStaffForm = true
-                                currentScreen = "STAFF_FORM_EDIT"
-                            },
-                            onToggleActive = {
-                                staffViewModel.toggleActive(latestStaff)
-                            }
-                        )
-                    }
-
-                    // Products/Categories/Suppliers Screens
-                    else -> {
-                        AppContent(
-                            currentScreen = currentScreen,
-                            currentUser = currentUser,
-                            onScreenChange = { newScreen -> currentScreen = newScreen },
-                            productViewModel = productViewModel,
-                            categoryViewModel = categoryViewModel,
-                            supplierViewModel = supplierViewModel,
-                            onMenuClick = {
-                                scope.launch {
-                                    if (drawerState.isClosed) {
-                                        drawerState.open()
-                                    } else {
-                                        drawerState.close()
-                                    }
-                                }
-                            }
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun AppContent(
-    currentScreen: String,
-    currentUser: User,
-    onScreenChange: (String) -> Unit,
-    productViewModel: ProductViewModel,
-    categoryViewModel: CategoryViewModel,
-    supplierViewModel: SupplierViewModel,
-    onMenuClick: () -> Unit
-) {
-    val categories by categoryViewModel.categoryList.collectAsState()
-    val isAdmin = currentUser.role == "ADMIN"
-
-    LaunchedEffect(Unit) {
-        categoryViewModel.loadCategories()
-        supplierViewModel.loadSuppliers()
-    }
-
-    var isSaving by remember { mutableStateOf(false) }
-    var formError by remember { mutableStateOf<String?>(null) }
-
-    var selectedProduct by remember { mutableStateOf<Product?>(null) }
-    var productToEdit by remember { mutableStateOf<Product?>(null) }
-    var notFoundBarcode by remember { mutableStateOf<String?>(null) }
-
-    var selectedCategory by remember { mutableStateOf<Category?>(null) }
-    var categoryToEdit by remember { mutableStateOf<Category?>(null) }
-
-    var selectedSupplier by remember { mutableStateOf<Supplier?>(null) }
-    var supplierToEdit by remember { mutableStateOf<Supplier?>(null) }
-
-    when (currentScreen) {
-        "LIST", "products" -> {
-            ProductListScreen(
-                viewModel = productViewModel,
-                isAdmin = isAdmin,
-                onProductClick = { product ->
-                    selectedProduct = product
-                    onScreenChange("DETAIL")
-                },
-                onAddClick = {
-                    productToEdit = null
-                    onScreenChange("FORM")
-                },
-                onScanClick = {
-                    onScreenChange("SCANNER")
-                },
-                onMenuClick = onMenuClick
-            )
-        }
-        
-        "products/add", "FORM" -> {
-            if (!isAdmin && productToEdit == null) {
-                onScreenChange("LIST")
-            } else {
-            ProductFormScreen(
-                productToEdit = productToEdit,
-                categories = categories,
-                isSaving = isSaving,
-                serverError = formError,
-                onSave = { savedProduct ->
-                    formError = null
-                    if (productToEdit == null) {
-                        isSaving = true
-                        productViewModel.addProduct(
-                            savedProduct,
-                            onSuccess = {
-                                isSaving = false
-                                onScreenChange("LIST")
-                            },
-                            onError = { errorMsg ->
-                                isSaving = false
-                                formError = errorMsg
-                            }
-                        )
-                    } else {
-                        isSaving = true
-                        productViewModel.updateProduct(
-                            savedProduct,
-                            onSuccess = {
-                                isSaving = false
-                                selectedProduct = productViewModel.getProductById(savedProduct.productId)
-                                onScreenChange("DETAIL")
-                            },
-                            onError = { errorMsg ->
-                                isSaving = false
-                                formError = errorMsg
-                            }
-                        )
-                    }
-                },
-                onBackClick = {
-                    formError = null
-                    onScreenChange("LIST")
-                }
-            )
-            }
-        }
-
-        "DETAIL" -> {
-            selectedProduct?.let { product ->
-                ProductDetailScreen(
-                    product = product,
-                    isAdmin = isAdmin,
-                    onBackClick = { onScreenChange("LIST") },
-                    onEditClick = { editProd ->
-                        productToEdit = editProd
-                        onScreenChange("FORM")
-                    },
-                    onDeleteClick = { deleteProd ->
-                        productViewModel.deleteProduct(
-                            productId = deleteProd.productId,
-                            onSuccess = {
-                                onScreenChange("LIST")
-                            },
-                            onError = { errorMsg ->
-                                android.util.Log.e("MainActivity", "Lỗi xóa: $errorMsg")
-                            }
-                        )
-                    },
-                    onToggleActiveClick = { toggleProd ->
-                        productViewModel.toggleProductActive(
-                            product = toggleProd,
-                            onSuccess = {
-                                selectedProduct = toggleProd.copy(isActive = !toggleProd.isActive)
-                            },
-                            onError = { errorMsg ->
-                                android.util.Log.e("MainActivity", "Error: $errorMsg")
-                            }
-                        )
-                    }
-                )
-            }
-        }
-
-        "SCANNER" -> {
-            BarcodeScannerScreen(
-                onBarcodeScanned = { code ->
-                    productViewModel.scanBarcode(
-                        barcode = code,
-                        onFound = { product ->
-                            selectedProduct = product
-                            onScreenChange("DETAIL")
-                        },
-                        onNotFound = { notFoundCode ->
-                            notFoundBarcode = notFoundCode
-                        }
+                if (selectedDetailTransactionId != null) {
+                    TransactionDetailScreen(
+                        transactionId = selectedDetailTransactionId!!,
+                        viewModel = inventoryViewModel,
+                        onBack = { selectedDetailTransactionId = null }
                     )
-                },
-                onBackClick = { onScreenChange("LIST") }
-            )
-        }
-
-        "CATEGORIES", "categories" -> {
-            CategoryListScreen(
-                viewModel = categoryViewModel,
-                isAdmin = isAdmin,
-                onCategoryClick = { category ->
-                    selectedCategory = category
-                    onScreenChange("CATEGORY_DETAIL")
-                },
-                onAddClick = {
-                    categoryToEdit = null
-                    onScreenChange("CATEGORY_FORM")
-                },
-                onMenuClick = onMenuClick
-            )
-        }
-
-        "CATEGORY_DETAIL" -> {
-            selectedCategory?.let { category ->
-                CategoryDetailScreen(
-                    category = category,
-                    isAdmin = isAdmin,
-                    onBackClick = { onScreenChange("CATEGORIES") },
-                    onEditClick = { editCat ->
-                        categoryToEdit = editCat
-                        onScreenChange("CATEGORY_FORM")
-                    },
-                    onDeleteClick = { deleteCat ->
-                        categoryViewModel.deleteCategory(
-                            categoryId = deleteCat.categoryId ?: 0L,
-                            onSuccess = {
-                                selectedCategory = null
-                                onScreenChange("CATEGORIES")
-                            },
-                            onError = { errorMsg ->
-                                android.util.Log.e("MainActivity", "Lỗi xóa: $errorMsg")
+                } else {
+                    when (selectedTab) {
+                        0 -> TransactionFormScreen(
+                            viewModel = inventoryViewModel,
+                            onBack = {},
+                            onCreatedSuccess = { id ->
+                                selectedDetailTransactionId = id
                             }
                         )
-                    },
-                    onToggleActiveClick = { toggleCat ->
-                        if (toggleCat.isActive) {
-                            categoryViewModel.deactivateCategory(toggleCat.categoryId ?: 0L)
-                        } else {
-                            categoryViewModel.reactivateCategory(toggleCat.categoryId ?: 0L)
-                        }
-                        categoryViewModel.loadCategories()
-                        selectedCategory = toggleCat.copy(isActive = !toggleCat.isActive)
-                    }
-                )
-            }
-        }
-
-        "CATEGORY_FORM" -> {
-            if (!isAdmin && categoryToEdit == null) {
-                onScreenChange("CATEGORIES")
-            } else {
-            CategoryFormScreen(
-                categoryToEdit = categoryToEdit,
-                isSaving = isSaving,
-                serverError = formError,
-                onSave = { savedCategory ->
-                    formError = null
-                    if (categoryToEdit == null) {
-                        isSaving = true
-                        categoryViewModel.addCategory(savedCategory) {
-                            isSaving = false
-                            onScreenChange("CATEGORIES")
-                        }
-                    } else {
-                        isSaving = true
-                        categoryViewModel.updateCategory(savedCategory) {
-                            isSaving = false
-                            onScreenChange("CATEGORIES")
-                        }
-                    }
-                },
-                onBackClick = {
-                    formError = null
-                    onScreenChange(if (categoryToEdit != null) "CATEGORY_DETAIL" else "CATEGORIES")
-                }
-            )
-            }
-        }
-
-        "SUPPLIERS", "suppliers" -> {
-            SupplierListScreen(
-                viewModel = supplierViewModel,
-                isAdmin = isAdmin,
-                onSupplierClick = { supplier ->
-                    selectedSupplier = supplier
-                    onScreenChange("SUPPLIER_DETAIL")
-                },
-                onAddClick = {
-                    supplierToEdit = null
-                    onScreenChange("SUPPLIER_FORM")
-                },
-                onMenuClick = onMenuClick
-            )
-        }
-
-        "SUPPLIER_DETAIL" -> {
-            selectedSupplier?.let { supplier ->
-                SupplierDetailScreen(
-                    supplier = supplier,
-                    isAdmin = isAdmin,
-                    onBackClick = { onScreenChange("SUPPLIERS") },
-                    onEditClick = { editSup ->
-                        supplierToEdit = editSup
-                        onScreenChange("SUPPLIER_FORM")
-                    },
-                    onDeleteClick = { deleteSup ->
-                        supplierViewModel.deleteSupplier(
-                            supplierId = deleteSup.supplierId ?: 0L,
-                            onSuccess = {
-                                selectedSupplier = null
-                                onScreenChange("SUPPLIERS")
-                            },
-                            onError = { errorMsg ->
-                                android.util.Log.e("MainActivity", "Lỗi xóa: $errorMsg")
+                        1 -> TransactionListScreen(
+                            viewModel = inventoryViewModel,
+                            onBack = {},
+                            onOpenDetail = { id ->
+                                selectedDetailTransactionId = id
                             }
                         )
-                    },
-                    onToggleActiveClick = { toggleSup ->
-                        if (toggleSup.isActive) {
-                            supplierViewModel.deactivateSupplier(toggleSup.supplierId ?: 0L)
-                        } else {
-                            supplierViewModel.reactivateSupplier(toggleSup.supplierId ?: 0L)
-                        }
-                        supplierViewModel.loadSuppliers()
-                        selectedSupplier = toggleSup.copy(isActive = !toggleSup.isActive)
+                        2 -> InventoryAlertsScreen(
+                            viewModel = inventoryViewModel,
+                            canManageThresholds = true,
+                            onBack = {},
+                            onGoToThresholds = {}
+                        )
                     }
-                )
-            }
-        }
-
-        
-        "suppliers/add", "SUPPLIER_FORM" -> {
-            if (!isAdmin && supplierToEdit == null) {
-                onScreenChange("SUPPLIERS")
-            } else {
-            SupplierFormScreen(
-                supplierToEdit = supplierToEdit,
-                isSaving = isSaving,
-                serverError = formError,
-                onSave = { savedSupplier ->
-                    formError = null
-                    if (supplierToEdit == null) {
-                        isSaving = true
-                        supplierViewModel.addSupplier(savedSupplier) {
-                            isSaving = false
-                            onScreenChange("SUPPLIERS")
-                        }
-                    } else {
-                        isSaving = true
-                        supplierViewModel.updateSupplier(savedSupplier) {
-                            isSaving = false
-                            onScreenChange("SUPPLIERS")
-                        }
-                    }
-                },
-                onBackClick = {
-                    formError = null
-                    onScreenChange(if (supplierToEdit != null) "SUPPLIER_DETAIL" else "SUPPLIERS")
-                }
-            )
-            }
-        }
-    }
-
-    notFoundBarcode?.let { code ->
-        AlertDialog(
-            onDismissRequest = { notFoundBarcode = null },
-            title = { Text("Không tìm thấy sản phẩm") },
-            text = { Text("Mã vạch hoặc SKU [$code] không tồn tại trong hệ thống kho!") },
-            confirmButton = {
-                TextButton(onClick = { notFoundBarcode = null }) {
-                    Text("Đóng")
                 }
             }
-        )
+        }
     }
 }
