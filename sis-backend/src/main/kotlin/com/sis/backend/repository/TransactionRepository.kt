@@ -592,7 +592,141 @@ class TransactionRepository(
             totalValue = totalValue
         )
     }
-    
+
+    /**
+     * US-53 / UC53: Cập nhật phiếu xuất kho DRAFT.
+     * Sử dụng JDBC transaction để update `transactions` và thay thế chi tiết trong `transaction_details`.
+     */
+    fun updateExportDraftTransaction(
+        transactionId: Long,
+        userId: Long,
+        request: UpdateExportTransactionRequest
+    ): CreateExportTransactionResponse {
+        val updateTxSql = """
+            UPDATE transactions
+            SET warehouse_id = ?, target_warehouse_id = ?, transaction_subtype = ?, note = ?, updated_at = NOW()
+            WHERE transaction_id = ? AND status = 'DRAFT'
+        """.trimIndent()
+
+        val deleteDetailsSql = "DELETE FROM transaction_details WHERE transaction_id = ?"
+
+        val insertDetailSql = """
+            INSERT INTO transaction_details (
+                transaction_id, product_id, batch_code, quantity, unit_price, note
+            ) VALUES (?, ?, ?, ?, ?, ?)
+        """.trimIndent()
+
+        val selectWarehouseSql = "SELECT warehouse_name FROM warehouses WHERE warehouse_id = ?"
+        val selectUserSql = "SELECT full_name FROM users WHERE user_id = ?"
+
+        var warehouseName = ""
+        var targetWarehouseName: String? = null
+        var userName: String? = null
+
+        dataSource.connection.use { conn ->
+            conn.autoCommit = false
+            try {
+                // Fetch warehouse_name
+                conn.prepareStatement(selectWarehouseSql).use { stmt ->
+                    stmt.setLong(1, request.warehouseId)
+                    stmt.executeQuery().use { rs ->
+                        if (rs.next()) {
+                            warehouseName = rs.getString("warehouse_name") ?: ""
+                        }
+                    }
+                }
+
+                // Fetch target_warehouse_name if targetWarehouseId != null
+                request.targetWarehouseId?.let { targetId ->
+                    conn.prepareStatement(selectWarehouseSql).use { stmt ->
+                        stmt.setLong(1, targetId)
+                        stmt.executeQuery().use { rs ->
+                            if (rs.next()) {
+                                targetWarehouseName = rs.getString("warehouse_name")
+                            }
+                        }
+                    }
+                }
+
+                // Fetch user full_name
+                conn.prepareStatement(selectUserSql).use { stmt ->
+                    stmt.setLong(1, userId)
+                    stmt.executeQuery().use { rs ->
+                        if (rs.next()) {
+                            userName = rs.getString("full_name")
+                        }
+                    }
+                }
+
+                // Update transactions table
+                conn.prepareStatement(updateTxSql).use { stmt ->
+                    stmt.setLong(1, request.warehouseId)
+                    if (request.targetWarehouseId != null) {
+                        stmt.setLong(2, request.targetWarehouseId)
+                    } else {
+                        stmt.setNull(2, java.sql.Types.BIGINT)
+                    }
+                    stmt.setString(3, request.subtype)
+                    stmt.setString(4, request.note)
+                    stmt.setLong(5, transactionId)
+                    val rows = stmt.executeUpdate()
+                    if (rows == 0) {
+                        throw java.sql.SQLException("Cập nhật thất bại: Phiếu không tồn tại hoặc không ở trạng thái DRAFT")
+                    }
+                }
+
+                // Delete old details
+                conn.prepareStatement(deleteDetailsSql).use { stmt ->
+                    stmt.setLong(1, transactionId)
+                    stmt.executeUpdate()
+                }
+
+                // Insert new details
+                conn.prepareStatement(insertDetailSql).use { stmt ->
+                    for (item in request.items) {
+                        stmt.setLong(1, transactionId)
+                        stmt.setLong(2, item.productId)
+                        stmt.setString(3, item.batchCode)
+                        stmt.setBigDecimal(4, item.quantity)
+                        stmt.setBigDecimal(5, item.unitPrice)
+                        stmt.setString(6, item.note)
+                        stmt.addBatch()
+                    }
+                    stmt.executeBatch()
+                }
+
+                conn.commit()
+            } catch (e: Exception) {
+                conn.rollback()
+                throw e
+            } finally {
+                conn.autoCommit = true
+            }
+        }
+
+        val totalLines = request.items.size
+        val totalQuantity = request.items.fold(BigDecimal.ZERO) { acc, item -> acc.add(item.quantity) }
+        val totalValue = request.items.fold(BigDecimal.ZERO) { acc, item -> acc.add(item.quantity.multiply(item.unitPrice)) }
+
+        return CreateExportTransactionResponse(
+            transactionId = transactionId,
+            transactionType = "EXPORT",
+            transactionSubtype = request.subtype,
+            status = "DRAFT",
+            warehouseId = request.warehouseId,
+            warehouseName = warehouseName,
+            targetWarehouseId = request.targetWarehouseId,
+            targetWarehouseName = targetWarehouseName,
+            createdById = userId,
+            createdByName = userName,
+            note = request.note,
+            createdAt = LocalDate.now().toString(),
+            totalLines = totalLines,
+            totalQuantity = totalQuantity,
+            totalValue = totalValue
+        )
+    }
+
     private fun bindParameters(stmt: java.sql.PreparedStatement, params: List<Any>) {
         params.forEachIndexed { index, value ->
             when (value) {

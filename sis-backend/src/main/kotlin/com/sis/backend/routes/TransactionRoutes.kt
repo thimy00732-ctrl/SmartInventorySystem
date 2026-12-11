@@ -10,6 +10,7 @@ import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
+import io.ktor.server.routing.put
 import io.ktor.server.routing.route
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
@@ -103,6 +104,26 @@ fun Route.transactionRoutes(
             val result = transactionController.createExportDraft(userId, request)
             
             call.respond(HttpStatusCode.Created, result)
+        }
+
+        /**
+         * US-53 / UC53: Cập nhật phiếu xuất kho ở trạng thái DRAFT.
+         * 
+         * PUT /api/transactions/export/{id}
+         */
+        put("/export/{id}") {
+            val userId = try {
+                call.getUserId()
+            } catch (_: Exception) {
+                1L // Fallback user_id = 1 cho việc test trực tiếp
+            }
+            val transactionId = call.parameters["id"]?.toLongOrNull()
+                ?: throw IllegalArgumentException("Transaction ID không hợp lệ")
+
+            val request = call.receive<com.sis.backend.dto.UpdateExportTransactionRequest>()
+            val result = transactionController.updateExportDraft(transactionId, userId, request)
+
+            call.respond(HttpStatusCode.OK, result)
         }
     }
 }

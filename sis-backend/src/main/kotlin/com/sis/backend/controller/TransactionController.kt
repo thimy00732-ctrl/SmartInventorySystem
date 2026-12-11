@@ -60,4 +60,13 @@ class TransactionController(
         userId: Long,
         request: com.sis.backend.dto.CreateExportTransactionRequest
     ) = transactionService.createExportDraft(userId, request)
+
+    /**
+     * US-53 / UC53: Cập nhật phiếu xuất kho DRAFT.
+     */
+    suspend fun updateExportDraft(
+        transactionId: Long,
+        userId: Long,
+        request: com.sis.backend.dto.UpdateExportTransactionRequest
+    ) = transactionService.updateExportDraft(transactionId, userId, request)
 }

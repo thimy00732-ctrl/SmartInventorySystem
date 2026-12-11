@@ -25,6 +25,15 @@ data class CreateExportTransactionRequest(
 )
 
 @Serializable
+data class UpdateExportTransactionRequest(
+    val warehouseId: Long,
+    val targetWarehouseId: Long? = null,
+    val subtype: String = "SALE",
+    val note: String? = null,
+    val items: List<ExportTransactionItemRequest>
+)
+
+@Serializable
 data class CreateExportTransactionResponse(
     val transactionId: Long,
     val transactionType: String = "EXPORT",
