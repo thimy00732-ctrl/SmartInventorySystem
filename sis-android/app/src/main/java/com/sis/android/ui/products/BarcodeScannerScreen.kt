@@ -4,6 +4,7 @@ package com.sis.android.ui.products
 import android.Manifest
 import android.content.pm.PackageManager
 import android.util.Log
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
@@ -14,13 +15,10 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
@@ -28,7 +26,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.common.InputImage
-import com.sis.android.ui.theme.color.CrudColors
+import com.sis.android.ui.components.layout.AppHeader
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -36,10 +34,16 @@ import java.util.concurrent.atomic.AtomicBoolean
 @Composable
 fun BarcodeScannerScreen(
     onBarcodeScanned: (String) -> Unit,
-    onBackClick: () -> Unit
+    onBackClick: () -> Unit,
+    onMenuClick: (() -> Unit)? = null,
+    drawerIsOpen: Boolean = false
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+
+    BackHandler(enabled = !drawerIsOpen) {
+        onBackClick()
+    }
 
     // Kiểm tra quyền Camera
     var hasCameraPermission by remember {
@@ -110,23 +114,10 @@ fun BarcodeScannerScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Text("Quét Barcode Sản Phẩm")
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBackClick) {
-                        Icon(
-                            imageVector = Icons.Default.ArrowBack,
-                            contentDescription = "Quay lại"
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = CrudColors.Primary,
-                    titleContentColor = Color.White,
-                    navigationIconContentColor = Color.White
-                )
+            AppHeader(
+                title = "Quét Barcode Sản Phẩm",
+                onBack = if (onMenuClick == null) onBackClick else null,
+                onMenu = onMenuClick
             )
         }
     ) { paddingValues ->

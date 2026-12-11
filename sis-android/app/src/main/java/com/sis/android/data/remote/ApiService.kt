@@ -27,6 +27,18 @@ import com.sis.android.data.model.ValuationResponse
 import com.sis.android.data.model.TransactionDetail
 import com.sis.android.data.model.TransactionMovementsPage
 import com.sis.android.data.model.ValuationSummary
+import com.sis.android.data.model.AddStocktakeItemRequest
+import com.sis.android.data.model.CreateStocktakeRequest
+import com.sis.android.data.model.RecordStocktakeCountRequest
+import com.sis.android.data.model.RejectStocktakeRequest
+import com.sis.android.data.model.ScanStocktakeRequest
+import com.sis.android.data.model.Stocktake
+import com.sis.android.data.model.StocktakeActionResponse
+import com.sis.android.data.model.StocktakeCandidate
+import com.sis.android.data.model.StocktakePageResponse
+import com.sis.android.data.model.StocktakeScanResponse
+import com.sis.android.data.model.StocktakeItem
+import com.sis.android.data.model.TransactionPrintData
 import retrofit2.http.*
 import retrofit2.Response
 
@@ -389,4 +401,72 @@ interface ApiService {
     suspend fun getTransactionDetail(
         @Path("id") transactionId: Long
     ): TransactionDetail
+
+    @GET("api/stocktakes")
+    suspend fun getStocktakes(
+        @Query("warehouseId") warehouseId: Long? = null,
+        @Query("status") status: String? = null,
+        @Query("page") page: Int = 1,
+        @Query("size") size: Int = 10
+    ): StocktakePageResponse
+
+    @POST("api/stocktakes")
+    suspend fun createStocktake(
+        @Body request: CreateStocktakeRequest
+    ): Stocktake
+
+    @GET("api/stocktakes/{id}")
+    suspend fun getStocktake(
+        @Path("id") stocktakeId: Long
+    ): Stocktake
+
+    @GET("api/stocktakes/{id}/candidates")
+    suspend fun getStocktakeCandidates(
+        @Path("id") stocktakeId: Long
+    ): List<StocktakeCandidate>
+
+    @POST("api/stocktakes/{id}/items")
+    suspend fun addStocktakeItem(
+        @Path("id") stocktakeId: Long,
+        @Body request: AddStocktakeItemRequest
+    ): StocktakeItem
+
+    @POST("api/stocktakes/{id}/scan")
+    suspend fun scanStocktake(
+        @Path("id") stocktakeId: Long,
+        @Body request: ScanStocktakeRequest
+    ): StocktakeScanResponse
+
+    @PATCH("api/stocktakes/{id}/items/{detailId}/count")
+    suspend fun recordStocktakeCount(
+        @Path("id") stocktakeId: Long,
+        @Path("detailId") detailId: Long,
+        @Body request: RecordStocktakeCountRequest
+    ): StocktakeItem
+
+    @POST("api/stocktakes/{id}/submit")
+    suspend fun submitStocktake(
+        @Path("id") stocktakeId: Long
+    ): StocktakeActionResponse
+
+    @POST("api/stocktakes/{id}/approve")
+    suspend fun approveStocktake(
+        @Path("id") stocktakeId: Long
+    ): StocktakeActionResponse
+
+    @POST("api/stocktakes/{id}/reject")
+    suspend fun rejectStocktake(
+        @Path("id") stocktakeId: Long,
+        @Body request: RejectStocktakeRequest
+    ): StocktakeActionResponse
+
+    @POST("api/stocktakes/{id}/apply")
+    suspend fun applyStocktake(
+        @Path("id") stocktakeId: Long
+    ): StocktakeActionResponse
+
+    @GET("api/transactions/{id}/print")
+    suspend fun getTransactionPrintData(
+        @Path("id") transactionId: Long
+    ): TransactionPrintData
 }

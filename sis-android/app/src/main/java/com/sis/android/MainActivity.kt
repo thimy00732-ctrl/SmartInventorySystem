@@ -24,6 +24,7 @@ import com.sis.android.data.model.ManagedStaff
 import com.sis.android.data.remote.RetrofitClient
 import com.sis.android.di.AppModule
 import com.sis.android.ui.inventory.InventoryModuleHost
+import com.sis.android.ui.stocktake.StocktakeModuleHost
 import com.sis.android.ui.products.BarcodeScannerScreen
 import com.sis.android.ui.products.ProductDetailScreen
 import com.sis.android.ui.products.ProductFormScreen
@@ -304,9 +305,11 @@ fun MainScreen(
                     }
                     
                     currentScreen == "stock-take" -> {
-                        com.sis.android.ui.components.PlaceholderScreen(
-                            title = "Kiểm kê tồn kho",
-                            description = "Chức năng đang được phát triển. Backend API đang xây dựng.",
+                        StocktakeModuleHost(
+                            apiService = RetrofitClient.apiService,
+                            currentUserId = currentUser.user_id.toLong(),
+                            userRole = currentUser.role,
+                            drawerIsOpen = drawerState.isOpen,
                             onMenuClick = {
                                 scope.launch {
                                     if (drawerState.isClosed) drawerState.open() else drawerState.close()
