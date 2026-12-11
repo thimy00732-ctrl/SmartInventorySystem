@@ -213,6 +213,7 @@ fun MainScreen(
                     ) {
                         bottomNavItems.forEach { item ->
                             val selected = currentScreen == item.route ||
+                                    (item.route == "SCANNER" && currentScreen == "barcode/scan") ||
                                     (item.route == "LIST" && (currentScreen == "FORM" || currentScreen == "DETAIL"))
 
                             NavigationBarItem(
@@ -612,7 +613,7 @@ fun AppContent(
             }
         }
 
-        "SCANNER" -> {
+        "SCANNER", "barcode/scan" -> {
             BarcodeScannerScreen(
                 onBarcodeScanned = { code ->
                     productViewModel.scanBarcode(
