@@ -877,6 +877,18 @@ class InventoryViewModel(
         }
     }
 
+    fun submitExportTransaction(transactionId: Long, onSuccess: () -> Unit = {}) {
+        viewModelScope.launch {
+            try {
+                val response = repository.submitExportTransaction(transactionId)
+                android.util.Log.d("InventoryVM", "✅ Submitted transaction $transactionId: ${response.message}")
+                onSuccess()
+            } catch (e: Exception) {
+                android.util.Log.e("InventoryVM", "❌ Error submitting export transaction: ${e.message}", e)
+            }
+        }
+    }
+
     fun resetCreateExportState() {
         _createExportUiState.value = CreateExportUiState.Idle
     }

@@ -403,6 +403,11 @@ interface ApiService {
         @Body request: com.sis.android.data.model.CreateExportTransactionRequest
     ): com.sis.android.data.model.CreateExportTransactionResponse
 
+    @POST("api/transactions/export/{id}/submit")
+    suspend fun submitExportTransaction(
+        @Path("id") transactionId: Long
+    ): com.sis.android.data.model.SubmitExportTransactionResponse
+
     // ========== WAREHOUSES ==========
 
     @GET("api/warehouses")

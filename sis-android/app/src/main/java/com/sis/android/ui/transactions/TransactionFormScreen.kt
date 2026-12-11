@@ -394,56 +394,82 @@ fun TransactionFormScreen(
                 item { Spacer(Modifier.height(80.dp)) }
             }
 
-            // ─── Nút Lưu nháp ────────────────────────────────────────────────
+            // ─── Nút Hành động: Lưu nháp / Gửi duyệt ─────────────────────
             Surface(
                 shadowElevation = 8.dp,
                 color = Color.White
             ) {
-                Button(
-                    onClick = {
-                        errorMessage = validate(selectedWarehouse, selectedTargetWarehouse, selectedSubtype, note, items)
-                        if (errorMessage.isBlank()) {
-                            val request = CreateExportTransactionRequest(
-                                warehouseId = selectedWarehouse!!.warehouseId,
-                                targetWarehouseId = if (selectedSubtype == "INTERNAL") selectedTargetWarehouse?.warehouseId else null,
-                                subtype = selectedSubtype,
-                                note = note.ifBlank { null },
-                                items = items.map {
-                                    ExportTransactionItemRequest(
-                                        productId = it.productId,
-                                        batchCode = it.batchCode,
-                                        quantity = it.quantity,
-                                        unitPrice = it.unitPrice,
-                                        note = it.note.ifBlank { null }
-                                    )
-                                }
-                            )
-                            if (transactionToEdit != null) {
-                                viewModel.updateExportDraft(transactionToEdit.transactionId, request)
-                            } else {
-                                viewModel.createExportDraft(request)
-                            }
-                        }
-                    },
-                    enabled = createState !is CreateExportUiState.Loading,
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
-                        .height(52.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = CrudColors.Primary,
-                        disabledContainerColor = CrudColors.Primary.copy(alpha = 0.5f)
-                    )
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    if (createState is CreateExportUiState.Loading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(22.dp),
-                            color = Color.White,
-                            strokeWidth = 2.dp
+                    Button(
+                        onClick = {
+                            errorMessage = validate(selectedWarehouse, selectedTargetWarehouse, selectedSubtype, note, items)
+                            if (errorMessage.isBlank()) {
+                                val request = CreateExportTransactionRequest(
+                                    warehouseId = selectedWarehouse!!.warehouseId,
+                                    targetWarehouseId = if (selectedSubtype == "INTERNAL") selectedTargetWarehouse?.warehouseId else null,
+                                    subtype = selectedSubtype,
+                                    note = note.ifBlank { null },
+                                    items = items.map {
+                                        ExportTransactionItemRequest(
+                                            productId = it.productId,
+                                            batchCode = it.batchCode,
+                                            quantity = it.quantity,
+                                            unitPrice = it.unitPrice,
+                                            note = it.note.ifBlank { null }
+                                        )
+                                    }
+                                )
+                                if (transactionToEdit != null) {
+                                    viewModel.updateExportDraft(transactionToEdit.transactionId, request)
+                                } else {
+                                    viewModel.createExportDraft(request)
+                                }
+                            }
+                        },
+                        enabled = createState !is CreateExportUiState.Loading,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(52.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = CrudColors.Primary,
+                            disabledContainerColor = CrudColors.Primary.copy(alpha = 0.5f)
                         )
-                    } else {
-                        Text("Lưu nháp (DRAFT)", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    ) {
+                        if (createState is CreateExportUiState.Loading) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(22.dp),
+                                color = Color.White,
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Text("Lưu nháp (DRAFT)", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+
+                    if (transactionToEdit != null) {
+                        Button(
+                            onClick = {
+                                viewModel.submitExportTransaction(transactionToEdit.transactionId) {
+                                    onCreatedSuccess(transactionToEdit.transactionId)
+                                }
+                            },
+                            enabled = createState !is CreateExportUiState.Loading,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(52.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF27844B)
+                            )
+                        ) {
+                            Text("Gửi duyệt", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }

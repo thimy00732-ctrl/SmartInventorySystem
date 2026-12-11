@@ -194,6 +194,11 @@ class InventoryRepository(
     ): com.sis.android.data.model.CreateExportTransactionResponse =
         apiService.updateExportTransaction(transactionId, request)
 
+    suspend fun submitExportTransaction(
+        transactionId: Long
+    ): com.sis.android.data.model.SubmitExportTransactionResponse =
+        apiService.submitExportTransaction(transactionId)
+
     suspend fun getWarehouses(): List<com.sis.android.data.model.WarehouseOption> =
         apiService.getWarehouses()
     

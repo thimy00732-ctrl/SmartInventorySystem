@@ -125,5 +125,13 @@ data class CreateExportTransactionResponse(
     @SerializedName("totalValue") val totalValue: java.math.BigDecimal
 )
 
+data class SubmitExportTransactionResponse(
+    @SerializedName("transactionId") val transactionId: Long,
+    @SerializedName("transactionType") val transactionType: String = "EXPORT",
+    @SerializedName("status") val status: String = "PENDING",
+    @SerializedName("submittedAt") val submittedAt: String,
+    @SerializedName("message") val message: String
+)
+
 // Model đơn giản cho dropdown chọn kho — dùng WarehouseOption từ WarehouseOption.kt
 
