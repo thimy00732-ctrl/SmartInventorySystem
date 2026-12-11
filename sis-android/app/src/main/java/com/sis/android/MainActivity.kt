@@ -7,35 +7,23 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.sis.android.data.model.Category
 import com.sis.android.data.model.ManagedStaff
-import com.sis.android.data.model.Product
-import com.sis.android.data.model.Supplier
 import com.sis.android.data.model.User
 import com.sis.android.data.remote.RetrofitClient
 import com.sis.android.di.AppModule
 import com.sis.android.ui.auth.LoginScreen
-import com.sis.android.ui.categories.CategoryDetailScreen
-import com.sis.android.ui.categories.CategoryFormScreen
 import com.sis.android.ui.categories.CategoryListScreen
 import com.sis.android.ui.components.PlaceholderScreen
-import com.sis.android.ui.inventory.InventoryAlertsScreen
 import com.sis.android.ui.inventory.InventoryModuleHost
 import com.sis.android.ui.inventory.InventoryUserRole
 import com.sis.android.ui.navigation.AppNavigationDrawer
-import com.sis.android.ui.products.BarcodeScannerScreen
-import com.sis.android.ui.products.ProductDetailScreen
-import com.sis.android.ui.products.ProductFormScreen
 import com.sis.android.ui.products.ProductListScreen
 import com.sis.android.ui.staffmanagement.StaffManagementDetailScreen
 import com.sis.android.ui.staffmanagement.StaffManagementFormScreen
 import com.sis.android.ui.staffmanagement.StaffManagementListScreen
 import com.sis.android.ui.staffmanagement.StaffManagementViewModel
-import com.sis.android.ui.suppliers.SupplierDetailScreen
-import com.sis.android.ui.suppliers.SupplierFormScreen
 import com.sis.android.ui.suppliers.SupplierListScreen
 import com.sis.android.ui.theme.SISTheme
 import com.sis.android.ui.transactions.TransactionDetailScreen
@@ -70,13 +58,10 @@ class MainActivity : ComponentActivity() {
         val authRepository = remember { AppModule.provideAuthRepository(this@MainActivity) }
         val sessionManager = remember { AppModule.provideSessionManager(this@MainActivity) }
         val scope = rememberCoroutineScope()
-
         var isLoggedIn by remember { mutableStateOf(false) }
 
         if (!isLoggedIn) {
-            LoginScreen(
-                onLoginSuccess = { _ -> isLoggedIn = true }
-            )
+            LoginScreen(onLoginSuccess = { _ -> isLoggedIn = true })
         } else {
             MainScreen(
                 currentUser = User(
@@ -103,11 +88,10 @@ class MainActivity : ComponentActivity() {
         val drawerState = rememberDrawerState(DrawerValue.Closed)
         val isAdmin = currentUser.role == "ADMIN"
 
-        // ── ViewModels ────────────────────────────────────────────────────────
+        // ViewModels
         val productViewModel: ProductViewModel = viewModel()
         val categoryViewModel: CategoryViewModel = viewModel()
         val supplierViewModel: SupplierViewModel = viewModel()
-
         val staffRepository = remember { AppModule.provideStaffRepository() }
         val sessionManager = remember { AppModule.provideSessionManager(this@MainActivity) }
         val staffViewModel: StaffManagementViewModel = viewModel(
@@ -116,30 +100,19 @@ class MainActivity : ComponentActivity() {
                 sessionManager = sessionManager
             )
         )
-
         val inventoryRepository = remember { AppModule.provideInventoryRepository() }
         val inventoryViewModel: InventoryViewModel = viewModel(
             factory = InventoryViewModel.Factory(inventoryRepository)
         )
 
-        // ── Navigation state ──────────────────────────────────────────────────
+        // Navigation state
         var currentScreen by remember { mutableStateOf("dashboard") }
-
-        // Products
-        var selectedProduct by remember { mutableStateOf<Product?>(null) }
-        // Categories
-        var selectedCategory by remember { mutableStateOf<Category?>(null) }
-        // Suppliers
-        var selectedSupplier by remember { mutableStateOf<Supplier?>(null) }
-        // Staff
         var selectedStaff by remember { mutableStateOf<ManagedStaff?>(null) }
         var showAddStaffForm by remember { mutableStateOf(false) }
         var showEditStaffForm by remember { mutableStateOf(false) }
-        // Export transaction
         var selectedExportTransactionId by remember { mutableStateOf<Long?>(null) }
 
         val inventoryRole = if (isAdmin) InventoryUserRole.ADMIN else InventoryUserRole.WAREHOUSE_STAFF
-
         val onMenuClick: () -> Unit = {
             scope.launch {
                 if (drawerState.isClosed) drawerState.open() else drawerState.close()
@@ -217,7 +190,7 @@ class MainActivity : ComponentActivity() {
                     onMenuClick = onMenuClick
                 )
 
-                // ── Phiếu xuất kho — màn hình của bạn ────────────────────────
+                // ── Phiếu xuất kho (US-49+) ───────────────────────────────────
                 currentScreen == "receipts/export" -> {
                     if (selectedExportTransactionId != null) {
                         TransactionDetailScreen(
@@ -245,188 +218,52 @@ class MainActivity : ComponentActivity() {
                 )
 
                 // ── Products ──────────────────────────────────────────────────
-                currentScreen == "products/detail" && selectedProduct != null ->
-                    ProductDetailScreen(
-                        product = selectedProduct!!,
-                        isAdmin = isAdmin,
-                        onBackClick = {
-                            selectedProduct = null
-                            currentScreen = "products"
-                        },
-                        onEditClick = { p ->
-                            selectedProduct = p
-                            currentScreen = "products/edit"
-                        },
-                        onDeleteClick = {
-                            productViewModel.deleteProduct(it)
-                            selectedProduct = null
-                            currentScreen = "products"
-                        },
-                        onToggleActiveClick = {
-                            productViewModel.toggleActive(it)
-                        }
-                    )
+                currentScreen == "products" -> ProductListScreen(
+                    viewModel = productViewModel,
+                    isAdmin = isAdmin,
+                    onProductClick = { currentScreen = "products/detail" },
+                    onAddClick = { currentScreen = "products/add" },
+                    onScanClick = { currentScreen = "products/scan" },
+                    onMenuClick = onMenuClick
+                )
 
-                currentScreen == "products/edit" && selectedProduct != null ->
-                    ProductFormScreen(
-                        productToEdit = selectedProduct,
-                        categories = productViewModel.categories.value,
-                        isSaving = productViewModel.isSaving.value,
-                        serverError = productViewModel.serverError.value,
-                        onSave = { p ->
-                            productViewModel.updateProduct(p)
-                            currentScreen = "products/detail"
-                        },
-                        onBackClick = { currentScreen = "products/detail" }
-                    )
-
-                currentScreen == "products/add" ->
-                    ProductFormScreen(
-                        productToEdit = null,
-                        categories = productViewModel.categories.value,
-                        isSaving = productViewModel.isSaving.value,
-                        serverError = productViewModel.serverError.value,
-                        onSave = { p ->
-                            productViewModel.addProduct(p)
-                            currentScreen = "products"
-                        },
-                        onBackClick = { currentScreen = "products" }
-                    )
-
-                currentScreen == "products/scan" ->
-                    BarcodeScannerScreen(
-                        onBack = { currentScreen = "products" },
-                        onScanned = { currentScreen = "products" }
-                    )
-
-                currentScreen == "products" ->
-                    ProductListScreen(
-                        viewModel = productViewModel,
-                        isAdmin = isAdmin,
-                        onProductClick = { p ->
-                            selectedProduct = p
-                            currentScreen = "products/detail"
-                        },
-                        onAddClick = { currentScreen = "products/add" },
-                        onScanClick = { currentScreen = "products/scan" },
-                        onMenuClick = onMenuClick
-                    )
+                currentScreen.startsWith("products/") -> PlaceholderScreen(
+                    title = "Sản phẩm",
+                    description = "Đang xử lý...",
+                    onMenuClick = onMenuClick
+                )
 
                 // ── Categories ────────────────────────────────────────────────
-                currentScreen == "categories/detail" && selectedCategory != null ->
-                    CategoryDetailScreen(
-                        category = selectedCategory!!,
-                        isAdmin = isAdmin,
-                        onBackClick = {
-                            selectedCategory = null
-                            currentScreen = "categories"
-                        },
-                        onEditClick = { c ->
-                            selectedCategory = c
-                            currentScreen = "categories/edit"
-                        },
-                        onDeleteClick = {
-                            categoryViewModel.deleteCategory(it)
-                            selectedCategory = null
-                            currentScreen = "categories"
-                        },
-                        onToggleActiveClick = { categoryViewModel.toggleActive(it) }
-                    )
+                currentScreen == "categories" -> CategoryListScreen(
+                    viewModel = categoryViewModel,
+                    isAdmin = isAdmin,
+                    onCategoryClick = { currentScreen = "categories/detail" },
+                    onAddClick = { currentScreen = "categories/add" },
+                    onMenuClick = onMenuClick
+                )
 
-                currentScreen == "categories/edit" && selectedCategory != null ->
-                    CategoryFormScreen(
-                        categoryToEdit = selectedCategory,
-                        isSaving = categoryViewModel.isSaving.value,
-                        serverError = categoryViewModel.serverError.value,
-                        onSave = { c ->
-                            categoryViewModel.updateCategory(c)
-                            currentScreen = "categories/detail"
-                        },
-                        onBackClick = { currentScreen = "categories/detail" }
-                    )
-
-                currentScreen == "categories/add" ->
-                    CategoryFormScreen(
-                        categoryToEdit = null,
-                        isSaving = categoryViewModel.isSaving.value,
-                        serverError = categoryViewModel.serverError.value,
-                        onSave = { c ->
-                            categoryViewModel.addCategory(c)
-                            currentScreen = "categories"
-                        },
-                        onBackClick = { currentScreen = "categories" }
-                    )
-
-                currentScreen == "categories" ->
-                    CategoryListScreen(
-                        viewModel = categoryViewModel,
-                        isAdmin = isAdmin,
-                        onCategoryClick = { c ->
-                            selectedCategory = c
-                            currentScreen = "categories/detail"
-                        },
-                        onAddClick = { currentScreen = "categories/add" },
-                        onMenuClick = onMenuClick
-                    )
+                currentScreen.startsWith("categories/") -> PlaceholderScreen(
+                    title = "Danh mục",
+                    description = "Đang xử lý...",
+                    onMenuClick = onMenuClick
+                )
 
                 // ── Suppliers ─────────────────────────────────────────────────
-                currentScreen == "suppliers/detail" && selectedSupplier != null ->
-                    SupplierDetailScreen(
-                        supplier = selectedSupplier!!,
-                        isAdmin = isAdmin,
-                        onBackClick = {
-                            selectedSupplier = null
-                            currentScreen = "suppliers"
-                        },
-                        onEditClick = { s ->
-                            selectedSupplier = s
-                            currentScreen = "suppliers/edit"
-                        },
-                        onDeleteClick = {
-                            supplierViewModel.deleteSupplier(it)
-                            selectedSupplier = null
-                            currentScreen = "suppliers"
-                        },
-                        onToggleActiveClick = { supplierViewModel.toggleActive(it) }
-                    )
+                currentScreen == "suppliers" -> SupplierListScreen(
+                    viewModel = supplierViewModel,
+                    isAdmin = isAdmin,
+                    onSupplierClick = { currentScreen = "suppliers/detail" },
+                    onAddClick = { currentScreen = "suppliers/add" },
+                    onMenuClick = onMenuClick
+                )
 
-                currentScreen == "suppliers/edit" && selectedSupplier != null ->
-                    SupplierFormScreen(
-                        supplierToEdit = selectedSupplier,
-                        isSaving = supplierViewModel.isSaving.value,
-                        serverError = supplierViewModel.serverError.value,
-                        onSave = { s ->
-                            supplierViewModel.updateSupplier(s)
-                            currentScreen = "suppliers/detail"
-                        },
-                        onBackClick = { currentScreen = "suppliers/detail" }
-                    )
+                currentScreen.startsWith("suppliers/") -> PlaceholderScreen(
+                    title = "Nhà cung cấp",
+                    description = "Đang xử lý...",
+                    onMenuClick = onMenuClick
+                )
 
-                currentScreen == "suppliers/add" ->
-                    SupplierFormScreen(
-                        supplierToEdit = null,
-                        isSaving = supplierViewModel.isSaving.value,
-                        serverError = supplierViewModel.serverError.value,
-                        onSave = { s ->
-                            supplierViewModel.addSupplier(s)
-                            currentScreen = "suppliers"
-                        },
-                        onBackClick = { currentScreen = "suppliers" }
-                    )
-
-                currentScreen == "suppliers" ->
-                    SupplierListScreen(
-                        viewModel = supplierViewModel,
-                        isAdmin = isAdmin,
-                        onSupplierClick = { s ->
-                            selectedSupplier = s
-                            currentScreen = "suppliers/detail"
-                        },
-                        onAddClick = { currentScreen = "suppliers/add" },
-                        onMenuClick = onMenuClick
-                    )
-
-                // ── Placeholder cho route chưa làm ───────────────────────────
+                // ── Placeholder ───────────────────────────────────────────────
                 else -> PlaceholderScreen(
                     title = when (currentScreen) {
                         "dashboard" -> "Tổng quan"
