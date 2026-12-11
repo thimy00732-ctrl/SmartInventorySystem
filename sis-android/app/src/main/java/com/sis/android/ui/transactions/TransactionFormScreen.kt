@@ -286,6 +286,40 @@ fun TransactionFormScreen(
                     }
                 }
 
+                // ─── Thống kê tổng quan phiếu real-time (US-51) ─────────────
+                item {
+                    val totalLines = items.size
+                    val totalQuantity = items.fold(BigDecimal.ZERO) { acc, i -> acc.add(i.quantity) }
+                    val totalValue = items.fold(BigDecimal.ZERO) { acc, i -> acc.add(i.quantity.multiply(i.unitPrice)) }
+
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF4F6FA)),
+                        shape = RoundedCornerShape(14.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, CrudColors.BorderColor)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text("Số dòng sản phẩm", fontSize = 11.sp, color = CrudColors.TextSecondary)
+                                Text("$totalLines dòng", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = CrudColors.TextPrimary)
+                            }
+                            Column {
+                                Text("Tổng số lượng", fontSize = 11.sp, color = CrudColors.TextSecondary)
+                                Text(totalQuantity.toPlainString(), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = CrudColors.Primary)
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text("Tổng tiền ước tính", fontSize = 11.sp, color = CrudColors.TextSecondary)
+                                Text("${totalValue.toPlainString()} đ", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = CrudColors.Primary)
+                            }
+                        }
+                    }
+                }
+
                 // ─── Danh sách sản phẩm ────────────────────────────────────────
                 item {
                     Row(
@@ -595,11 +629,18 @@ private fun validate(
         return "Xuất hủy / thanh lý (DISPOSAL) yêu cầu nhập ghi chú nguyên nhân."
     }
 
+    val seenPairs = mutableSetOf<Pair<Long, String>>()
     for ((idx, item) in items.withIndex()) {
         val lineNo = idx + 1
         if (item.productId <= 0) return "Dòng $lineNo: Mã sản phẩm không hợp lệ."
         if (item.quantity <= BigDecimal.ZERO) return "Dòng $lineNo: Số lượng phải lớn hơn 0."
         if (item.unitPrice < BigDecimal.ZERO) return "Dòng $lineNo: Đơn giá không được âm."
+
+        val key = Pair(item.productId, item.batchCode.trim().uppercase())
+        if (key in seenPairs) {
+            return "Dòng $lineNo: Sản phẩm ID ${item.productId} với mã lô '${item.batchCode}' bị trùng lặp với dòng trước."
+        }
+        seenPairs.add(key)
     }
     return ""
 }
