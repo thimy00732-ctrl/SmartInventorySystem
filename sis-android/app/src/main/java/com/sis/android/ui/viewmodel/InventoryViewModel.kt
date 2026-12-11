@@ -825,8 +825,6 @@ class InventoryViewModel(
         }
     }
 
-    // ==================== US-49: Create Export Transaction ====================
-
     private val _createExportUiState =
         MutableStateFlow<CreateExportUiState>(CreateExportUiState.Idle)
     val createExportUiState: StateFlow<CreateExportUiState> = _createExportUiState.asStateFlow()

@@ -803,14 +803,7 @@ private fun formFieldColors() = OutlinedTextFieldDefaults.colors(
     focusedBorderColor = CrudColors.Primary
 )
 
-/** State nội bộ cho mỗi dòng sản phẩm trong form */
-data class ExportItemState(
-    val productId: Long = 0L,
-    val batchCode: String = "",
-    val quantity: BigDecimal = BigDecimal.ZERO,
-    val unitPrice: BigDecimal = BigDecimal.ZERO,
-    val note: String = ""
-)
+/** State nội bộ cho mỗi dòng sản phẩm trong form — xem data/model/ExportItemState.kt */
 
 private fun emptyExportItem() = ExportItemState()
 

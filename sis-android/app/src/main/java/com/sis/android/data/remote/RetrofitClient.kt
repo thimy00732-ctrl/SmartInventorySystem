@@ -1,11 +1,20 @@
 package com.sis.android.data.remote
 
 import android.content.Context
+import com.google.gson.GsonBuilder
+import com.google.gson.JsonDeserializationContext
+import com.google.gson.JsonDeserializer
+import com.google.gson.JsonElement
+import com.google.gson.JsonPrimitive
+import com.google.gson.JsonSerializationContext
+import com.google.gson.JsonSerializer
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
+import java.lang.reflect.Type
+import java.math.BigDecimal
 import java.util.concurrent.TimeUnit
 
 object RetrofitClient {
@@ -74,6 +83,24 @@ object RetrofitClient {
         level = HttpLoggingInterceptor.Level.BODY
     }
 
+    /**
+     * Custom Gson adapter cho BigDecimal.
+     * BE dùng BigDecimalSerializer (kotlinx) đọc/ghi dạng String.
+     * → FE phải serialize BigDecimal thành String: 10 → "10", 32000 → "32000"
+     */
+    private val gson = GsonBuilder()
+        .registerTypeAdapter(BigDecimal::class.java, object : JsonSerializer<BigDecimal> {
+            override fun serialize(src: BigDecimal, type: Type, ctx: JsonSerializationContext): JsonElement {
+                return JsonPrimitive(src.toPlainString())  // gửi "10" thay vì 10
+            }
+        })
+        .registerTypeAdapter(BigDecimal::class.java, object : JsonDeserializer<BigDecimal> {
+            override fun deserialize(json: JsonElement, type: Type, ctx: JsonDeserializationContext): BigDecimal {
+                return BigDecimal(json.asString)
+            }
+        })
+        .create()
+
     private val okHttpClient = OkHttpClient.Builder()
         .addInterceptor(authInterceptor)      // Thêm token vào header
         .addInterceptor(loggingInterceptor)   // Log request/response
@@ -85,7 +112,7 @@ object RetrofitClient {
     val instance: Retrofit = Retrofit.Builder()
         .baseUrl(BASE_URL)
         .client(okHttpClient)
-        .addConverterFactory(GsonConverterFactory.create())
+        .addConverterFactory(GsonConverterFactory.create(gson))
         .build()
 
     val apiService: ApiService = instance.create(ApiService::class.java)
