@@ -183,5 +183,24 @@ fun Route.transactionRoutes(
 
             call.respond(HttpStatusCode.OK, result)
         }
+
+        /**
+         * US-56 / UC56: Xác nhận xuất kho COMPLETED.
+         * 
+         * POST /api/transactions/export/{id}/complete
+         */
+        post("/export/{id}/complete") {
+            val userId = try {
+                call.getUserId()
+            } catch (_: Exception) {
+                1L // Fallback user_id = 1 cho việc test trực tiếp
+            }
+            val transactionId = call.parameters["id"]?.toLongOrNull()
+                ?: throw IllegalArgumentException("Transaction ID không hợp lệ")
+
+            val result = transactionController.completeExport(transactionId, userId)
+
+            call.respond(HttpStatusCode.OK, result)
+        }
     }
 }

@@ -342,4 +342,22 @@ class TransactionService(
 
         transactionRepository.rejectExportTransaction(transactionId, userId, rejectionReason)
     }
+
+    /**
+     * US-56 / UC56: Xác nhận xuất kho hoàn tất COMPLETED.
+     */
+    suspend fun completeExport(
+        transactionId: Long,
+        userId: Long
+    ): com.sis.backend.dto.CompleteExportTransactionResponse = withContext(Dispatchers.IO) {
+        val existing = transactionRepository.getTransactionDetail(transactionId)
+            ?: throw ResourceNotFoundException("Transaction", transactionId)
+
+        val validStatus = setOf("APPROVED", "PENDING", "DRAFT")
+        if (existing.status !in validStatus) {
+            throw ValidationException("Không thể hoàn tất phiếu xuất ở trạng thái ${existing.status}")
+        }
+
+        transactionRepository.completeExportTransaction(transactionId, userId)
+    }
 }

@@ -87,3 +87,12 @@ data class RejectExportTransactionResponse(
     val approvedById: Long,
     val message: String = "Từ chối phiếu xuất kho thành công. Số lượng giữ chỗ đã được giải phóng."
 )
+
+@Serializable
+data class CompleteExportTransactionResponse(
+    val transactionId: Long,
+    val transactionType: String = "EXPORT",
+    val status: String = "COMPLETED",
+    val completedAt: String,
+    val message: String = "Xác nhận xuất kho hoàn tất thành công. Tồn kho đã được trừ thực tế."
+)

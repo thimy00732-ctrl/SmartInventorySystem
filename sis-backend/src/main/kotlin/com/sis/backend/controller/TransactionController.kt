@@ -94,4 +94,12 @@ class TransactionController(
         userId: Long,
         rejectionReason: String
     ) = transactionService.rejectExport(transactionId, userId, rejectionReason)
+
+    /**
+     * US-56 / UC56: Xác nhận xuất kho COMPLETED.
+     */
+    suspend fun completeExport(
+        transactionId: Long,
+        userId: Long
+    ) = transactionService.completeExport(transactionId, userId)
 }
