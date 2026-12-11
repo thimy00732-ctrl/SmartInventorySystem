@@ -530,6 +530,7 @@ private fun ExportItemCard(
                         shape = RoundedCornerShape(10.dp),
                         colors = formFieldColors()
                     )
+                    Text("Kiểm tra tồn khả dụng tự động theo kho", fontSize = 10.sp, color = CrudColors.TextSecondary, modifier = Modifier.padding(top = 2.dp))
                 }
                 Column(Modifier.weight(1f)) {
                     FormLabel("Đơn giá")
