@@ -160,6 +160,7 @@ class TransactionService(
             throw ValidationException("Danh sách sản phẩm xuất kho không được rỗng")
         }
 
+        val seenProductBatches = mutableSetOf<Pair<Long, String>>()
         for (item in request.items) {
             if (item.productId <= 0) {
                 throw ValidationException("productId phải lớn hơn 0")
@@ -170,6 +171,12 @@ class TransactionService(
             if (item.unitPrice < java.math.BigDecimal.ZERO) {
                 throw ValidationException("Đơn giá xuất không được âm")
             }
+
+            val key = Pair(item.productId, item.batchCode.trim().uppercase())
+            if (key in seenProductBatches) {
+                throw ValidationException("Sản phẩm ID ${item.productId} với mã lô '${item.batchCode}' bị trùng lặp trong phiếu xuất kho")
+            }
+            seenProductBatches.add(key)
         }
 
         transactionRepository.createExportDraftTransaction(userId, request)
