@@ -178,13 +178,13 @@ internal fun DashboardContent(
         }
 
         item {
-            Row(
+            Column(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 DashboardCard(
                     title = "Nhập / Xuất kho",
-                    modifier = Modifier.weight(1.6f)
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     TabRow(
                         selectedTabIndex = movementMode,
@@ -202,7 +202,7 @@ internal fun DashboardContent(
                 }
                 DashboardCard(
                     title = "Top sản phẩm biến động",
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     TopMovingProducts(data.topMovingProducts)
                 }
