@@ -107,10 +107,7 @@ class DashboardRepository(
                 WHERE i.expiry_date IS NOT NULL
             )
             SELECT
-                (SELECT COUNT(DISTINCT p.product_id)
-                 FROM scoped_products p
-                 INNER JOIN inventory i ON i.product_id = p.product_id
-                 INNER JOIN scoped_warehouses w ON w.warehouse_id = i.warehouse_id)
+                (SELECT COUNT(*) FROM scoped_products)
                     AS active_product_count,
                 (SELECT COUNT(DISTINCT i.product_id)
                  FROM inventory i
