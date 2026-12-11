@@ -37,7 +37,7 @@ import com.sis.android.ui.viewmodel.ThresholdFilters
 fun InventoryThresholdScreen(
     viewModel: InventoryViewModel,
     canEditThresholds: Boolean,
-    onBack: () -> Unit
+    onMenuClick: () -> Unit
 ) {
     val thresholdUiState by viewModel.thresholdUiState.collectAsState()
     val filterOptions by viewModel.filterOptions.collectAsState()
@@ -69,11 +69,7 @@ fun InventoryThresholdScreen(
             AppHeader(
                 title = "Thiết lập ngưỡng",
                 subtitle = "Cấu hình tồn tối thiểu và tối đa",
-                actions = {
-                    TextButton(onClick = onBack) {
-                        Text("Quay lại", color = Color.White, fontSize = 13.sp)
-                    }
-                }
+                onMenu = onMenuClick
             )
 
             Column(

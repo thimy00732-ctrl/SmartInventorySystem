@@ -33,7 +33,7 @@ import java.time.format.DateTimeParseException
 @Composable
 fun TransactionListScreen(
     viewModel: InventoryViewModel,
-    onBack: () -> Unit,
+    onMenuClick: () -> Unit,
     onOpenDetail: (Long) -> Unit
 ) {
     val state by viewModel.transactionMovementsUiState.collectAsState()
@@ -53,12 +53,10 @@ fun TransactionListScreen(
             AppHeader(
                 title = "Lịch sử biến động",
                 subtitle = "Tra cứu thay đổi tồn kho theo từng phiếu",
+                onMenu = onMenuClick,
                 actions = {
                     IconButton(onClick = { showFilters = true }) {
                         Icon(Icons.Default.Tune, contentDescription = "Lọc", tint = Color.White)
-                    }
-                    TextButton(onClick = onBack) {
-                        Text("Quay lại", color = Color.White, fontSize = 13.sp)
                     }
                 }
             )

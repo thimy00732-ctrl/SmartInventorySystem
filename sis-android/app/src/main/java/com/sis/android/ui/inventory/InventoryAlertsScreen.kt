@@ -37,7 +37,7 @@ import com.sis.android.ui.viewmodel.InventoryViewModel
 fun InventoryAlertsScreen(
     viewModel: InventoryViewModel,
     canManageThresholds: Boolean,
-    onBack: () -> Unit,
+    onMenuClick: () -> Unit,
     onGoToThresholds: () -> Unit
 ) {
     val alertUiState by viewModel.alertUiState.collectAsState()
@@ -78,6 +78,7 @@ fun InventoryAlertsScreen(
             AppHeader(
                 title = "Cảnh báo tồn kho",
                 subtitle = "Theo dõi sản phẩm tồn thấp và vượt mức",
+                onMenu = onMenuClick,
                 actions = {
                     IconButton(onClick = { showFilterSheet = true }) {
                         Icon(Icons.Default.Tune, contentDescription = "Lọc cảnh báo", tint = Color.White)
@@ -86,9 +87,6 @@ fun InventoryAlertsScreen(
                         TextButton(onClick = onGoToThresholds) {
                             Text("Ngưỡng", color = Color.White, fontSize = 13.sp)
                         }
-                    }
-                    TextButton(onClick = onBack) {
-                        Text("Quay lại", color = Color.White, fontSize = 13.sp)
                     }
                 }
             )

@@ -31,7 +31,7 @@ import com.sis.android.ui.viewmodel.StockLedgerUiState
 @Composable
 fun StockLedgerScreen(
     viewModel: InventoryViewModel,
-    onBack: () -> Unit
+    onMenuClick: () -> Unit
 ) {
     val stockLedgerUiState by viewModel.stockLedgerUiState.collectAsState()
     val filterOptions by viewModel.filterOptions.collectAsState()
@@ -70,6 +70,7 @@ fun StockLedgerScreen(
             AppHeader(
                 title = "Sổ ghi nhận tồn kho",
                 subtitle = "Lịch sử nhập xuất và điều chỉnh",
+                onMenu = onMenuClick,
                 actions = {
                     IconButton(onClick = { showFilters = !showFilters }) {
                         Icon(
@@ -77,9 +78,6 @@ fun StockLedgerScreen(
                             contentDescription = if (showFilters) "Ẩn bộ lọc" else "Mở bộ lọc",
                             tint = Color.White
                         )
-                    }
-                    TextButton(onClick = onBack) {
-                        Text("Quay lại", color = Color.White, fontSize = 13.sp)
                     }
                 }
             )

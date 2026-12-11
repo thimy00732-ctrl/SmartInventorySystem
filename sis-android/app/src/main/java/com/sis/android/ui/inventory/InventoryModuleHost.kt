@@ -1,5 +1,6 @@
 package com.sis.android.ui.inventory
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -13,6 +14,7 @@ import com.sis.android.data.remote.ApiService
 import com.sis.android.data.repository.InventoryRepository
 import com.sis.android.ui.viewmodel.InventoryViewModel
 import com.sis.android.ui.transactions.TransactionDetailScreen
+import com.sis.android.ui.transactions.TransactionPrintScreen
 import com.sis.android.ui.transactions.TransactionListScreen
 
 /**
@@ -28,6 +30,7 @@ fun InventoryModuleHost(
     userRole: InventoryUserRole = InventoryUserRole.WAREHOUSE_STAFF,
     apiService: ApiService,
     initialScreen: String? = null,
+    drawerIsOpen: Boolean,
     onReturnToInventoryList: () -> Unit,
     onMenuClick: () -> Unit
 ) {
@@ -40,9 +43,25 @@ fun InventoryModuleHost(
     
     var currentScreen by remember { mutableStateOf(InventoryModuleScreen.LIST) }
     var selectedTransactionId by remember { mutableStateOf<Long?>(null) }
+    var selectedPrintTransactionId by remember { mutableStateOf<Long?>(null) }
     val returnToInventoryList = {
         currentScreen = InventoryModuleScreen.LIST
         onReturnToInventoryList()
+    }
+
+    BackHandler(enabled = currentScreen != InventoryModuleScreen.LIST && !drawerIsOpen) {
+        when (currentScreen) {
+            InventoryModuleScreen.TRANSACTION_PRINT ->
+                currentScreen = InventoryModuleScreen.TRANSACTION_DETAIL
+            InventoryModuleScreen.TRANSACTION_DETAIL ->
+                currentScreen = InventoryModuleScreen.TRANSACTIONS
+            InventoryModuleScreen.LIST -> Unit
+            InventoryModuleScreen.VALUATION -> {
+                viewModel.resetValuationFilters()
+                returnToInventoryList()
+            }
+            else -> returnToInventoryList()
+        }
     }
     
     // Listen to initialScreen changes from navigation drawer
@@ -80,7 +99,7 @@ fun InventoryModuleHost(
         InventoryModuleScreen.ALERTS -> InventoryAlertsScreen(
             viewModel = viewModel,
             canManageThresholds = canViewThresholds,
-            onBack = returnToInventoryList,
+            onMenuClick = onMenuClick,
             onGoToThresholds = {
                 if (canManageThresholds) currentScreen = InventoryModuleScreen.THRESHOLDS
             }
@@ -91,7 +110,7 @@ fun InventoryModuleHost(
                 InventoryThresholdScreen(
                     viewModel = viewModel,
                     canEditThresholds = canManageThresholds,
-                    onBack = returnToInventoryList
+                    onMenuClick = onMenuClick
                 )
             } else {
                 // Redirect to main if no permission
@@ -104,10 +123,7 @@ fun InventoryModuleHost(
                 InventoryValuationScreen(
                     viewModel = viewModel,
                     userRole = userRole,
-                    onBack = {
-                        viewModel.resetValuationFilters()
-                        returnToInventoryList()
-                    }
+                    onMenuClick = onMenuClick
                 )
             } else {
                 // Redirect to main if no permission
@@ -117,12 +133,12 @@ fun InventoryModuleHost(
         
         InventoryModuleScreen.STOCK_LEDGER -> StockLedgerScreen(
             viewModel = viewModel,
-            onBack = returnToInventoryList
+            onMenuClick = onMenuClick
         )
 
         InventoryModuleScreen.TRANSACTIONS -> TransactionListScreen(
             viewModel = viewModel,
-            onBack = returnToInventoryList,
+            onMenuClick = onMenuClick,
             onOpenDetail = {
                 selectedTransactionId = it
                 currentScreen = InventoryModuleScreen.TRANSACTION_DETAIL
@@ -133,10 +149,24 @@ fun InventoryModuleHost(
             TransactionDetailScreen(
                 transactionId = transactionId,
                 viewModel = viewModel,
-                onBack = { currentScreen = InventoryModuleScreen.TRANSACTIONS }
+                onMenuClick = onMenuClick,
+                onPrint = {
+                    selectedPrintTransactionId = it
+                    currentScreen = InventoryModuleScreen.TRANSACTION_PRINT
+                }
             )
         } ?: run {
             currentScreen = InventoryModuleScreen.TRANSACTIONS
+        }
+
+        InventoryModuleScreen.TRANSACTION_PRINT -> selectedPrintTransactionId?.let { transactionId ->
+            TransactionPrintScreen(
+                transactionId = transactionId,
+                apiService = apiService,
+                onMenuClick = onMenuClick
+            )
+        } ?: run {
+            currentScreen = InventoryModuleScreen.TRANSACTION_DETAIL
         }
     }
 }
@@ -148,7 +178,8 @@ private enum class InventoryModuleScreen {
     VALUATION,
     STOCK_LEDGER,
     TRANSACTIONS,
-    TRANSACTION_DETAIL
+    TRANSACTION_DETAIL,
+    TRANSACTION_PRINT
 }
 
 // ViewModel Factory

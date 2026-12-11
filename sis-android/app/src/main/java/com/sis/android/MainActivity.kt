@@ -279,6 +279,7 @@ fun MainScreen(
                             userRole = inventoryRole,
                             apiService = RetrofitClient.apiService,
                             initialScreen = screenName,
+                            drawerIsOpen = drawerState.isOpen,
                             onReturnToInventoryList = { currentScreen = "inventory/list" },
                             onMenuClick = {
                                 scope.launch {

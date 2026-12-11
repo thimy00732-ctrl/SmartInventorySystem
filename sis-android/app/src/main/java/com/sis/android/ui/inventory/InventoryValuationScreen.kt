@@ -35,7 +35,7 @@ import java.math.BigDecimal
 fun InventoryValuationScreen(
     viewModel: InventoryViewModel,
     userRole: InventoryUserRole,
-    onBack: () -> Unit
+    onMenuClick: () -> Unit
 ) {
     val valuationUiState by viewModel.valuationUiState.collectAsState()
     val valuationFilters by viewModel.valuationFilters.collectAsState()
@@ -78,12 +78,10 @@ fun InventoryValuationScreen(
             AppHeader(
                 title = "Giá trị tồn kho",
                 subtitle = "Tổng hợp theo giá vốn hiện tại",
+                onMenu = onMenuClick,
                 actions = {
                     IconButton(onClick = { showFilterSheet = true }) {
                         Icon(Icons.Default.Tune, contentDescription = "Lọc giá trị tồn", tint = Color.White)
-                    }
-                    TextButton(onClick = onBack) {
-                        Text("Quay lại", color = Color.White, fontSize = 13.sp)
                     }
                 }
             )

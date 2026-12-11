@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Print
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -31,9 +33,14 @@ import java.time.format.DateTimeFormatter
 fun TransactionDetailScreen(
     transactionId: Long,
     viewModel: InventoryViewModel,
-    onBack: () -> Unit
+    onMenuClick: () -> Unit,
+    onPrint: (Long) -> Unit
 ) {
     val state by viewModel.transactionDetailUiState.collectAsState()
+    val canPrint = (state as? TransactionDetailUiState.Success)
+        ?.detail
+        ?.transactionType
+        ?.let { it in setOf("IMPORT", "EXPORT", "STOCKTAKE") } == true
     LaunchedEffect(transactionId) {
         viewModel.loadTransactionDetail(transactionId)
     }
@@ -46,9 +53,12 @@ fun TransactionDetailScreen(
             AppHeader(
                 title = "Truy vết phiếu #$transactionId",
                 subtitle = "Thông tin phiếu và chi tiết sản phẩm",
+                onMenu = onMenuClick,
                 actions = {
-                    TextButton(onClick = onBack) {
-                        Text("Quay lại", color = Color.White, fontSize = 13.sp)
+                    if (canPrint) {
+                        IconButton(onClick = { onPrint(transactionId) }) {
+                            Icon(Icons.Default.Print, contentDescription = "In phiếu", tint = Color.White)
+                        }
                     }
                 }
             )
