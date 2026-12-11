@@ -64,6 +64,11 @@ fun Route.inventoryRoutes(
                 inventoryController.updateReservedQuantity(call)
             }
         }
+
+        // US-77 / UC77: Cảnh báo hàng cận hạn sử dụng
+        get("/expiry-alerts") {
+            inventoryController.getExpiryAlerts(call)
+        }
         
         /**
          * Dropdown options cho filter; chỉ role được xem tồn kho mới được truy cập.

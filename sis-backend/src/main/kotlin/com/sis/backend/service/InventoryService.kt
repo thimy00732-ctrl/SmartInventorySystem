@@ -130,4 +130,43 @@ class InventoryService(
             throw InvalidReservedQuantityException(e.message ?: "Số lượng giữ chỗ không hợp lệ.")
         }
     }
+
+    /**
+     * US-77 / UC77: Lấy danh sách cảnh báo hàng cận hạn sử dụng.
+     */
+    suspend fun getExpiryAlerts(
+        warehouseId: Long? = null,
+        daysThreshold: Int = 30,
+        categoryId: Long? = null,
+        supplierId: Long? = null,
+        keyword: String? = null,
+        page: Int = 1,
+        size: Int = 10
+    ): InventoryExpiryAlertPageResponse = withContext(Dispatchers.IO) {
+        val (items, totalItems) = inventoryRepository.getExpiryAlerts(
+            warehouseId = warehouseId,
+            daysThreshold = daysThreshold,
+            categoryId = categoryId,
+            supplierId = supplierId,
+            keyword = keyword,
+            page = page,
+            size = size
+        )
+
+        val totalPages = if (totalItems == 0L) 0 else ((totalItems - 1) / size + 1).toInt()
+        val criticalCount = items.count { it.alertLevel == "CRITICAL" }
+        val warningCount = items.count { it.alertLevel == "WARNING" }
+        val infoCount = items.count { it.alertLevel == "INFO" }
+
+        InventoryExpiryAlertPageResponse(
+            items = items,
+            page = page,
+            size = size,
+            totalItems = totalItems,
+            totalPages = totalPages,
+            criticalCount = criticalCount,
+            warningCount = warningCount,
+            infoCount = infoCount
+        )
+    }
 }
