@@ -34,6 +34,11 @@ data class UpdateExportTransactionRequest(
 )
 
 @Serializable
+data class RejectExportTransactionRequest(
+    val rejectionReason: String
+)
+
+@Serializable
 data class CreateExportTransactionResponse(
     val transactionId: Long,
     val transactionType: String = "EXPORT",
@@ -61,4 +66,24 @@ data class SubmitExportTransactionResponse(
     val status: String = "PENDING",
     val submittedAt: String,
     val message: String = "Gửi duyệt phiếu xuất kho thành công. Số lượng giữ chỗ đã được cập nhật."
+)
+
+@Serializable
+data class ApproveExportTransactionResponse(
+    val transactionId: Long,
+    val transactionType: String = "EXPORT",
+    val status: String = "APPROVED",
+    val approvedById: Long,
+    val approvedAt: String,
+    val message: String = "Phê duyệt phiếu xuất kho thành công. Số lượng tồn kho đã được trừ thực tế."
+)
+
+@Serializable
+data class RejectExportTransactionResponse(
+    val transactionId: Long,
+    val transactionType: String = "EXPORT",
+    val status: String = "REJECTED",
+    val rejectionReason: String,
+    val approvedById: Long,
+    val message: String = "Từ chối phiếu xuất kho thành công. Số lượng giữ chỗ đã được giải phóng."
 )

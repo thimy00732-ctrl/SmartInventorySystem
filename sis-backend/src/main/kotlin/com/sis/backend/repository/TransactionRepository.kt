@@ -827,6 +827,203 @@ class TransactionRepository(
         )
     }
 
+    /**
+     * US-55 / UC55: Phê duyệt phiếu xuất kho PENDING.
+     * Trừ stock_quantity, giảm reserved_quantity trong inventory và đổi status = 'APPROVED'.
+     */
+    fun approveExportTransaction(
+        transactionId: Long,
+        userId: Long
+    ): ApproveExportTransactionResponse {
+        val updateTxSql = """
+            UPDATE transactions
+            SET status = 'APPROVED', approved_by_id = ?, approved_at = NOW(), updated_at = NOW()
+            WHERE transaction_id = ? AND status = 'PENDING'
+        """.trimIndent()
+
+        val selectDetailsSql = """
+            SELECT product_id, batch_code, quantity
+            FROM transaction_details
+            WHERE transaction_id = ?
+        """.trimIndent()
+
+        val selectWarehouseSql = "SELECT warehouse_id FROM transactions WHERE transaction_id = ?"
+
+        val updateInventorySql = """
+            UPDATE inventory
+            SET stock_quantity = stock_quantity - ?,
+                reserved_quantity = reserved_quantity - ?,
+                updated_at = NOW()
+            WHERE warehouse_id = ? AND product_id = ? AND batch_code = ?
+        """.trimIndent()
+
+        var warehouseId: Long = -1
+
+        dataSource.connection.use { conn ->
+            conn.autoCommit = false
+            try {
+                conn.prepareStatement(selectWarehouseSql).use { stmt ->
+                    stmt.setLong(1, transactionId)
+                    stmt.executeQuery().use { rs ->
+                        if (rs.next()) {
+                            warehouseId = rs.getLong("warehouse_id")
+                        } else {
+                            throw java.sql.SQLException("Không tìm thấy phiếu xuất kho")
+                        }
+                    }
+                }
+
+                conn.prepareStatement(updateTxSql).use { stmt ->
+                    stmt.setLong(1, userId)
+                    stmt.setLong(2, transactionId)
+                    val rows = stmt.executeUpdate()
+                    if (rows == 0) {
+                        throw java.sql.SQLException("Phê duyệt thất bại: Phiếu không ở trạng thái PENDING")
+                    }
+                }
+
+                val items = mutableListOf<Triple<Long, String, BigDecimal>>()
+                conn.prepareStatement(selectDetailsSql).use { stmt ->
+                    stmt.setLong(1, transactionId)
+                    stmt.executeQuery().use { rs ->
+                        while (rs.next()) {
+                            items.add(
+                                Triple(
+                                    rs.getLong("product_id"),
+                                    rs.getString("batch_code") ?: "",
+                                    rs.getBigDecimal("quantity")
+                                )
+                            )
+                        }
+                    }
+                }
+
+                conn.prepareStatement(updateInventorySql).use { stmt ->
+                    for ((productId, batchCode, qty) in items) {
+                        stmt.setBigDecimal(1, qty)
+                        stmt.setBigDecimal(2, qty)
+                        stmt.setLong(3, warehouseId)
+                        stmt.setLong(4, productId)
+                        stmt.setString(5, batchCode.trim())
+                        stmt.addBatch()
+                    }
+                    stmt.executeBatch()
+                }
+
+                conn.commit()
+            } catch (e: Exception) {
+                conn.rollback()
+                throw e
+            } finally {
+                conn.autoCommit = true
+            }
+        }
+
+        return ApproveExportTransactionResponse(
+            transactionId = transactionId,
+            approvedById = userId,
+            approvedAt = LocalDate.now().toString()
+        )
+    }
+
+    /**
+     * US-55 / UC55: Từ chối phiếu xuất kho PENDING.
+     * Giảm reserved_quantity trong inventory, đổi status = 'REJECTED' và lưu rejection_reason.
+     */
+    fun rejectExportTransaction(
+        transactionId: Long,
+        userId: Long,
+        rejectionReason: String
+    ): RejectExportTransactionResponse {
+        val updateTxSql = """
+            UPDATE transactions
+            SET status = 'REJECTED', rejection_reason = ?, approved_by_id = ?, updated_at = NOW()
+            WHERE transaction_id = ? AND status = 'PENDING'
+        """.trimIndent()
+
+        val selectDetailsSql = """
+            SELECT product_id, batch_code, quantity
+            FROM transaction_details
+            WHERE transaction_id = ?
+        """.trimIndent()
+
+        val selectWarehouseSql = "SELECT warehouse_id FROM transactions WHERE transaction_id = ?"
+
+        val releaseReservedQtySql = """
+            UPDATE inventory
+            SET reserved_quantity = reserved_quantity - ?, updated_at = NOW()
+            WHERE warehouse_id = ? AND product_id = ? AND batch_code = ?
+        """.trimIndent()
+
+        var warehouseId: Long = -1
+
+        dataSource.connection.use { conn ->
+            conn.autoCommit = false
+            try {
+                conn.prepareStatement(selectWarehouseSql).use { stmt ->
+                    stmt.setLong(1, transactionId)
+                    stmt.executeQuery().use { rs ->
+                        if (rs.next()) {
+                            warehouseId = rs.getLong("warehouse_id")
+                        } else {
+                            throw java.sql.SQLException("Không tìm thấy phiếu xuất kho")
+                        }
+                    }
+                }
+
+                conn.prepareStatement(updateTxSql).use { stmt ->
+                    stmt.setString(1, rejectionReason)
+                    stmt.setLong(2, userId)
+                    stmt.setLong(3, transactionId)
+                    val rows = stmt.executeUpdate()
+                    if (rows == 0) {
+                        throw java.sql.SQLException("Từ chối thất bại: Phiếu không ở trạng thái PENDING")
+                    }
+                }
+
+                val items = mutableListOf<Triple<Long, String, BigDecimal>>()
+                conn.prepareStatement(selectDetailsSql).use { stmt ->
+                    stmt.setLong(1, transactionId)
+                    stmt.executeQuery().use { rs ->
+                        while (rs.next()) {
+                            items.add(
+                                Triple(
+                                    rs.getLong("product_id"),
+                                    rs.getString("batch_code") ?: "",
+                                    rs.getBigDecimal("quantity")
+                                )
+                            )
+                        }
+                    }
+                }
+
+                conn.prepareStatement(releaseReservedQtySql).use { stmt ->
+                    for ((productId, batchCode, qty) in items) {
+                        stmt.setBigDecimal(1, qty)
+                        stmt.setLong(2, warehouseId)
+                        stmt.setLong(3, productId)
+                        stmt.setString(4, batchCode.trim())
+                        stmt.addBatch()
+                    }
+                    stmt.executeBatch()
+                }
+
+                conn.commit()
+            } catch (e: Exception) {
+                conn.rollback()
+                throw e
+            } finally {
+                conn.autoCommit = true
+            }
+        }
+
+        return RejectExportTransactionResponse(
+            transactionId = transactionId,
+            rejectionReason = rejectionReason,
+            approvedById = userId
+        )
+    }
+
     private fun bindParameters(stmt: java.sql.PreparedStatement, params: List<Any>) {
         params.forEachIndexed { index, value ->
             when (value) {

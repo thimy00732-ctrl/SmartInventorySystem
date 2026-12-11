@@ -303,4 +303,43 @@ class TransactionService(
 
         transactionRepository.submitExportTransactionForApproval(transactionId, userId)
     }
+
+    /**
+     * US-55 / UC55: Phê duyệt phiếu xuất kho PENDING.
+     */
+    suspend fun approveExport(
+        transactionId: Long,
+        userId: Long
+    ): com.sis.backend.dto.ApproveExportTransactionResponse = withContext(Dispatchers.IO) {
+        val existing = transactionRepository.getTransactionDetail(transactionId)
+            ?: throw ResourceNotFoundException("Transaction", transactionId)
+
+        if (existing.status != "PENDING") {
+            throw ValidationException("Chỉ cho phép phê duyệt phiếu ở trạng thái PENDING. Trạng thái hiện tại: ${existing.status}")
+        }
+
+        transactionRepository.approveExportTransaction(transactionId, userId)
+    }
+
+    /**
+     * US-55 / UC55: Từ chối phiếu xuất kho PENDING.
+     */
+    suspend fun rejectExport(
+        transactionId: Long,
+        userId: Long,
+        rejectionReason: String
+    ): com.sis.backend.dto.RejectExportTransactionResponse = withContext(Dispatchers.IO) {
+        if (rejectionReason.isBlank()) {
+            throw ValidationException("Lý do từ chối không được để trống")
+        }
+
+        val existing = transactionRepository.getTransactionDetail(transactionId)
+            ?: throw ResourceNotFoundException("Transaction", transactionId)
+
+        if (existing.status != "PENDING") {
+            throw ValidationException("Chỉ cho phép từ chối phiếu ở trạng thái PENDING. Trạng thái hiện tại: ${existing.status}")
+        }
+
+        transactionRepository.rejectExportTransaction(transactionId, userId, rejectionReason)
+    }
 }

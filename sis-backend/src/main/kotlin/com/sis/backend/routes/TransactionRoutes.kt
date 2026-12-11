@@ -144,5 +144,44 @@ fun Route.transactionRoutes(
 
             call.respond(HttpStatusCode.OK, result)
         }
+
+        /**
+         * US-55 / UC55: Phê duyệt phiếu xuất kho PENDING.
+         * 
+         * POST /api/transactions/export/{id}/approve
+         */
+        post("/export/{id}/approve") {
+            val userId = try {
+                call.getUserId()
+            } catch (_: Exception) {
+                1L // Fallback user_id = 1 cho việc test trực tiếp
+            }
+            val transactionId = call.parameters["id"]?.toLongOrNull()
+                ?: throw IllegalArgumentException("Transaction ID không hợp lệ")
+
+            val result = transactionController.approveExport(transactionId, userId)
+
+            call.respond(HttpStatusCode.OK, result)
+        }
+
+        /**
+         * US-55 / UC55: Từ chối phiếu xuất kho PENDING.
+         * 
+         * POST /api/transactions/export/{id}/reject
+         */
+        post("/export/{id}/reject") {
+            val userId = try {
+                call.getUserId()
+            } catch (_: Exception) {
+                1L // Fallback user_id = 1 cho việc test trực tiếp
+            }
+            val transactionId = call.parameters["id"]?.toLongOrNull()
+                ?: throw IllegalArgumentException("Transaction ID không hợp lệ")
+
+            val request = call.receive<com.sis.backend.dto.RejectExportTransactionRequest>()
+            val result = transactionController.rejectExport(transactionId, userId, request.rejectionReason)
+
+            call.respond(HttpStatusCode.OK, result)
+        }
     }
 }

@@ -77,4 +77,21 @@ class TransactionController(
         transactionId: Long,
         userId: Long
     ) = transactionService.submitExportForApproval(transactionId, userId)
+
+    /**
+     * US-55 / UC55: Phê duyệt phiếu xuất kho PENDING.
+     */
+    suspend fun approveExport(
+        transactionId: Long,
+        userId: Long
+    ) = transactionService.approveExport(transactionId, userId)
+
+    /**
+     * US-55 / UC55: Từ chối phiếu xuất kho PENDING.
+     */
+    suspend fun rejectExport(
+        transactionId: Long,
+        userId: Long,
+        rejectionReason: String
+    ) = transactionService.rejectExport(transactionId, userId, rejectionReason)
 }
