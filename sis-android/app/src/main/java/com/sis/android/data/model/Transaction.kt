@@ -163,5 +163,18 @@ data class CompleteExportTransactionResponse(
     @SerializedName("message") val message: String
 )
 
+data class CancelExportTransactionRequest(
+    @SerializedName("cancellationReason") val cancellationReason: String
+)
+
+data class CancelExportTransactionResponse(
+    @SerializedName("transactionId") val transactionId: Long,
+    @SerializedName("transactionType") val transactionType: String = "EXPORT",
+    @SerializedName("status") val status: String = "CANCELLED",
+    @SerializedName("cancellationReason") val cancellationReason: String,
+    @SerializedName("cancelledAt") val cancelledAt: String,
+    @SerializedName("message") val message: String
+)
+
 // Model đơn giản cho dropdown chọn kho — dùng WarehouseOption từ WarehouseOption.kt
 

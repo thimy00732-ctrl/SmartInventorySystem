@@ -424,6 +424,12 @@ interface ApiService {
         @Path("id") transactionId: Long
     ): com.sis.android.data.model.CompleteExportTransactionResponse
 
+    @POST("api/transactions/export/{id}/cancel")
+    suspend fun cancelExportTransaction(
+        @Path("id") transactionId: Long,
+        @Body request: com.sis.android.data.model.CancelExportTransactionRequest
+    ): com.sis.android.data.model.CancelExportTransactionResponse
+
     // ========== WAREHOUSES ==========
 
     @GET("api/warehouses")

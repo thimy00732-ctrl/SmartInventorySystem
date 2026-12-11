@@ -218,6 +218,15 @@ class InventoryRepository(
     ): com.sis.android.data.model.CompleteExportTransactionResponse =
         apiService.completeExportTransaction(transactionId)
 
+    suspend fun cancelExportTransaction(
+        transactionId: Long,
+        cancellationReason: String
+    ): com.sis.android.data.model.CancelExportTransactionResponse =
+        apiService.cancelExportTransaction(
+            transactionId,
+            com.sis.android.data.model.CancelExportTransactionRequest(cancellationReason)
+        )
+
     suspend fun getWarehouses(): List<com.sis.android.data.model.WarehouseOption> =
         apiService.getWarehouses()
     

@@ -67,6 +67,8 @@ fun TransactionFormScreen(
     var errorMessage by remember { mutableStateOf("") }
     var showRejectDialog by remember { mutableStateOf(false) }
     var rejectionReasonInput by remember { mutableStateOf("") }
+    var showCancelDialog by remember { mutableStateOf(false) }
+    var cancellationReasonInput by remember { mutableStateOf("") }
 
     // ─── Xử lý kết quả tạo phiếu ─────────────────────────────────────────────
     LaunchedEffect(createState) {
@@ -502,6 +504,19 @@ fun TransactionFormScreen(
                         }
                     }
 
+                    if (transactionToEdit != null && (transactionToEdit.status == "DRAFT" || transactionToEdit.status == "PENDING")) {
+                        OutlinedButton(
+                            onClick = { showCancelDialog = true },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(52.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, CrudColors.DangerAction)
+                        ) {
+                            Text("Hủy phiếu", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = CrudColors.DangerAction)
+                        }
+                    }
+
                     if (transactionToEdit != null && transactionToEdit.status == "APPROVED") {
                         Button(
                             onClick = {
@@ -521,6 +536,44 @@ fun TransactionFormScreen(
                 }
             }
         }
+    }
+
+    if (showCancelDialog && transactionToEdit != null) {
+        AlertDialog(
+            onDismissRequest = { showCancelDialog = false },
+            title = { Text("Hủy phiếu xuất kho") },
+            text = {
+                Column {
+                    Text("Nhập lý do hủy phiếu (bắt buộc):", fontSize = 13.sp)
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = cancellationReasonInput,
+                        onValueChange = { cancellationReasonInput = it },
+                        placeholder = { Text("VD: Khách hàng hủy đơn, lập sai thông tin...") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        if (cancellationReasonInput.isNotBlank()) {
+                            viewModel.cancelExportTransaction(transactionToEdit.transactionId, cancellationReasonInput) {
+                                showCancelDialog = false
+                                onCreatedSuccess(transactionToEdit.transactionId)
+                            }
+                        }
+                    }
+                ) {
+                    Text("Xác nhận hủy", color = CrudColors.DangerAction)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCancelDialog = false }) {
+                    Text("Đóng")
+                }
+            }
+        )
     }
 
     if (showRejectDialog && transactionToEdit != null) {

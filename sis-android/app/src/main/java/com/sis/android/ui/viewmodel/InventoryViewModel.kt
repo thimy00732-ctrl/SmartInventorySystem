@@ -925,6 +925,18 @@ class InventoryViewModel(
         }
     }
 
+    fun cancelExportTransaction(transactionId: Long, cancellationReason: String, onSuccess: () -> Unit = {}) {
+        viewModelScope.launch {
+            try {
+                val response = repository.cancelExportTransaction(transactionId, cancellationReason)
+                android.util.Log.d("InventoryVM", "✅ Cancelled transaction $transactionId: ${response.message}")
+                onSuccess()
+            } catch (e: Exception) {
+                android.util.Log.e("InventoryVM", "❌ Error cancelling export transaction: ${e.message}", e)
+            }
+        }
+    }
+
     fun resetCreateExportState() {
         _createExportUiState.value = CreateExportUiState.Idle
     }
