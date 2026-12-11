@@ -1,0 +1,19 @@
+$kind: http-request
+url: http://localhost:8080/api/transactions/export/1
+method: PUT
+body:
+  type: json
+  content: "{\r
+    \  \"warehouseId\": 1,\r
+    \  \"subtype\": \"SALE\",\r
+    \  \"note\": \"Cập nhật phiếu xuất kho DRAFT thành công (US-53)\",\r
+    \  \"items\": [\r
+    \    {\r
+    \      \"productId\": 1,\r
+    \      \"batchCode\": \"LO001\",\r
+    \      \"quantity\": 12,\r
+    \      \"unitPrice\": 160000\r
+    \    }\r
+    \  ]\r
+    }"
+order: 14000
