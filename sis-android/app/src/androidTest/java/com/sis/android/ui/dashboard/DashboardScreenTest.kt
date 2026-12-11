@@ -84,7 +84,7 @@ class DashboardScreenTest {
             nearExpiryDays = 30
         ),
         productStatistics = DashboardProductStatistics(
-            activeProductCount = 3,
+            activeProductCount = 2,
             inventoryProductCount = 2
         ),
         inventoryValue = DashboardInventoryValue(

@@ -38,7 +38,7 @@ class DashboardRepositoryTest {
     fun `kpis calculate per warehouse and exclude inactive records`() {
         val kpis = repository.getKpis(warehouseId = null, categoryId = null, nearExpiryDays = 30)
 
-        assertEquals(3, kpis.activeProductCount)
+        assertEquals(2, kpis.activeProductCount)
         assertEquals(2, kpis.inventoryProductCount)
         assertEquals(4, kpis.lowStockCount)
         assertEquals(1, kpis.overStockCount)
@@ -59,6 +59,17 @@ class DashboardRepositoryTest {
 
         assertEquals(0, kpis.activeProductCount)
         assertEquals(0, kpis.inventoryProductCount)
+    }
+
+    @Test
+    fun `active product count follows selected warehouse`() {
+        val warehouse301 = repository.getKpis(warehouseId = 301L, categoryId = null, nearExpiryDays = 30)
+        val warehouse302 = repository.getKpis(warehouseId = 302L, categoryId = null, nearExpiryDays = 30)
+
+        assertEquals(2, warehouse301.activeProductCount)
+        assertEquals(2, warehouse302.activeProductCount)
+        assertEquals(2, warehouse301.inventoryProductCount)
+        assertEquals(1, warehouse302.inventoryProductCount)
     }
 
     @Test

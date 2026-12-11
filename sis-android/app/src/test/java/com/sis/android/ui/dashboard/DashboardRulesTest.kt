@@ -11,11 +11,11 @@ class DashboardRulesTest {
     @Test
     fun `active product statistics keep active and inventory counts separate`() {
         val statistics = DashboardProductStatistics(
-            activeProductCount = 3,
+            activeProductCount = 2,
             inventoryProductCount = 2
         )
 
-        assertEquals(3, statistics.activeProductCount)
+        assertEquals(2, statistics.activeProductCount)
         assertEquals(2, statistics.inventoryProductCount)
     }
 
