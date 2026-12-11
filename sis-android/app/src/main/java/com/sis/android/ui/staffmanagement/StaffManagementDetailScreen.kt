@@ -1,11 +1,9 @@
 
 package com.sis.android.ui.staffmanagement
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -15,17 +13,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sis.android.data.model.ManagedStaff
+import com.sis.android.ui.components.display.AppCard
+import com.sis.android.ui.components.display.StatusBadge
+import com.sis.android.ui.theme.color.CrudColors
+import com.sis.android.ui.theme.style.CrudStyles
 
 @Composable
 fun StaffManagementDetailScreen(
     staff: ManagedStaff,
     isAdmin: Boolean,
-    onBack: () -> Unit,
+    onMenuClick: () -> Unit,
     onEdit: () -> Unit,
     onToggleActive: () -> Unit
 ) {
     Scaffold(
-        containerColor = StaffManagementColors.Background
+        containerColor = StaffManagementColors.Background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { padding ->
 
         Column(
@@ -38,7 +41,7 @@ fun StaffManagementDetailScreen(
             StaffManagementHeader(
                 title = "Chi tiết nhân viên",
                 subtitle = "Thông tin và trạng thái tài khoản",
-                onBack = onBack
+                onMenuClick = onMenuClick
             )
 
             Column(
@@ -48,20 +51,9 @@ fun StaffManagementDetailScreen(
                     .padding(top = 22.dp, bottom = 18.dp)
             ) {
 
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = Color.White
-                    ),
-                    border = BorderStroke(
-                        1.dp,
-                        StaffManagementColors.Border
-                    ),
-                    elevation = CardDefaults.cardElevation(0.dp)
-                ) {
+                AppCard(title = "Thông tin chung") {
                     Column(
-                        modifier = Modifier.padding(20.dp)
+                        modifier = Modifier.fillMaxWidth()
                     ) {
 
                         // Avatar và tên nhân viên
@@ -71,10 +63,7 @@ fun StaffManagementDetailScreen(
                             Box(
                                 modifier = Modifier
                                     .size(58.dp)
-                                    .background(
-                                        Color(0xFFEEF2E6),
-                                        RoundedCornerShape(17.dp)
-                                    ),
+                                    .background(CrudColors.AvatarBg, CrudStyles.ItemCardShape),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
@@ -85,7 +74,7 @@ fun StaffManagementDetailScreen(
                                             it.firstOrNull()?.uppercase()
                                         }
                                         .joinToString(""),
-                                    color = StaffManagementColors.Button,
+                                    color = CrudColors.AvatarText,
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -96,7 +85,7 @@ fun StaffManagementDetailScreen(
                             Column {
                                 Text(
                                     text = staff.fullName,
-                                    color = StaffManagementColors.MainText,
+                                    color = CrudColors.TextPrimary,
                                     fontSize = 17.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -105,8 +94,9 @@ fun StaffManagementDetailScreen(
 
                                 Text(
                                     text = staff.email,
-                                    color = StaffManagementColors.SecondaryText,
-                                    fontSize = 12.sp
+                                    color = CrudColors.TextSecondary,
+                                    fontSize = 12.sp,
+                                    maxLines = 1
                                 )
                             }
                         }
@@ -114,7 +104,7 @@ fun StaffManagementDetailScreen(
                         Spacer(Modifier.height(20.dp))
 
                         HorizontalDivider(
-                            color = StaffManagementColors.Border
+                            color = CrudColors.BorderColor
                         )
 
                         Spacer(Modifier.height(10.dp))
@@ -157,39 +147,11 @@ fun StaffManagementDetailScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "Trạng thái",
-                                color = StaffManagementColors.SecondaryText,
-                                fontSize = 13.sp
+                            Text("Trạng thái", color = CrudColors.TextSecondary, fontSize = 13.sp)
+                            StatusBadge(
+                                text = if (staff.isActive) "Đang hoạt động" else "Đã khóa",
+                                ok = staff.isActive
                             )
-
-                            Surface(
-                                color = if (staff.isActive) {
-                                    Color(0xFFEBF7EF)
-                                } else {
-                                    Color(0xFFF0F2F6)
-                                },
-                                shape = CircleShape
-                            ) {
-                                Text(
-                                    text = if (staff.isActive) {
-                                        "● Đang hoạt động"
-                                    } else {
-                                        "● Đã khóa"
-                                    },
-                                    modifier = Modifier.padding(
-                                        horizontal = 11.dp,
-                                        vertical = 7.dp
-                                    ),
-                                    color = if (staff.isActive) {
-                                        Color(0xFF238747)
-                                    } else {
-                                        Color(0xFF687386)
-                                    },
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
                         }
                     }
                 }
@@ -202,13 +164,15 @@ fun StaffManagementDetailScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(54.dp),
-                        shape = RoundedCornerShape(15.dp),
+                        shape = CrudStyles.ButtonShape,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = StaffManagementColors.Button
+                            containerColor = CrudColors.Primary,
+                            contentColor = Color.White
                         )
                     ) {
                         Text(
                             text = "Chỉnh sửa thông tin",
+                            color = Color.White,
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp
                         )
@@ -221,13 +185,13 @@ fun StaffManagementDetailScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(54.dp),
-                        shape = RoundedCornerShape(15.dp),
+                        shape = CrudStyles.ButtonShape,
                         colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = StaffManagementColors.Button
+                            contentColor = CrudColors.Primary
                         ),
                         border = BorderStroke(
                             1.dp,
-                            StaffManagementColors.Button
+                            CrudColors.Primary
                         )
                     ) {
                         Text(
@@ -260,21 +224,24 @@ private fun DetailInformationRow(
     ) {
         Text(
             text = label,
-            color = StaffManagementColors.SecondaryText,
+            modifier = Modifier.weight(1f),
+            color = CrudColors.TextSecondary,
             fontSize = 13.sp
         )
 
-        Spacer(Modifier.width(12.dp))
-
         Text(
             text = value,
-            color = StaffManagementColors.MainText,
+            modifier = Modifier.weight(1.5f),
+            color = CrudColors.TextPrimary,
             fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold
+            fontWeight = FontWeight.SemiBold,
+            textAlign = androidx.compose.ui.text.style.TextAlign.End,
+            maxLines = 2,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
         )
     }
 
     HorizontalDivider(
-        color = Color(0xFFF0F2ED)
+        color = CrudColors.BorderColor
     )
 }

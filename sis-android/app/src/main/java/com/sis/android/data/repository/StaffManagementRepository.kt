@@ -20,20 +20,34 @@ class StaffManagementRepository(
 
     /**
      * Lấy toàn bộ danh sách nhân viên.
-     * GET /api/auth/users?limit=100&offset=0
+     * GET /api/auth/users?limit=1000&offset={offset}
      */
     suspend fun getStaff(bearerToken: String): List<ManagedStaff> {
-        val response = try {
-            apiService.getUsers(bearerToken, limit = 100, offset = 0)
-        } catch (e: Exception) {
-            throw handleNetworkException(e, "Không thể tải danh sách nhân viên")
+        val staff = mutableListOf<ManagedStaff>()
+        var offset = 0
+        var total = Int.MAX_VALUE
+
+        while (offset < total) {
+            val response = try {
+                apiService.getUsers(bearerToken, limit = 1000, offset = offset)
+            } catch (e: Exception) {
+                throw handleNetworkException(e, "Không thể tải danh sách nhân viên")
+            }
+
+            if (!response.isSuccessful) {
+                throw handleHttpError(response.code(), response.errorBody()?.string())
+            }
+
+            val page = response.body()
+                ?: throw Exception("Phản hồi danh sách nhân viên không hợp lệ từ máy chủ")
+            total = page.total.coerceAtLeast(0)
+            if (page.staff.isEmpty()) break
+
+            staff += page.staff.map { it.toManagedStaff() }
+            offset += page.staff.size
         }
 
-        if (!response.isSuccessful) {
-            throw handleHttpError(response.code(), response.errorBody()?.string())
-        }
-
-        return response.body()?.staff?.map { it.toManagedStaff() } ?: emptyList()
+        return staff
     }
 
     /**

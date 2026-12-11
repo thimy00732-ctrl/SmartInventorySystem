@@ -2,6 +2,7 @@ package com.sis.android
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -46,6 +48,7 @@ import com.sis.android.ui.viewmodel.ProductViewModel
 import com.sis.android.ui.viewmodel.CategoryViewModel
 import com.sis.android.ui.viewmodel.SupplierViewModel
 import com.sis.android.ui.theme.color.CrudColors
+import com.sis.android.ui.components.layout.LocalAppMenuAction
 import kotlinx.coroutines.launch
 
 /*
@@ -151,6 +154,11 @@ fun MainScreen(
 ) {
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
+    val toggleDrawer: () -> Unit = {
+        scope.launch {
+            if (drawerState.isClosed) drawerState.open() else drawerState.close()
+        }
+    }
 
     // ViewModels
     val productViewModel: ProductViewModel = viewModel<ProductViewModel>()
@@ -170,6 +178,29 @@ fun MainScreen(
     var selectedStaff by remember { mutableStateOf<ManagedStaff?>(null) }
     var showAddStaffForm by remember { mutableStateOf(false) }
     var showEditStaffForm by remember { mutableStateOf(false) }
+
+    BackHandler(
+        enabled = !drawerState.isOpen && currentScreen in setOf(
+            "STAFF_DETAIL",
+            "STAFF_FORM_ADD",
+            "STAFF_FORM_EDIT"
+        )
+    ) {
+        when (currentScreen) {
+            "STAFF_DETAIL" -> {
+                selectedStaff = null
+                currentScreen = "STAFF_LIST"
+            }
+            "STAFF_FORM_ADD" -> {
+                showAddStaffForm = false
+                currentScreen = "STAFF_LIST"
+            }
+            "STAFF_FORM_EDIT" -> {
+                showEditStaffForm = false
+                currentScreen = "STAFF_DETAIL"
+            }
+        }
+    }
 
     // Bottom nav items
     val bottomNavItems = listOf(
@@ -200,12 +231,10 @@ fun MainScreen(
             )
         }
     ) {
-        Scaffold(
-            containerColor = Color.White,
-            bottomBar = {
-                // Chỉ hiện bottom nav khi KHÔNG ở màn hình Staff Management
-                // Inventory module VẪN HIỂN thị bottom nav
-                if (!currentScreen.startsWith("STAFF")) {
+        CompositionLocalProvider(LocalAppMenuAction provides toggleDrawer) {
+            Scaffold(
+                containerColor = Color.White,
+                bottomBar = {
                     NavigationBar(
                         containerColor = Color.White,
                         contentColor = CrudColors.Primary,
@@ -239,14 +268,13 @@ fun MainScreen(
                         }
                     }
                 }
-            }
-        ) { paddingValues ->
-            Surface(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues),
-                color = Color.White
-            ) {
+            ) { paddingValues ->
+                Surface(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues),
+                    color = Color.White
+                ) {
                 // Staff Management Screens
                 when {
                     // Dashboard - Sprint 3 (placeholder)
@@ -379,6 +407,7 @@ fun MainScreen(
                         StaffManagementListScreen(
                             isAdmin = currentUser.role == "ADMIN",
                             viewModel = staffViewModel,
+                            onMenuClick = toggleDrawer,
                             onAddStaff = {
                                 showAddStaffForm = true
                                 currentScreen = "STAFF_FORM_ADD"
@@ -395,10 +424,7 @@ fun MainScreen(
                         StaffManagementFormScreen(
                             staff = null,
                             isLoading = uiState.isLoading,
-                            onBack = {
-                                currentScreen = "STAFF_LIST"
-                                showAddStaffForm = false
-                            },
+                            onMenuClick = toggleDrawer,
                             onSave = { fullName, email, phone, password, role ->
                                 staffViewModel.addStaff(fullName, email, phone, password, role)
                                 currentScreen = "STAFF_LIST"
@@ -412,10 +438,7 @@ fun MainScreen(
                         StaffManagementFormScreen(
                             staff = selectedStaff,
                             isLoading = uiState.isLoading,
-                            onBack = {
-                                currentScreen = "STAFF_DETAIL"
-                                showEditStaffForm = false
-                            },
+                            onMenuClick = toggleDrawer,
                             onSave = { fullName, email, phone, _, role ->
                                 val updated = selectedStaff!!.copy(
                                     fullName = fullName,
@@ -439,10 +462,7 @@ fun MainScreen(
                         StaffManagementDetailScreen(
                             staff = latestStaff,
                             isAdmin = currentUser.role == "ADMIN",
-                            onBack = {
-                                selectedStaff = null
-                                currentScreen = "STAFF_LIST"
-                            },
+                            onMenuClick = toggleDrawer,
                             onEdit = {
                                 showEditStaffForm = true
                                 currentScreen = "STAFF_FORM_EDIT"
@@ -462,21 +482,15 @@ fun MainScreen(
                             productViewModel = productViewModel,
                             categoryViewModel = categoryViewModel,
                             supplierViewModel = supplierViewModel,
-                            onMenuClick = {
-                                scope.launch {
-                                    if (drawerState.isClosed) {
-                                        drawerState.open()
-                                    } else {
-                                        drawerState.close()
-                                    }
-                                }
-                            }
+                            drawerIsOpen = drawerState.isOpen,
+                            onMenuClick = toggleDrawer
                         )
                     }
                 }
             }
         }
     }
+}
 }
 
 @Composable
@@ -487,6 +501,7 @@ fun AppContent(
     productViewModel: ProductViewModel,
     categoryViewModel: CategoryViewModel,
     supplierViewModel: SupplierViewModel,
+    drawerIsOpen: Boolean,
     onMenuClick: () -> Unit
 ) {
     val categories by categoryViewModel.categoryList.collectAsState()
@@ -509,6 +524,31 @@ fun AppContent(
 
     var selectedSupplier by remember { mutableStateOf<Supplier?>(null) }
     var supplierToEdit by remember { mutableStateOf<Supplier?>(null) }
+
+    BackHandler(
+        enabled = !drawerIsOpen && currentScreen in setOf(
+            "DETAIL",
+            "FORM",
+            "products/add",
+            "CATEGORY_DETAIL",
+            "CATEGORY_FORM",
+            "SUPPLIER_DETAIL",
+            "SUPPLIER_FORM",
+            "suppliers/add"
+        )
+    ) {
+        when (currentScreen) {
+            "DETAIL", "FORM", "products/add" -> onScreenChange("LIST")
+            "CATEGORY_DETAIL" -> onScreenChange("CATEGORIES")
+            "CATEGORY_FORM" -> onScreenChange(
+                if (categoryToEdit != null) "CATEGORY_DETAIL" else "CATEGORIES"
+            )
+            "SUPPLIER_DETAIL" -> onScreenChange("SUPPLIERS")
+            "SUPPLIER_FORM", "suppliers/add" -> onScreenChange(
+                if (supplierToEdit != null) "SUPPLIER_DETAIL" else "SUPPLIERS"
+            )
+        }
+    }
 
     when (currentScreen) {
         "LIST", "products" -> {
@@ -628,7 +668,9 @@ fun AppContent(
                         }
                     )
                 },
-                onBackClick = { onScreenChange("LIST") }
+                onBackClick = { onScreenChange("LIST") },
+                onMenuClick = onMenuClick,
+                drawerIsOpen = drawerIsOpen
             )
         }
 

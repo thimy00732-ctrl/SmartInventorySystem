@@ -1,12 +1,12 @@
-
 package com.sis.android.ui.staffmanagement
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChevronRight
@@ -17,76 +17,82 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sis.android.data.model.ManagedStaff
+import com.sis.android.ui.components.display.Pagination
+import com.sis.android.ui.components.display.StatusBadge
+import com.sis.android.ui.theme.color.CrudColors
+import com.sis.android.ui.theme.style.CrudStyles
+
 @Composable
 fun StaffManagementListScreen(
     isAdmin: Boolean,
     onAddStaff: () -> Unit,
     onOpenStaff: (ManagedStaff) -> Unit,
+    onMenuClick: () -> Unit,
     viewModel: StaffManagementViewModel
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val filteredStaff = state.filteredStaff
+    var selectedPage by remember { mutableStateOf(1) }
+    val totalPages = StaffManagementUiRules.pageCount(filteredStaff.size).coerceAtLeast(1)
+    val currentPage = selectedPage.coerceIn(1, totalPages)
+    val pageItems = StaffManagementUiRules.itemsForPage(filteredStaff, currentPage)
+
+    LaunchedEffect(state.searchQuery) {
+        selectedPage = 1
+    }
+    LaunchedEffect(totalPages) {
+        selectedPage = selectedPage.coerceIn(1, totalPages)
+    }
 
     Scaffold(
         containerColor = StaffManagementColors.Background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         floatingActionButton = {
             if (isAdmin) {
-                ExtendedFloatingActionButton(
+                FloatingActionButton(
                     onClick = onAddStaff,
+                    modifier = Modifier.padding(bottom = 8.dp),
                     containerColor = StaffManagementColors.Button,
                     contentColor = Color.White,
-                    shape = RoundedCornerShape(18.dp),
-                    elevation = FloatingActionButtonDefaults.elevation(
-                        defaultElevation = 8.dp
-                    )
+                    shape = CircleShape,
+                    elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Add,
-                        contentDescription = "Thêm nhân viên"
-                    )
-
-                    Spacer(Modifier.width(8.dp))
-
-                    Text(
-                        text = "Thêm nhân viên",
-                        fontWeight = FontWeight.Bold
+                        contentDescription = "Thêm nhân viên",
+                        tint = Color.White
                     )
                 }
             }
         }
     ) { padding ->
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
                 .background(StaffManagementColors.Background)
         ) {
-
             StaffManagementHeader(
                 title = "Quản lý nhân viên",
-                subtitle = "${state.staff.size} tài khoản · ${state.activeCount} đang hoạt động"
+                subtitle = "${state.staff.size} tài khoản · ${state.activeCount} đang hoạt động",
+                onMenuClick = onMenuClick
             )
 
-            // Ô tìm kiếm
             OutlinedTextField(
                 value = state.searchQuery,
                 onValueChange = viewModel::search,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(
-                        start = 18.dp,
-                        end = 18.dp,
-                        top = 24.dp,
-                        bottom = 14.dp
-                    ),
+                    .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 12.dp),
                 placeholder = {
                     Text(
                         "Tìm tên hoặc email...",
-                        color = Color(0xFFB8BED0),
+                        color = CrudColors.TextSecondary,
                         fontSize = 14.sp
                     )
                 },
@@ -94,32 +100,20 @@ fun StaffManagementListScreen(
                     Icon(
                         imageVector = Icons.Default.Search,
                         contentDescription = "Tìm kiếm",
-                        tint = Color(0xFF9AA4B8)
+                        tint = CrudColors.TextSecondary
                     )
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(17.dp),
+                shape = CrudStyles.InputShape,
                 colors = OutlinedTextFieldDefaults.colors(
                     unfocusedContainerColor = Color.White,
                     focusedContainerColor = Color.White,
-                    unfocusedBorderColor = Color(0xFFE0E4EC),
-                    focusedBorderColor = StaffManagementColors.OliveLight
+                    unfocusedBorderColor = CrudColors.BorderColor,
+                    focusedBorderColor = CrudColors.Primary,
+                    cursorColor = CrudColors.Primary
                 )
             )
 
-            // Loading indicator
-            if (state.isLoading) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator(color = StaffManagementColors.Button)
-                }
-            }
-
-            // Error message
             state.errorMessage?.let { error ->
                 Text(
                     text = error,
@@ -129,49 +123,67 @@ fun StaffManagementListScreen(
                 )
             }
 
-            // Danh sách nhân viên
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 18.dp),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = Color.White
-                ),
-                border = BorderStroke(
-                    1.dp,
-                    StaffManagementColors.Border
-                ),
+                    .weight(1f)
+                    .padding(horizontal = 18.dp, vertical = 8.dp),
+                shape = CrudStyles.CardShape,
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                border = BorderStroke(1.dp, CrudColors.BorderColor),
                 elevation = CardDefaults.cardElevation(0.dp)
             ) {
                 Column(
-                    modifier = Modifier.padding(horizontal = 16.dp)
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp)
                 ) {
-                    state.filteredStaff.forEachIndexed { index, staff ->
-
-                        StaffManagementItem(
-                            staff = staff,
-                            onClick = {
-                                onOpenStaff(staff)
-                            }
-                        )
-
-                        if (index != state.filteredStaff.lastIndex) {
-                            HorizontalDivider(
-                                color = Color(0xFFE9EDE6),
-                                thickness = 1.dp
+                    when {
+                        state.isLoading && state.staff.isEmpty() -> Box(
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(color = StaffManagementColors.Button)
+                        }
+                        pageItems.isEmpty() -> Box(
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Không tìm thấy nhân viên",
+                                color = StaffManagementColors.SecondaryText
                             )
+                        }
+                        else -> LazyColumn(
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(vertical = 4.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            items(pageItems, key = { it.id }) { staff ->
+                                StaffManagementItem(
+                                    staff = staff,
+                                    onClick = { onOpenStaff(staff) }
+                                )
+                                if (staff != pageItems.last()) {
+                                    HorizontalDivider(
+                                        color = CrudColors.BorderColor,
+                                        thickness = 1.dp
+                                    )
+                                }
+                            }
                         }
                     }
 
-                    if (state.filteredStaff.isEmpty() && !state.isLoading) {
-                        Text(
-                            text = "Không tìm thấy nhân viên",
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(24.dp),
-                            color = Color.Gray
+                    if (filteredStaff.isNotEmpty()) {
+                        Pagination(
+                            currentPage = currentPage,
+                            totalPages = totalPages,
+                            onPageClick = { selectedPage = it },
+                            onPreviousClick = { selectedPage = currentPage - 1 },
+                            onNextClick = { selectedPage = currentPage + 1 }
                         )
+                    } else {
+                        Spacer(Modifier.height(12.dp))
                     }
                 }
             }
@@ -187,18 +199,15 @@ private fun StaffManagementItem(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(80.dp)
-            .clickable(onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically
+            .clickable(onClick = onClick)
+            .padding(vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Avatar
         Box(
             modifier = Modifier
                 .size(48.dp)
-                .background(
-                    Color(0xFFEEF2E6),
-                    RoundedCornerShape(15.dp)
-                ),
+                .background(CrudColors.AvatarBg, CrudStyles.ItemCardShape),
             contentAlignment = Alignment.Center
         ) {
             Text(
@@ -207,89 +216,38 @@ private fun StaffManagementItem(
                     .takeLast(2)
                     .mapNotNull { it.firstOrNull()?.uppercase() }
                     .joinToString(""),
-                color = StaffManagementColors.Button,
+                color = CrudColors.AvatarText,
                 fontWeight = FontWeight.Bold,
                 fontSize = 12.sp
             )
         }
 
-        Spacer(Modifier.width(12.dp))
-
-        // Thông tin nhân viên
-        Column(
-            modifier = Modifier.weight(1f)
-        ) {
+        Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = staff.fullName,
-                color = StaffManagementColors.MainText,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold
+                color = CrudColors.TextPrimary,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
-
-            Spacer(Modifier.height(4.dp))
-
             Text(
                 text = "${staff.email} · ${if (staff.phone.isNotBlank()) staff.phone else staff.role}",
-                color = StaffManagementColors.SecondaryText,
-                fontSize = 10.sp,
-                maxLines = 1
+                color = CrudColors.TextSecondary,
+                fontSize = 11.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
         }
 
-        // Trạng thái
-        Surface(
-            shape = CircleShape,
-            color = if (staff.isActive) {
-                Color(0xFFEBF7EF)
-            } else {
-                Color(0xFFF0F2F6)
-            }
-        ) {
-            Row(
-                modifier = Modifier.padding(
-                    horizontal = 9.dp,
-                    vertical = 6.dp
-                ),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(5.dp)
-                        .background(
-                            if (staff.isActive) {
-                                Color(0xFF238747)
-                            } else {
-                                Color(0xFF7D8799)
-                            },
-                            CircleShape
-                        )
-                )
-
-                Spacer(Modifier.width(5.dp))
-
-                Text(
-                    text = if (staff.isActive) {
-                        "Hoạt động"
-                    } else {
-                        "Ngừng hoạt động"
-                    },
-                    fontSize = 9.sp,
-                    color = if (staff.isActive) {
-                        Color(0xFF238747)
-                    } else {
-                        Color(0xFF687386)
-                    },
-                    fontWeight = FontWeight.Medium
-                )
-            }
-        }
-
-        Spacer(Modifier.width(8.dp))
-
+        StatusBadge(
+            text = if (staff.isActive) "Hoạt động" else "Đã khóa",
+            ok = staff.isActive
+        )
         Icon(
             imageVector = Icons.Default.ChevronRight,
             contentDescription = "Chi tiết",
-            tint = StaffManagementColors.MainText,
+            tint = CrudColors.TextSecondary,
             modifier = Modifier.size(23.dp)
         )
     }
