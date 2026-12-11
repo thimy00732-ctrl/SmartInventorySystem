@@ -101,6 +101,7 @@ data class ExportTransactionItemRequest(
 
 data class CreateExportTransactionRequest(
     @SerializedName("warehouseId") val warehouseId: Long,
+    @SerializedName("targetWarehouseId") val targetWarehouseId: Long? = null,
     @SerializedName("subtype") val subtype: String = "SALE",
     @SerializedName("note") val note: String? = null,
     @SerializedName("items") val items: List<ExportTransactionItemRequest>
@@ -113,6 +114,8 @@ data class CreateExportTransactionResponse(
     @SerializedName("status") val status: String,
     @SerializedName("warehouseId") val warehouseId: Long,
     @SerializedName("warehouseName") val warehouseName: String,
+    @SerializedName("targetWarehouseId") val targetWarehouseId: Long? = null,
+    @SerializedName("targetWarehouseName") val targetWarehouseName: String? = null,
     @SerializedName("createdById") val createdById: Long,
     @SerializedName("createdByName") val createdByName: String?,
     @SerializedName("note") val note: String?,

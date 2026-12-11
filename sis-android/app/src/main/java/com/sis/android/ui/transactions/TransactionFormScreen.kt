@@ -57,6 +57,8 @@ fun TransactionFormScreen(
     // ─── Form state ───────────────────────────────────────────────────────────
     var selectedWarehouse by remember { mutableStateOf<WarehouseOption?>(null) }
     var warehouseExpanded by remember { mutableStateOf(false) }
+    var selectedTargetWarehouse by remember { mutableStateOf<WarehouseOption?>(null) }
+    var targetWarehouseExpanded by remember { mutableStateOf(false) }
     var selectedSubtype by remember { mutableStateOf("SALE") }
     var subtypeExpanded by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf("") }
@@ -200,15 +202,82 @@ fun TransactionFormScreen(
                             }
                         }
 
+                        // Chọn kho đích (chỉ hiển thị khi xuất chuyển nội bộ INTERNAL)
+                        if (selectedSubtype == "INTERNAL") {
+                            Spacer(Modifier.height(12.dp))
+                            FormLabel("Kho đích *")
+                            ExposedDropdownMenuBox(
+                                expanded = targetWarehouseExpanded,
+                                onExpandedChange = { targetWarehouseExpanded = !targetWarehouseExpanded }
+                            ) {
+                                OutlinedTextField(
+                                    value = selectedTargetWarehouse?.warehouseName ?: "",
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    placeholder = { Text("Chọn kho đích", color = Color(0xFFB8BED0)) },
+                                    trailingIcon = {
+                                        ExposedDropdownMenuDefaults.TrailingIcon(targetWarehouseExpanded)
+                                    },
+                                    modifier = Modifier
+                                        .menuAnchor()
+                                        .fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = formFieldColors()
+                                )
+                                ExposedDropdownMenu(
+                                    expanded = targetWarehouseExpanded,
+                                    onDismissRequest = { targetWarehouseExpanded = false }
+                                ) {
+                                    when (val ws = warehouseState) {
+                                        is WarehouseUiState.Success -> ws.warehouses.forEach { w ->
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Column {
+                                                        Text(w.warehouseName, fontWeight = FontWeight.Medium)
+                                                        w.location?.let {
+                                                            Text(it, fontSize = 11.sp, color = CrudColors.TextSecondary)
+                                                        }
+                                                    }
+                                                },
+                                                onClick = {
+                                                    selectedTargetWarehouse = w
+                                                    targetWarehouseExpanded = false
+                                                    errorMessage = ""
+                                                }
+                                            )
+                                        }
+                                        is WarehouseUiState.Loading ->
+                                            DropdownMenuItem(
+                                                text = { Text("Đang tải...") },
+                                                onClick = {}
+                                            )
+                                        is WarehouseUiState.Error ->
+                                            DropdownMenuItem(
+                                                text = { Text("Lỗi tải kho", color = CrudColors.DangerAction) },
+                                                onClick = { viewModel.loadWarehouses() }
+                                            )
+                                    }
+                                }
+                            }
+                        }
+
                         Spacer(Modifier.height(12.dp))
 
                         // Ghi chú
-                        FormLabel("Ghi chú")
+                        FormLabel(
+                            if (selectedSubtype == "DISPOSAL") "Lý do hủy / thanh lý *" else "Ghi chú"
+                        )
                         OutlinedTextField(
                             value = note,
                             onValueChange = { note = it },
                             modifier = Modifier.fillMaxWidth(),
-                            placeholder = { Text("Nhập ghi chú (tuỳ chọn)", color = Color(0xFFB8BED0)) },
+                            placeholder = {
+                                Text(
+                                    if (selectedSubtype == "DISPOSAL") "Nhập nguyên nhân hủy/thanh lý (bắt buộc)"
+                                    else "Nhập ghi chú (tuỳ chọn)",
+                                    color = Color(0xFFB8BED0)
+                                )
+                            },
                             shape = RoundedCornerShape(12.dp),
                             colors = formFieldColors(),
                             minLines = 2,
@@ -297,10 +366,11 @@ fun TransactionFormScreen(
             ) {
                 Button(
                     onClick = {
-                        errorMessage = validate(selectedWarehouse, items)
+                        errorMessage = validate(selectedWarehouse, selectedTargetWarehouse, selectedSubtype, note, items)
                         if (errorMessage.isBlank()) {
                             val request = CreateExportTransactionRequest(
                                 warehouseId = selectedWarehouse!!.warehouseId,
+                                targetWarehouseId = if (selectedSubtype == "INTERNAL") selectedTargetWarehouse?.warehouseId else null,
                                 subtype = selectedSubtype,
                                 note = note.ifBlank { null },
                                 items = items.map {
@@ -507,8 +577,24 @@ data class ExportItemState(
 
 private fun emptyExportItem() = ExportItemState()
 
-private fun validate(warehouse: WarehouseOption?, items: List<ExportItemState>): String {
-    if (warehouse == null) return "Vui lòng chọn kho xuất."
+private fun validate(
+    warehouse: WarehouseOption?,
+    targetWarehouse: WarehouseOption?,
+    subtype: String,
+    note: String,
+    items: List<ExportItemState>
+): String {
+    if (warehouse == null) return "Vui lòng chọn kho xuất nguồn."
+
+    if (subtype == "INTERNAL") {
+        if (targetWarehouse == null) return "Xuất chuyển nội bộ (INTERNAL) yêu cầu chọn Kho đích."
+        if (targetWarehouse.warehouseId == warehouse.warehouseId) return "Kho đích không được trùng với Kho xuất nguồn."
+    }
+
+    if (subtype == "DISPOSAL" && note.isBlank()) {
+        return "Xuất hủy / thanh lý (DISPOSAL) yêu cầu nhập ghi chú nguyên nhân."
+    }
+
     for ((idx, item) in items.withIndex()) {
         val lineNo = idx + 1
         if (item.productId <= 0) return "Dòng $lineNo: Mã sản phẩm không hợp lệ."
