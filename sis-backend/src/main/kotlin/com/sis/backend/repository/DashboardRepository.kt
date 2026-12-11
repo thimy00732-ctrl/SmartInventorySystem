@@ -89,13 +89,15 @@ class DashboardRepository(
                     p.product_id,
                     p.min_stock,
                     p.max_stock,
-                    w.warehouse_id,
-                    COALESCE(SUM(i.stock_quantity), 0) AS total_stock
+                    COALESCE(SUM(
+                        CASE WHEN w.warehouse_id IS NOT NULL THEN i.stock_quantity ELSE 0 END
+                    ), 0) AS total_stock
                 FROM scoped_products p
-                CROSS JOIN scoped_warehouses w
                 LEFT JOIN inventory i
-                    ON i.product_id = p.product_id AND i.warehouse_id = w.warehouse_id
-                GROUP BY p.product_id, p.min_stock, p.max_stock, w.warehouse_id
+                    ON i.product_id = p.product_id
+                LEFT JOIN scoped_warehouses w
+                    ON w.warehouse_id = i.warehouse_id
+                GROUP BY p.product_id, p.min_stock, p.max_stock
             ),
             expiring AS (
                 SELECT i.inventory_id, i.stock_quantity, i.expiry_date
@@ -203,18 +205,44 @@ class DashboardRepository(
         categoryId: Long?,
         limit: Int = 10
     ): List<DashboardLowStockResponse> {
-        val conditions = mutableListOf("w.is_active = TRUE", "p.is_active = TRUE")
+        val conditions = mutableListOf("p.is_active = TRUE")
         val parameters = mutableListOf<Any>()
-        warehouseId?.let {
-            conditions.add("w.warehouse_id = ?")
-            parameters.add(it)
-        }
         categoryId?.let {
             conditions.add("p.category_id = ?")
             parameters.add(it)
         }
 
-        val sql = """
+        val sql = if (warehouseId == null) {
+            """
+            SELECT
+                p.product_id,
+                p.sku,
+                p.product_name,
+                0 AS warehouse_id,
+                'Tất cả kho' AS warehouse_name,
+                COALESCE(SUM(
+                    CASE WHEN w.is_active = TRUE THEN i.stock_quantity ELSE 0 END
+                ), 0) AS stock_quantity,
+                COALESCE(SUM(
+                    CASE WHEN w.is_active = TRUE THEN i.available_quantity ELSE 0 END
+                ), 0) AS available_quantity,
+                p.min_stock
+            FROM products p
+            LEFT JOIN inventory i ON i.product_id = p.product_id
+            LEFT JOIN warehouses w ON w.warehouse_id = i.warehouse_id
+            WHERE ${conditions.joinToString(" AND ")}
+            GROUP BY p.product_id, p.sku, p.product_name, p.min_stock
+            HAVING COALESCE(SUM(
+                CASE WHEN w.is_active = TRUE THEN i.stock_quantity ELSE 0 END
+            ), 0) < p.min_stock
+            ORDER BY (p.min_stock - COALESCE(SUM(
+                CASE WHEN w.is_active = TRUE THEN i.stock_quantity ELSE 0 END
+            ), 0)) DESC, p.product_name
+            LIMIT ?
+            """.trimIndent()
+        } else {
+            parameters.add(0, warehouseId)
+            """
             SELECT
                 p.product_id,
                 p.sku,
@@ -228,12 +256,15 @@ class DashboardRepository(
             CROSS JOIN warehouses w
             LEFT JOIN inventory i
                 ON i.product_id = p.product_id AND i.warehouse_id = w.warehouse_id
-            WHERE ${conditions.joinToString(" AND ")}
+            WHERE w.is_active = TRUE
+              AND w.warehouse_id = ?
+              AND ${conditions.joinToString(" AND ")}
             GROUP BY p.product_id, p.sku, p.product_name, w.warehouse_id, w.warehouse_name, p.min_stock
             HAVING COALESCE(SUM(i.stock_quantity), 0) < p.min_stock
-            ORDER BY (p.min_stock - COALESCE(SUM(i.stock_quantity), 0)) DESC, p.product_name, w.warehouse_name
+            ORDER BY (p.min_stock - COALESCE(SUM(i.stock_quantity), 0)) DESC, p.product_name
             LIMIT ?
-        """.trimIndent()
+            """.trimIndent()
+        }
 
         return dataSource.connection.use { connection ->
             connection.prepareStatement(sql).use { statement ->

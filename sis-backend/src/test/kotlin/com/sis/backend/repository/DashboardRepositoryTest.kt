@@ -41,7 +41,7 @@ class DashboardRepositoryTest {
 
         assertEquals(2, kpis.activeProductCount)
         assertEquals(2, kpis.inventoryProductCount)
-        assertEquals(4, kpis.lowStockCount)
+        assertEquals(2, kpis.lowStockCount)
         assertEquals(1, kpis.overStockCount)
         assertEquals(1, kpis.expiringLotCount)
         assertEquals(5, kpis.expiringProductQuantity)
@@ -77,8 +77,9 @@ class DashboardRepositoryTest {
     fun `low stock rows are scoped by warehouse and include missing inventory`() {
         val rows = repository.getLowStockProducts(warehouseId = null, categoryId = null)
 
-        assertEquals(4, rows.size)
-        assertTrue(rows.any { it.warehouseId == 302L && it.productId == 303L && it.stockQuantity == 0 })
+        assertEquals(2, rows.size)
+        assertTrue(rows.all { it.warehouseId == 0L && it.warehouseName == "Tất cả kho" })
+        assertTrue(rows.any { it.productId == 303L && it.stockQuantity == 0 })
         assertTrue(rows.none { it.warehouseId == 303L })
     }
 
@@ -93,9 +94,9 @@ class DashboardRepositoryTest {
         assertTrue(warehouse301.all { it.warehouseId == 301L })
         assertEquals(2, warehouse302.size)
         assertTrue(warehouse302.all { it.warehouseId == 302L })
-        assertEquals(2, category301.size)
+        assertEquals(1, category301.size)
         assertTrue(category301.all { it.productId == 301L })
-        assertEquals(2, category302.size)
+        assertEquals(1, category302.size)
         assertTrue(category302.all { it.productId == 303L })
     }
 
