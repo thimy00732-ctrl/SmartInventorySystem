@@ -352,6 +352,7 @@ fun TransactionFormScreen(
                     ExportItemCard(
                         index = idx,
                         item = item,
+                        subtype = selectedSubtype,
                         canDelete = items.size > 1,
                         onDelete = { items = items.toMutableList().also { it.removeAt(idx) } },
                         onUpdate = { updated ->
@@ -621,6 +622,7 @@ fun TransactionFormScreen(
 private fun ExportItemCard(
     index: Int,
     item: ExportItemState,
+    subtype: String,
     canDelete: Boolean,
     onDelete: () -> Unit,
     onUpdate: (ExportItemState) -> Unit
@@ -680,6 +682,12 @@ private fun ExportItemCard(
                         singleLine = true,
                         shape = RoundedCornerShape(10.dp),
                         colors = formFieldColors()
+                    )
+                    Text(
+                        if (subtype == "DISPOSAL") "Cho phép xuất hủy lô đã hết hạn" else "Không xuất lô hết hạn",
+                        fontSize = 10.sp,
+                        color = if (subtype == "DISPOSAL") CrudColors.Primary else CrudColors.TextSecondary,
+                        modifier = Modifier.padding(top = 2.dp)
                     )
                 }
             }
