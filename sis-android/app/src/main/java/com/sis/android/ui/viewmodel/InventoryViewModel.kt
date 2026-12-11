@@ -1,6 +1,7 @@
 package com.sis.android.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.sis.android.data.model.*
 import com.sis.android.data.repository.InventoryRepository
@@ -125,6 +126,20 @@ sealed interface TransactionDetailUiState {
     object Loading : TransactionDetailUiState
     data class Success(val detail: TransactionDetail) : TransactionDetailUiState
     data class Error(val message: String) : TransactionDetailUiState
+}
+
+// US-49: Trạng thái tạo phiếu xuất kho
+sealed interface CreateExportUiState {
+    object Idle : CreateExportUiState
+    object Loading : CreateExportUiState
+    data class Success(val response: CreateExportTransactionResponse) : CreateExportUiState
+    data class Error(val message: String) : CreateExportUiState
+}
+
+sealed interface WarehouseUiState {
+    object Loading : WarehouseUiState
+    data class Success(val warehouses: List<WarehouseOption>) : WarehouseUiState
+    data class Error(val message: String) : WarehouseUiState
 }
 
 // ==================== ViewModel ====================
@@ -745,6 +760,15 @@ class InventoryViewModel(
         }
     }
 
+    class Factory(
+        private val repository: InventoryRepository
+    ) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            return InventoryViewModel(repository) as T
+        }
+    }
+
     // ==================== Transaction Methods (UC37-UC38) ====================
 
     fun applyTransactionFilters(filters: TransactionFilters) {
@@ -799,5 +823,47 @@ class InventoryViewModel(
                     TransactionDetailUiState.Error(e.localizedMessage ?: "Không thể tải chi tiết phiếu")
             }
         }
+    }
+
+    // ==================== US-49: Create Export Transaction ====================
+
+    private val _createExportUiState =
+        MutableStateFlow<CreateExportUiState>(CreateExportUiState.Idle)
+    val createExportUiState: StateFlow<CreateExportUiState> = _createExportUiState.asStateFlow()
+
+    private val _warehouseUiState =
+        MutableStateFlow<WarehouseUiState>(WarehouseUiState.Loading)
+    val warehouseUiState: StateFlow<WarehouseUiState> = _warehouseUiState.asStateFlow()
+
+    fun loadWarehouses() {
+        viewModelScope.launch {
+            _warehouseUiState.value = WarehouseUiState.Loading
+            try {
+                val warehouses = repository.getWarehouses()
+                _warehouseUiState.value = WarehouseUiState.Success(warehouses)
+            } catch (e: Exception) {
+                android.util.Log.e("InventoryVM", "Error loading warehouses: ${e.message}", e)
+                _warehouseUiState.value =
+                    WarehouseUiState.Error(e.localizedMessage ?: "Không thể tải danh sách kho")
+            }
+        }
+    }
+
+    fun createExportDraft(request: CreateExportTransactionRequest) {
+        viewModelScope.launch {
+            _createExportUiState.value = CreateExportUiState.Loading
+            try {
+                val response = repository.createExportTransaction(request)
+                _createExportUiState.value = CreateExportUiState.Success(response)
+            } catch (e: Exception) {
+                android.util.Log.e("InventoryVM", "Error creating export draft: ${e.message}", e)
+                _createExportUiState.value =
+                    CreateExportUiState.Error(e.localizedMessage ?: "Không thể tạo phiếu xuất")
+            }
+        }
+    }
+
+    fun resetCreateExportState() {
+        _createExportUiState.value = CreateExportUiState.Idle
     }
 }

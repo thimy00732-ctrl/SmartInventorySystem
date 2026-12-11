@@ -389,4 +389,16 @@ interface ApiService {
     suspend fun getTransactionDetail(
         @Path("id") transactionId: Long
     ): TransactionDetail
+
+    // ========== EXPORT TRANSACTION (US-49) ==========
+
+    @POST("api/transactions/export")
+    suspend fun createExportTransaction(
+        @Body request: com.sis.android.data.model.CreateExportTransactionRequest
+    ): com.sis.android.data.model.CreateExportTransactionResponse
+
+    // ========== WAREHOUSES ==========
+
+    @GET("api/warehouses")
+    suspend fun getWarehouses(): List<com.sis.android.data.model.WarehouseOption>
 }

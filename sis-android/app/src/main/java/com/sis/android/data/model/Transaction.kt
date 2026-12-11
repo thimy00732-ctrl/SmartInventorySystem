@@ -88,3 +88,39 @@ data class TransactionSummary(
     @SerializedName("totalQuantity") val totalQuantity: BigDecimal,
     @SerializedName("totalValue") val totalValue: BigDecimal?
 )
+
+// ─── US-49: Tạo phiếu xuất kho DRAFT ─────────────────────────────────────────
+
+data class ExportTransactionItemRequest(
+    @SerializedName("productId") val productId: Long,
+    @SerializedName("batchCode") val batchCode: String = "",
+    @SerializedName("quantity") val quantity: java.math.BigDecimal,
+    @SerializedName("unitPrice") val unitPrice: java.math.BigDecimal = java.math.BigDecimal.ZERO,
+    @SerializedName("note") val note: String? = null
+)
+
+data class CreateExportTransactionRequest(
+    @SerializedName("warehouseId") val warehouseId: Long,
+    @SerializedName("subtype") val subtype: String = "SALE",
+    @SerializedName("note") val note: String? = null,
+    @SerializedName("items") val items: List<ExportTransactionItemRequest>
+)
+
+data class CreateExportTransactionResponse(
+    @SerializedName("transactionId") val transactionId: Long,
+    @SerializedName("transactionType") val transactionType: String,
+    @SerializedName("transactionSubtype") val transactionSubtype: String,
+    @SerializedName("status") val status: String,
+    @SerializedName("warehouseId") val warehouseId: Long,
+    @SerializedName("warehouseName") val warehouseName: String,
+    @SerializedName("createdById") val createdById: Long,
+    @SerializedName("createdByName") val createdByName: String?,
+    @SerializedName("note") val note: String?,
+    @SerializedName("createdAt") val createdAt: String,
+    @SerializedName("totalLines") val totalLines: Int,
+    @SerializedName("totalQuantity") val totalQuantity: java.math.BigDecimal,
+    @SerializedName("totalValue") val totalValue: java.math.BigDecimal
+)
+
+// Model đơn giản cho dropdown chọn kho — dùng WarehouseOption từ WarehouseOption.kt
+

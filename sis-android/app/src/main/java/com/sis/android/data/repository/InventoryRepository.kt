@@ -180,6 +180,16 @@ class InventoryRepository(
 
     suspend fun getTransactionDetail(transactionId: Long) =
         apiService.getTransactionDetail(transactionId)
+
+    // ==================== US-49: Create Export Transaction ====================
+
+    suspend fun createExportTransaction(
+        request: com.sis.android.data.model.CreateExportTransactionRequest
+    ): com.sis.android.data.model.CreateExportTransactionResponse =
+        apiService.createExportTransaction(request)
+
+    suspend fun getWarehouses(): List<com.sis.android.data.model.WarehouseOption> =
+        apiService.getWarehouses()
     
     /**
      * Get filter options for inventory screens
