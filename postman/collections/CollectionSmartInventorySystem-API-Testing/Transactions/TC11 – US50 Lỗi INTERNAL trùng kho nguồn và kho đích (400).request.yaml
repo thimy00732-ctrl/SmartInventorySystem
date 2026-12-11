@@ -1,0 +1,20 @@
+$kind: http-request
+url: http://localhost:8080/api/transactions/export
+method: POST
+body:
+  type: json
+  content: "{\r
+    \  \"warehouseId\": 1,\r
+    \  \"targetWarehouseId\": 1,\r
+    \  \"subtype\": \"INTERNAL\",\r
+    \  \"note\": \"Lỗi chọn trùng kho\",\r
+    \  \"items\": [\r
+    \    {\r
+    \      \"productId\": 1,\r
+    \      \"batchCode\": \"LO001\",\r
+    \      \"quantity\": 10,\r
+    \      \"unitPrice\": 150000\r
+    \    }\r
+    \  ]\r
+    }"
+order: 11000
