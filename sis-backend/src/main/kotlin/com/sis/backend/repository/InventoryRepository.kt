@@ -612,6 +612,56 @@ class InventoryRepository(private val dataSource: DataSource) {
     }
 
     /**
+     * US-80 / UC80: Lấy danh sách các lô hàng chưa hết hạn có tồn khả dụng > 0
+     * của sản phẩm tại kho, sắp xếp ưu tiên FEFO (expiry_date ASC, created_at ASC).
+     */
+    fun getFefoBatchesForProduct(
+        warehouseId: Long,
+        productId: Long
+    ): List<com.sis.backend.dto.FefoRecommendationItem> {
+        val query = """
+            SELECT inventory_id, product_id, warehouse_id, batch_code, expiry_date, (stock_quantity - reserved_quantity) AS available_qty
+            FROM inventory
+            WHERE warehouse_id = ?
+              AND product_id = ?
+              AND (stock_quantity - reserved_quantity) > 0
+              AND (expiry_date IS NULL OR expiry_date >= CURDATE())
+            ORDER BY expiry_date ASC, created_at ASC
+        """.trimIndent()
+
+        return dataSource.connection.use { conn ->
+            conn.prepareStatement(query).use { stmt ->
+                stmt.setLong(1, warehouseId)
+                stmt.setLong(2, productId)
+
+                val list = mutableListOf<com.sis.backend.dto.FefoRecommendationItem>()
+                stmt.executeQuery().use { rs ->
+                    val today = java.time.LocalDate.now()
+                    while (rs.next()) {
+                        val expDateSql = rs.getDate("expiry_date")
+                        val expLocalDate = expDateSql?.toLocalDate() ?: today.plusYears(10)
+                        val daysRemaining = java.time.temporal.ChronoUnit.DAYS.between(today, expLocalDate)
+
+                        list.add(
+                            com.sis.backend.dto.FefoRecommendationItem(
+                                inventoryId = rs.getLong("inventory_id"),
+                                productId = rs.getLong("product_id"),
+                                warehouseId = rs.getLong("warehouse_id"),
+                                batchCode = rs.getString("batch_code") ?: "",
+                                expiryDate = expLocalDate.toString(),
+                                daysRemaining = daysRemaining,
+                                availableQuantity = rs.getBigDecimal("available_qty") ?: java.math.BigDecimal.ZERO,
+                                allocatedQuantity = java.math.BigDecimal.ZERO
+                            )
+                        )
+                    }
+                }
+                list
+            }
+        }
+    }
+
+    /**
      * Bind parameters vào PreparedStatement theo kiểu dữ liệu.
      *
      * @param statement PreparedStatement cần bind.

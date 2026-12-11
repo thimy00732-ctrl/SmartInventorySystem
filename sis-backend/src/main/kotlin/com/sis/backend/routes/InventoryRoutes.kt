@@ -100,5 +100,9 @@ fun Route.inventoryRoutes(
                 }
             }
         }
+        // US-80 / UC80: Đề xuất chọn lô xuất kho theo quy tắc FEFO
+        get("/recommend-fefo") {
+            inventoryController.recommendFefoBatches(call)
+        }
     }
 }

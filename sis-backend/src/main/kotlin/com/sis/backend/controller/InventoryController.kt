@@ -124,4 +124,21 @@ class InventoryController(
         )
         call.respond(HttpStatusCode.OK, result)
     }
+
+    /**
+     * US-80 / UC80: GET /api/inventory/recommend-fefo
+     * Đề xuất phân bổ lô xuất kho theo FEFO.
+     */
+    suspend fun recommendFefoBatches(call: ApplicationCall) {
+        val query = call.request.queryParameters
+        val warehouseId = query["warehouseId"]?.toLongOrNull()
+            ?: throw ValidationException("warehouseId không hợp lệ")
+        val productId = query["productId"]?.toLongOrNull()
+            ?: throw ValidationException("productId không hợp lệ")
+        val requestedQuantity = query["requestedQuantity"]?.toBigDecimalOrNull()
+            ?: throw ValidationException("requestedQuantity không hợp lệ")
+
+        val result = inventoryService.recommendFefoBatches(warehouseId, productId, requestedQuantity)
+        call.respond(HttpStatusCode.OK, result)
+    }
 }
