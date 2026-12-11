@@ -501,6 +501,23 @@ fun TransactionFormScreen(
                             Text("Từ chối", fontSize = 14.sp, fontWeight = FontWeight.Bold)
                         }
                     }
+
+                    if (transactionToEdit != null && transactionToEdit.status == "APPROVED") {
+                        Button(
+                            onClick = {
+                                viewModel.completeExportTransaction(transactionToEdit.transactionId) {
+                                    onCreatedSuccess(transactionToEdit.transactionId)
+                                }
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(52.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF27844B))
+                        ) {
+                            Text("Hoàn tất xuất kho", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
             }
         }
