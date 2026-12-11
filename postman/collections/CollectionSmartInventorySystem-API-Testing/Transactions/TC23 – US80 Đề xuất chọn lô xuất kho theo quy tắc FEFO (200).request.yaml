@@ -1,0 +1,4 @@
+$kind: http-request
+url: http://localhost:8080/api/inventory/recommend-fefo?warehouseId=1&productId=1&requestedQuantity=10
+method: GET
+order: 23000
