@@ -1,0 +1,4 @@
+$kind: http-request
+url: http://localhost:8080/api/inventory/expiry-alerts?daysThreshold=30&page=1&size=10
+method: GET
+order: 21000
