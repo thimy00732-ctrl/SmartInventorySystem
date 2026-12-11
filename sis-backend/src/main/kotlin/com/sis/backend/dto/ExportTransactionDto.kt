@@ -18,6 +18,7 @@ data class ExportTransactionItemRequest(
 @Serializable
 data class CreateExportTransactionRequest(
     val warehouseId: Long,
+    val targetWarehouseId: Long? = null, // Dùng cho loại xuất kho INTERNAL
     val subtype: String = "SALE", // SALE, DISPOSAL, INTERNAL, OTHER
     val note: String? = null,
     val items: List<ExportTransactionItemRequest>
@@ -31,6 +32,8 @@ data class CreateExportTransactionResponse(
     val status: String = "DRAFT",
     val warehouseId: Long,
     val warehouseName: String,
+    val targetWarehouseId: Long? = null,
+    val targetWarehouseName: String? = null,
     val createdById: Long,
     val createdByName: String?,
     val note: String?,

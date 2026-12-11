@@ -128,7 +128,7 @@ class TransactionService(
     }
 
     /**
-     * US-49 / UC49: Tạo phiếu xuất kho ở trạng thái DRAFT.
+     * US-49 & US-50 / UC49, UC50: Tạo phiếu xuất kho ở trạng thái DRAFT.
      */
     suspend fun createExportDraft(
         userId: Long,
@@ -141,6 +141,19 @@ class TransactionService(
         val validSubtypes = setOf("SALE", "DISPOSAL", "INTERNAL", "OTHER")
         if (request.subtype !in validSubtypes) {
             throw ValidationException("subtype phải là một trong: ${validSubtypes.joinToString(", ")}")
+        }
+
+        if (request.subtype == "INTERNAL") {
+            if (request.targetWarehouseId == null || request.targetWarehouseId <= 0) {
+                throw ValidationException("Xuất kho chuyển nội bộ (INTERNAL) yêu cầu chọn Kho đích hợp lệ (targetWarehouseId)")
+            }
+            if (request.targetWarehouseId == request.warehouseId) {
+                throw ValidationException("Kho đích không được trùng với Kho xuất nguồn")
+            }
+        }
+
+        if (request.subtype == "DISPOSAL" && request.note.isNullOrBlank()) {
+            throw ValidationException("Xuất hủy / thanh lý (DISPOSAL) yêu cầu nhập ghi chú nguyên nhân")
         }
 
         if (request.items.isEmpty()) {

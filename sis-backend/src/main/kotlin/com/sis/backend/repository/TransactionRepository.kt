@@ -439,8 +439,8 @@ class TransactionRepository(
     ): CreateExportTransactionResponse {
         val insertTxSql = """
             INSERT INTO transactions (
-                warehouse_id, user_id, transaction_type, transaction_subtype, status, note, created_at
-            ) VALUES (?, ?, 'EXPORT', ?, 'DRAFT', ?, NOW())
+                warehouse_id, target_warehouse_id, user_id, transaction_type, transaction_subtype, status, note, created_at
+            ) VALUES (?, ?, ?, 'EXPORT', ?, 'DRAFT', ?, NOW())
         """.trimIndent()
 
         val insertDetailSql = """
@@ -454,6 +454,7 @@ class TransactionRepository(
 
         var transactionId: Long = -1
         var warehouseName = ""
+        var targetWarehouseName: String? = null
         var userName: String? = null
 
         dataSource.connection.use { conn ->
@@ -465,6 +466,18 @@ class TransactionRepository(
                     stmt.executeQuery().use { rs ->
                         if (rs.next()) {
                             warehouseName = rs.getString("warehouse_name") ?: ""
+                        }
+                    }
+                }
+
+                // Fetch target_warehouse_name if targetWarehouseId != null
+                request.targetWarehouseId?.let { targetId ->
+                    conn.prepareStatement(selectWarehouseSql).use { stmt ->
+                        stmt.setLong(1, targetId)
+                        stmt.executeQuery().use { rs ->
+                            if (rs.next()) {
+                                targetWarehouseName = rs.getString("warehouse_name")
+                            }
                         }
                     }
                 }
@@ -482,9 +495,14 @@ class TransactionRepository(
                 // Insert into transactions
                 conn.prepareStatement(insertTxSql, java.sql.Statement.RETURN_GENERATED_KEYS).use { stmt ->
                     stmt.setLong(1, request.warehouseId)
-                    stmt.setLong(2, userId)
-                    stmt.setString(3, request.subtype)
-                    stmt.setString(4, request.note)
+                    if (request.targetWarehouseId != null) {
+                        stmt.setLong(2, request.targetWarehouseId)
+                    } else {
+                        stmt.setNull(2, java.sql.Types.BIGINT)
+                    }
+                    stmt.setLong(3, userId)
+                    stmt.setString(4, request.subtype)
+                    stmt.setString(5, request.note)
                     stmt.executeUpdate()
 
                     stmt.generatedKeys.use { keys ->
@@ -530,6 +548,8 @@ class TransactionRepository(
             status = "DRAFT",
             warehouseId = request.warehouseId,
             warehouseName = warehouseName,
+            targetWarehouseId = request.targetWarehouseId,
+            targetWarehouseName = targetWarehouseName,
             createdById = userId,
             createdByName = userName,
             note = request.note,
