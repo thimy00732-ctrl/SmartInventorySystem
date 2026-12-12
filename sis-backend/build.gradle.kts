@@ -26,6 +26,10 @@ dependencies {
     implementation("io.ktor:ktor-server-auth-jvm:3.3.1")
     implementation("io.ktor:ktor-server-auth-jwt-jvm:3.3.1")
 
+    // Report export
+    implementation("org.apache.poi:poi-ooxml:5.2.5")
+    implementation("com.github.librepdf:openpdf:1.3.30")
+
     // Status
     implementation("io.ktor:ktor-server-status-pages-jvm:3.3.1")
 
