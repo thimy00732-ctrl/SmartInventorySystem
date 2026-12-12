@@ -1,265 +1,364 @@
+-- Tạo database nếu chưa có
 CREATE DATABASE IF NOT EXISTS warehouse_test
-  CHARACTER SET utf8mb4
-  COLLATE utf8mb4_unicode_ci;
-  
+    CHARACTER SET utf8mb4
+    COLLATE utf8mb4_unicode_ci;
+
 USE warehouse_test;
--- Bảng 1: users (tài khoản và phân quyền)
-CREATE TABLE users (
-    user_id INT AUTO_INCREMENT PRIMARY KEY,
-    full_name VARCHAR(100) NOT NULL,
-    email VARCHAR(100) NOT NULL UNIQUE,
-    phone VARCHAR(20) NULL,
-    password_hash VARCHAR(255) NOT NULL,
-    must_change_password BOOLEAN NOT NULL DEFAULT FALSE,
-    temp_password_expires_at DATETIME NULL,
-    password_changed_at DATETIME NULL,
-    role ENUM('ADMIN', 'WAREHOUSE_STAFF')
-        NOT NULL DEFAULT 'WAREHOUSE_STAFF',
-    status ENUM('ACTIVE', 'INACTIVE')
-        NOT NULL DEFAULT 'ACTIVE',
-    last_login_at DATETIME NULL,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        ON UPDATE CURRENT_TIMESTAMP
-);
 
--- Bảng 2: refresh_tokens (quản lý phiên đăng nhập)
-CREATE TABLE refresh_tokens (
-    token_id INT AUTO_INCREMENT PRIMARY KEY,
-    user_id INT NOT NULL,
-    refresh_token VARCHAR(500) NOT NULL UNIQUE,
-    expires_at DATETIME NOT NULL,
-    revoked_at DATETIME NULL,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (user_id) REFERENCES users(user_id)
-        ON DELETE CASCADE
-);
+-- Tạm thời tắt kiểm tra khóa ngoại để xóa bảng cũ an toàn
+SET FOREIGN_KEY_CHECKS = 0;
 
--- Bảng 3: categories (danh mục sản phẩm)
-CREATE TABLE categories (
-    category_id INT AUTO_INCREMENT PRIMARY KEY,
-    category_name VARCHAR(100) NOT NULL,
-    description TEXT NULL,
-    is_active BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        ON UPDATE CURRENT_TIMESTAMP
-);
+DROP TABLE IF EXISTS `vector_embeddings`;
+DROP TABLE IF EXISTS `knowledge_documents`;
+DROP TABLE IF EXISTS `transaction_details`;
+DROP TABLE IF EXISTS `transactions`;
+DROP TABLE IF EXISTS `inventory`;
+DROP TABLE IF EXISTS `warehouses`;
+DROP TABLE IF EXISTS `products`;
+DROP TABLE IF EXISTS `suppliers`;
+DROP TABLE IF EXISTS `categories`;
+DROP TABLE IF EXISTS `refresh_tokens`;
+DROP TABLE IF EXISTS `users`;
 
--- Bảng 4: suppliers (nhà cung cấp)
-CREATE TABLE suppliers (
-    supplier_id INT AUTO_INCREMENT PRIMARY KEY,
-    supplier_name VARCHAR(150) NOT NULL,
-    phone VARCHAR(20) NULL,
-    email VARCHAR(100) NULL,
-    address TEXT NULL,
-    is_active BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        ON UPDATE CURRENT_TIMESTAMP
-);
+SET FOREIGN_KEY_CHECKS = 1;
 
--- Bảng 5: products (sản phẩm)
-CREATE TABLE products (
-    product_id INT AUTO_INCREMENT PRIMARY KEY,
-    sku VARCHAR(50) NOT NULL UNIQUE,
-    barcode VARCHAR(100) NULL UNIQUE,
-    product_name VARCHAR(150) NOT NULL,
-    image_url VARCHAR(255) NULL,
-    category_id INT NULL,
-    supplier_id INT NULL,
-    unit VARCHAR(50) NOT NULL,
-    cost_price DECIMAL(12,2) NOT NULL DEFAULT 0.00,
-    sale_price DECIMAL(12,2) NOT NULL DEFAULT 0.00,
-    min_stock INT NOT NULL DEFAULT 0,
-    max_stock INT NOT NULL DEFAULT 1000,
-    is_active BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        ON UPDATE CURRENT_TIMESTAMP,
-    FOREIGN KEY (category_id) REFERENCES categories(category_id)
-        ON DELETE SET NULL,
-    FOREIGN KEY (supplier_id) REFERENCES suppliers(supplier_id)
-        ON DELETE SET NULL,
-    CHECK (cost_price >= 0),
-    CHECK (sale_price >= 0),
-    CHECK (min_stock >= 0),
-    CHECK (max_stock >= min_stock)
-);
 
--- Bảng 6: warehouses (kho và chi nhánh)
-CREATE TABLE warehouses (
-    warehouse_id INT AUTO_INCREMENT PRIMARY KEY,
-    warehouse_name VARCHAR(100) NOT NULL,
-    location TEXT NULL,
-    is_active BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        ON UPDATE CURRENT_TIMESTAMP
-);
+-- ==========================================
+-- 1. BẢNG USERS (Tài khoản và phân quyền)
+-- ==========================================
+CREATE TABLE `users` (
+  `user_id` int(11) NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  `full_name` varchar(100) NOT NULL,
+  `email` varchar(100) NOT NULL UNIQUE,
+  `phone` varchar(20) DEFAULT NULL,
+  `password_hash` varchar(255) NOT NULL,
+  `must_change_password` tinyint(1) NOT NULL DEFAULT 0,
+  `temp_password_expires_at` datetime DEFAULT NULL,
+  `password_changed_at` datetime DEFAULT NULL,
+  `role` enum('ADMIN','WAREHOUSE_STAFF') NOT NULL DEFAULT 'WAREHOUSE_STAFF',
+  `status` enum('ACTIVE','INACTIVE') NOT NULL DEFAULT 'ACTIVE',
+  `last_login_at` datetime DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Bảng 7: inventory (tồn kho theo kho và lô hàng)
-CREATE TABLE inventory (
-    inventory_id INT AUTO_INCREMENT PRIMARY KEY,
-    warehouse_id INT NOT NULL,
-    product_id INT NOT NULL,
-    -- Chuỗi rỗng đại diện cho hàng không quản lý theo lô
-    batch_code VARCHAR(100) NOT NULL DEFAULT '',
-    manufacture_date DATE NULL,
-    expiry_date DATE NULL,
-    stock_quantity INT NOT NULL DEFAULT 0,
-    reserved_quantity INT NOT NULL DEFAULT 0,
-    -- Cột sinh tự động: KHÔNG được INSERT/UPDATE
-    available_quantity INT GENERATED ALWAYS AS
-        (stock_quantity - reserved_quantity) STORED,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        ON UPDATE CURRENT_TIMESTAMP,
-    FOREIGN KEY (warehouse_id) REFERENCES warehouses(warehouse_id),
-    FOREIGN KEY (product_id) REFERENCES products(product_id),
-    UNIQUE KEY uq_inventory_batch
-        (warehouse_id, product_id, batch_code),
-    INDEX idx_inventory_product (product_id),
-    INDEX idx_inventory_expiry (expiry_date),
-    CHECK (stock_quantity >= 0),
-    CHECK (reserved_quantity >= 0),
-    CHECK (reserved_quantity <= stock_quantity)
-);
+-- Dữ liệu mẫu bảng users
+INSERT INTO `users` (`user_id`, `full_name`, `email`, `phone`, `password_hash`, `must_change_password`, `temp_password_expires_at`, `password_changed_at`, `role`, `status`, `last_login_at`, `created_at`, `updated_at`) VALUES
+(1, 'Nguyen Van An', 'admin@warehouse.vn', '0901000001', '$2a$10$FccBmt5B/txUf/ngLYvqT.UCbS8qqRhckPNdYfHy9TMIKLn75UPPO', 0, NULL, '2026-10-27 14:26:38', 'ADMIN', 'ACTIVE', NULL, '2026-10-27 07:26:38', '2026-10-27 07:26:38'),
+(2, 'Tran Thi Binh', 'binh@warehouse.vn', '0901000002', '$2a$10$8IKzwPF5.rF8U2wbDiiT/OjOCbtYmDbdEbNnRq5EvCfwNfNwWsUq.', 0, NULL, '2026-10-27 14:26:38', 'WAREHOUSE_STAFF', 'ACTIVE', NULL, '2026-10-27 07:26:38', '2026-10-27 07:26:38'),
+(3, 'Le Van Cuong', 'cuong@warehouse.vn', '0901000003', '$2a$10$8IKzwPF5.rF8U2wbDiiT/OjOCbtYmDbdEbNnRq5EvCfwNfNwWsUq.', 0, NULL, '2026-10-27 14:26:38', 'WAREHOUSE_STAFF', 'ACTIVE', NULL, '2026-10-27 07:26:38', '2026-10-27 07:26:38'),
+(4, 'Pham Thi Dung', 'dung@warehouse.vn', '0901000004', '$2a$10$8IKzwPF5.rF8U2wbDiiT/OjOCbtYmDbdEbNnRq5EvCfwNfNwWsUq.', 0, NULL, '2026-10-27 14:26:38', 'WAREHOUSE_STAFF', 'ACTIVE', NULL, '2026-10-27 07:26:38', '2026-10-27 07:26:38'),
+(5, 'Hoang Van Em', 'em@warehouse.vn', '0901000005', '$2a$10$8IKzwPF5.rF8U2wbDiiT/OjOCbtYmDbdEbNnRq5EvCfwNfNwWsUq.', 0, NULL, '2026-10-27 14:26:38', 'WAREHOUSE_STAFF', 'ACTIVE', NULL, '2026-10-27 07:26:38', '2026-10-27 07:26:38'),
+(6, 'Vo Thi Giang', 'giang@warehouse.vn', '0901000006', '$2a$10$8IKzwPF5.rF8U2wbDiiT/OjOCbtYmDbdEbNnRq5EvCfwNfNwWsUq.', 0, NULL, '2026-10-27 14:26:38', 'WAREHOUSE_STAFF', 'ACTIVE', NULL, '2026-10-27 07:26:38', '2026-10-27 07:26:38'),
+(7, 'Dang Van Hung', 'hung@warehouse.vn', '0901000007', '$2a$10$8IKzwPF5.rF8U2wbDiiT/OjOCbtYmDbdEbNnRq5EvCfwNfNwWsUq.', 0, NULL, '2026-10-27 14:26:38', 'WAREHOUSE_STAFF', 'ACTIVE', NULL, '2026-10-27 07:26:38', '2026-10-27 07:26:38'),
+(8, 'Bui Thi Lan', 'lan@warehouse.vn', '0901000008', '$2a$10$8IKzwPF5.rF8U2wbDiiT/OjOCbtYmDbdEbNnRq5EvCfwNfNwWsUq.', 0, NULL, '2026-10-27 14:26:38', 'WAREHOUSE_STAFF', 'ACTIVE', NULL, '2026-10-27 07:26:38', '2026-10-27 07:26:38'),
+(9, 'Do Van Minh', 'minh@warehouse.vn', '0901000009', '$2a$10$8IKzwPF5.rF8U2wbDiiT/OjOCbtYmDbdEbNnRq5EvCfwNfNwWsUq.', 0, NULL, '2026-10-27 14:26:38', 'WAREHOUSE_STAFF', 'ACTIVE', NULL, '2026-10-27 07:26:38', '2026-10-27 07:26:38'),
+(10, 'Nguyen Thi Nga', 'nga@warehouse.vn', '0901000010', '$2a$10$8IKzwPF5.rF8U2wbDiiT/OjOCbtYmDbdEbNnRq5EvCfwNfNwWsUq.', 0, NULL, '2026-10-27 14:26:38', 'WAREHOUSE_STAFF', 'ACTIVE', NULL, '2026-10-27 07:26:38', '2026-10-27 07:26:38');
+-- ==========================================
+-- 2. BẢNG REFRESH_TOKENS (Quản lý phiên)
+-- ==========================================
+CREATE TABLE `refresh_tokens` (
+  `token_id` int(11) NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  `user_id` int(11) NOT NULL,
+  `refresh_token` varchar(500) NOT NULL UNIQUE,
+  `expires_at` datetime NOT NULL,
+  `revoked_at` datetime DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  CONSTRAINT `fk_refresh_tokens_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Bảng 8: transactions (phiếu nhập, xuất, chuyển, kiểm kê, điều chỉnh)
-CREATE TABLE transactions (
-    transaction_id INT AUTO_INCREMENT PRIMARY KEY,
-    warehouse_id INT NOT NULL,
-    target_warehouse_id INT NULL,
-    supplier_id INT NULL,
-    user_id INT NOT NULL,          -- người lập phiếu
-    approved_by INT NULL,          -- người duyệt
-    transaction_type ENUM(
-        'IMPORT',
-        'EXPORT',
-        'TRANSFER',
-        'STOCKTAKE',
-        'ADJUSTMENT'
-    ) NOT NULL,
-    transaction_subtype ENUM(
-        'PURCHASE',
-        'SALE',
-        'DISPOSAL',
-        'INTERNAL',
-        'COUNT',
-        'SURPLUS',
-        'SHORTAGE',
-        'DAMAGE',
-        'OTHER'
-    ) NULL,
-    status ENUM(
-        'DRAFT',
-        'PENDING',
-        'APPROVED',
-        'REJECTED',
-        'COMPLETED',
-        'CANCELLED'
-    ) NOT NULL DEFAULT 'DRAFT',
-    note TEXT NULL,
-    rejection_reason TEXT NULL,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    submitted_at DATETIME NULL,
-    approved_at DATETIME NULL,
-    completed_at DATETIME NULL,
-    cancelled_at DATETIME NULL,
-    FOREIGN KEY (warehouse_id) REFERENCES warehouses(warehouse_id),
-    FOREIGN KEY (target_warehouse_id) REFERENCES warehouses(warehouse_id),
-    FOREIGN KEY (supplier_id) REFERENCES suppliers(supplier_id)
-        ON DELETE SET NULL,
-    FOREIGN KEY (user_id) REFERENCES users(user_id),
-    FOREIGN KEY (approved_by) REFERENCES users(user_id)
-        ON DELETE SET NULL,
-    INDEX idx_transaction_type_status
-        (transaction_type, status),
-    INDEX idx_transaction_created (created_at),
-    INDEX idx_transaction_warehouse (warehouse_id)
-);
 
--- Bảng 9: transaction_details (chi tiết phiếu)
-CREATE TABLE transaction_details (
-    detail_id INT AUTO_INCREMENT PRIMARY KEY,
-    transaction_id INT NOT NULL,
-    product_id INT NOT NULL,
-    batch_code VARCHAR(100) NOT NULL DEFAULT '',
-    manufacture_date DATE NULL,
-    expiry_date DATE NULL,
-    quantity INT NOT NULL,
-    -- Giá nhập, giá xuất hoặc giá trị tham chiếu của dòng phiếu
-    unit_price DECIMAL(12,2) NOT NULL DEFAULT 0.00,
-    -- Dùng cho nghiệp vụ kiểm kê
-    system_quantity INT NULL,
-    actual_quantity INT NULL,
-    -- Cột sinh tự động: KHÔNG được INSERT/UPDATE
-    difference_quantity INT GENERATED ALWAYS AS (
-        CASE
-            WHEN actual_quantity IS NOT NULL
-             AND system_quantity IS NOT NULL
-            THEN actual_quantity - system_quantity
-            ELSE NULL
-        END
-    ) STORED,
-    note TEXT NULL,
-    FOREIGN KEY (transaction_id)
-        REFERENCES transactions(transaction_id) ON DELETE CASCADE,
-    FOREIGN KEY (product_id)
-        REFERENCES products(product_id),
-    INDEX idx_detail_product (product_id),
-    INDEX idx_detail_batch (product_id, batch_code),
-    CHECK (quantity > 0),
-    CHECK (unit_price >= 0),
-    CHECK (system_quantity IS NULL OR system_quantity >= 0),
-    CHECK (actual_quantity IS NULL OR actual_quantity >= 0)
-);
+-- ==========================================
+-- 3. BẢNG CATEGORIES (Danh mục sản phẩm)
+-- ==========================================
+CREATE TABLE `categories` (
+  `category_id` int(11) NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  `category_name` varchar(100) NOT NULL,
+  `description` text DEFAULT NULL,
+  `is_active` tinyint(1) NOT NULL DEFAULT 1,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Bảng 10: knowledge_documents (tài liệu RAG và lịch sử hội thoại AI)
-CREATE TABLE knowledge_documents (
-    doc_id INT AUTO_INCREMENT PRIMARY KEY,
-    title VARCHAR(200) NOT NULL,
-    content LONGTEXT NOT NULL,
-    category ENUM(
-        'POLICY',
-        'GUIDE',
-        'FAQ',
-        'CHAT_HISTORY'
-    ) NOT NULL DEFAULT 'GUIDE',
-    user_id INT NULL,
-    session_id VARCHAR(100) NULL,
-    is_active BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        ON UPDATE CURRENT_TIMESTAMP,
-    FOREIGN KEY (user_id) REFERENCES users(user_id)
-        ON DELETE SET NULL,
-    INDEX idx_document_category (category, is_active),
-    INDEX idx_document_session (session_id)
-);
+INSERT INTO `categories` (`category_id`, `category_name`, `description`, `is_active`, `created_at`, `updated_at`) VALUES
+(1, 'Dien tu', 'Thiet bi dien tu', 1, '2026-10-27 07:27:50', '2026-10-27 07:27:50'),
+(2, 'Van phong pham', 'Do dung van phong', 1, '2026-10-27 07:27:50', '2026-10-27 07:27:50'),
+(3, 'Thiet bi may tinh', 'May tinh va linh kien', 1, '2026-10-27 07:27:50', '2026-10-27 07:27:50'),
+(4, 'Do gia dung', 'San pham gia dung', 1, '2026-10-27 07:27:50', '2026-10-27 07:27:50'),
+(5, 'Thuc pham dong goi', 'Thuc pham dong goi', 1, '2026-10-27 07:27:50', '2026-10-27 07:27:50'),
+(6, 'Do uong', 'Nuoc uong dong chai', 1, '2026-10-27 07:27:50', '2026-10-27 07:27:50'),
+(7, 'Dung cu ve sinh', 'Dung cu ve sinh kho va nha', 1, '2026-10-27 07:27:50', '2026-10-27 07:27:50'),
+(8, 'Bao ho lao dong', 'Trang bi bao ho', 1, '2026-10-27 07:27:50', '2026-10-27 07:27:50'),
+(9, 'Dung cu co khi', 'Dung cu sua chua', 1, '2026-10-27 07:27:50', '2026-10-27 07:27:50'),
+(10, 'Phu kien', 'Phu kien cac loai', 1, '2026-10-27 07:27:50', '2026-10-27 07:27:50');
 
--- Bảng 11: vector_embeddings (dữ liệu vector phục vụ RAG)
-CREATE TABLE vector_embeddings (
-    embedding_id INT AUTO_INCREMENT PRIMARY KEY,
-    source_type ENUM(
-        'PRODUCT',
-        'DOCUMENT',
-        'INVENTORY'
-    ) NOT NULL,
-    source_id INT NOT NULL,
-    chunk_index INT NOT NULL DEFAULT 0,
-    chunk_text TEXT NOT NULL,
-    embedding_vector LONGTEXT NOT NULL,
-    embedding_model VARCHAR(100) NULL,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE KEY uq_source_chunk
-        (source_type, source_id, chunk_index),
-    INDEX idx_embedding_source (source_type, source_id)
-);
 
--- =====================================================================
--- PATCH Sprint 2 (chạy sau khi tạo các bảng trên)
--- Phục vụ sổ kho (UC36): lọc theo status và completed_at
--- =====================================================================
-CREATE INDEX idx_transaction_status_completed
-    ON transactions (status, completed_at);
+-- ==========================================
+-- 4. BẢNG SUPPLIERS (Nhà cung cấp)
+-- ==========================================
+CREATE TABLE `suppliers` (
+  `supplier_id` int(11) NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  `supplier_name` varchar(150) NOT NULL,
+  `phone` varchar(20) DEFAULT NULL,
+  `email` varchar(100) DEFAULT NULL,
+  `address` text DEFAULT NULL,
+  `is_active` tinyint(1) NOT NULL DEFAULT 1,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO `suppliers` (`supplier_id`, `supplier_name`, `phone`, `email`, `address`, `is_active`, `created_at`, `updated_at`) VALUES
+(1, 'Cong ty An Phat', '0912000001', 'anphat@example.com', 'Quy Nhon', 1, '2026-10-27 07:28:05', '2026-10-27 07:28:05'),
+(2, 'Cong ty Minh Long', '0912000002', 'minhlong@example.com', 'Da Nang', 1, '2026-10-27 07:28:05', '2026-10-27 07:28:05'),
+(3, 'Cong ty Thanh Cong', '0912000003', 'thanhcong@example.com', 'Ho Chi Minh', 1, '2026-10-27 07:28:05', '2026-10-27 07:28:05'),
+(4, 'Nha cung cap Hoa Sen', '0912000004', 'hoasen@example.com', 'Binh Dinh', 1, '2026-10-27 07:28:05', '2026-10-27 07:28:05'),
+(5, 'Cong ty Phu Quy', '0912000005', 'phuquy@example.com', 'Gia Lai', 1, '2026-10-27 07:28:05', '2026-10-27 07:28:05'),
+(6, 'Cong ty Tien Phat', '0912000006', 'tienphat@example.com', 'Ha Noi', 1, '2026-10-27 07:28:05', '2026-10-27 07:28:05'),
+(7, 'Cong ty Dai Nam', '0912000007', 'dainam@example.com', 'Da Nang', 1, '2026-10-27 07:28:05', '2026-10-27 07:28:05'),
+(8, 'Cong ty Viet Hung', '0912000008', 'viethung@example.com', 'Can Tho', 1, '2026-10-27 07:28:05', '2026-10-27 07:28:05'),
+(9, 'Cong ty Hoang Gia', '0912000009', 'hoanggia@example.com', 'Dong Nai', 1, '2026-10-27 07:28:05', '2026-10-27 07:28:05'),
+(10, 'Cong ty Nam Viet', '0912000010', 'namviet@example.com', 'Binh Duong', 1, '2026-10-27 07:28:05', '2026-10-27 07:28:05');
+
+
+-- ==========================================
+-- 5. BẢNG PRODUCTS (Sản phẩm)
+-- ==========================================
+CREATE TABLE `products` (
+  `product_id` int(11) NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  `sku` varchar(50) NOT NULL UNIQUE,
+  `barcode` varchar(100) DEFAULT NULL UNIQUE,
+  `product_name` varchar(150) NOT NULL,
+  `image_url` varchar(255) DEFAULT NULL,
+  `category_id` int(11) DEFAULT NULL,
+  `supplier_id` int(11) DEFAULT NULL,
+  `unit` varchar(50) NOT NULL,
+  `cost_price` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `sale_price` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `min_stock` int(11) NOT NULL DEFAULT 0,
+  `max_stock` int(11) NOT NULL DEFAULT 1000,
+  `is_active` tinyint(1) NOT NULL DEFAULT 1,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  CONSTRAINT `fk_products_category` FOREIGN KEY (`category_id`) REFERENCES `categories` (`category_id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_products_supplier` FOREIGN KEY (`supplier_id`) REFERENCES `suppliers` (`supplier_id`) ON DELETE SET NULL,
+  CHECK (`cost_price` >= 0),
+  CHECK (`sale_price` >= 0),
+  CHECK (`min_stock` >= 0),
+  CHECK (`max_stock` >= `min_stock`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO `products` (`product_id`, `sku`, `barcode`, `product_name`, `image_url`, `category_id`, `supplier_id`, `unit`, `cost_price`, `sale_price`, `min_stock`, `max_stock`, `is_active`, `created_at`, `updated_at`) VALUES
+(1, 'SP001', '893000000001', 'Ban phim co', NULL, 1, 1, 'Cai', 250000.00, 320000.00, 10, 500, 1, '2026-10-27 07:28:23', '2026-10-27 07:28:23'),
+(2, 'SP002', '893000000002', 'Chuot khong day', NULL, 10, 2, 'Cai', 120000.00, 180000.00, 20, 600, 1, '2026-10-27 07:28:23', '2026-10-27 07:28:23'),
+(3, 'SP003', '893000000003', 'Giay A4', NULL, 2, 3, 'Ream', 65000.00, 85000.00, 50, 1000, 1, '2026-10-27 07:28:23', '2026-10-27 07:28:23'),
+(4, 'SP004', '893000000004', 'USB 64GB', NULL, 10, 4, 'Cai', 90000.00, 140000.00, 15, 400, 1, '2026-10-27 07:28:23', '2026-10-27 07:28:23'),
+(5, 'SP005', '893000000005', 'Tai nghe', NULL, 1, 5, 'Cai', 150000.00, 220000.00, 10, 300, 1, '2026-10-27 07:28:23', '2026-10-27 07:28:23'),
+(6, 'SP006', '893000000006', 'Day dien', NULL, 9, 6, 'Cuon', 80000.00, 110000.00, 10, 200, 1, '2026-10-27 07:28:23', '2026-10-27 07:28:23'),
+(7, 'SP007', '893000000007', 'Nuoc suoi', NULL, 6, 7, 'Thung', 50000.00, 70000.00, 30, 800, 1, '2026-10-27 07:28:23', '2026-10-27 07:28:23'),
+(8, 'SP008', '893000000008', 'Gang tay bao ho', NULL, 8, 8, 'Doi', 20000.00, 35000.00, 50, 1000, 1, '2026-10-27 07:28:23', '2026-10-27 07:28:23'),
+(9, 'SP009', '893000000009', 'Nuoc lau san', NULL, 7, 9, 'Chai', 30000.00, 45000.00, 20, 500, 1, '2026-10-27 07:28:23', '2026-10-27 07:28:23'),
+(10, 'SP010', '893000000010', 'O cam dien', NULL, 4, 10, 'Cai', 70000.00, 100000.00, 15, 300, 1, '2026-10-27 07:28:23', '2026-10-27 07:28:23');
+
+
+-- ==========================================
+-- 6. BẢNG WAREHOUSES (Kho và chi nhánh)
+-- ==========================================
+CREATE TABLE `warehouses` (
+  `warehouse_id` int(11) NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  `warehouse_name` varchar(100) NOT NULL,
+  `location` text DEFAULT NULL,
+  `is_active` tinyint(1) NOT NULL DEFAULT 1,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO `warehouses` (`warehouse_id`, `warehouse_name`, `location`, `is_active`, `created_at`, `updated_at`) VALUES
+(1, 'Kho trung tam', 'Quy Nhon, Binh Dinh', 1, '2026-10-27 07:28:37', '2026-10-27 07:28:37'),
+(2, 'Kho chi nhanh 1', 'Tuy Phuoc, Binh Dinh', 1, '2026-10-27 07:28:37', '2026-10-27 07:28:37'),
+(3, 'Kho chi nhanh 2', 'An Nhon, Binh Dinh', 1, '2026-10-27 07:28:37', '2026-10-27 07:28:37'),
+(4, 'Kho mien Trung', 'Da Nang', 1, '2026-10-27 07:28:37', '2026-10-27 07:28:37'),
+(5, 'Kho mien Nam', 'Ho Chi Minh', 1, '2026-10-27 07:28:37', '2026-10-27 07:28:37'),
+(6, 'Kho mien Bac', 'Ha Noi', 1, '2026-10-27 07:28:37', '2026-10-27 07:28:37'),
+(7, 'Kho Gia Lai', 'Pleiku, Gia Lai', 1, '2026-10-27 07:28:37', '2026-10-27 07:28:37'),
+(8, 'Kho Phu Yen', 'Tuy Hoa, Phu Yen', 1, '2026-10-27 07:28:37', '2026-10-27 07:28:37'),
+(9, 'Kho Nha Trang', 'Khanh Hoa', 1, '2026-10-27 07:28:37', '2026-10-27 07:28:37'),
+(10, 'Kho du phong', 'Quy Nhon, Binh Dinh', 1, '2026-10-27 07:28:37', '2026-10-27 07:28:37');
+
+
+-- ==========================================
+-- 7. BẢNG INVENTORY (Tồn kho theo lô)
+-- ==========================================
+CREATE TABLE `inventory` (
+  `inventory_id` int(11) NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  `warehouse_id` int(11) NOT NULL,
+  `product_id` int(11) NOT NULL,
+  `batch_code` varchar(100) NOT NULL DEFAULT '',
+  `manufacture_date` date DEFAULT NULL,
+  `expiry_date` date DEFAULT NULL,
+  `stock_quantity` int(11) NOT NULL DEFAULT 0,
+  `reserved_quantity` int(11) NOT NULL DEFAULT 0,
+  `available_quantity` int(11) GENERATED ALWAYS AS (`stock_quantity` - `reserved_quantity`) STORED,
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  CONSTRAINT `fk_inventory_warehouse` FOREIGN KEY (`warehouse_id`) REFERENCES `warehouses` (`warehouse_id`),
+  CONSTRAINT `fk_inventory_product` FOREIGN KEY (`product_id`) REFERENCES `products` (`product_id`),
+  UNIQUE KEY `uq_inventory_batch` (`warehouse_id`,`product_id`,`batch_code`),
+  INDEX `idx_inventory_product` (`product_id`),
+  INDEX `idx_inventory_expiry` (`expiry_date`),
+  CHECK (`stock_quantity` >= 0),
+  CHECK (`reserved_quantity` >= 0),
+  CHECK (`reserved_quantity` <= `stock_quantity`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO `inventory` (`inventory_id`, `warehouse_id`, `product_id`, `batch_code`, `manufacture_date`, `expiry_date`, `stock_quantity`, `reserved_quantity`, `updated_at`) VALUES
+(1, 1, 1, 'LO001', '2026-01-01', NULL, 100, 5, '2026-10-27 07:29:59'),
+(2, 2, 2, 'LO002', '2026-01-05', NULL, 200, 10, '2026-10-27 07:29:59'),
+(3, 3, 3, 'LO003', '2026-02-01', NULL, 300, 20, '2026-10-27 07:29:59'),
+(4, 4, 4, 'LO004', '2026-02-10', NULL, 150, 5, '2026-10-27 07:29:59'),
+(5, 5, 5, 'LO005', '2026-03-01', NULL, 80, 8, '2026-10-27 07:29:59'),
+(6, 6, 6, 'LO006', '2026-03-05', NULL, 120, 10, '2026-10-27 07:29:59'),
+(7, 7, 7, 'LO007', '2026-04-01', '2027-04-01', 250, 15, '2026-10-27 07:29:59'),
+(8, 8, 8, 'LO008', '2026-04-10', '2029-04-10', 400, 20, '2026-10-27 07:29:59'),
+(9, 9, 9, 'LO009', '2026-05-01', '2028-05-01', 180, 10, '2026-10-27 07:29:59'),
+(10, 10, 10, 'LO010', '2026-05-10', NULL, 90, 5, '2026-10-27 07:29:59');
+
+
+-- ==========================================
+-- 8. BẢNG TRANSACTIONS (Phiếu nhập, xuất, chuyển,...)
+-- ==========================================
+CREATE TABLE `transactions` (
+  `transaction_id` int(11) NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  `warehouse_id` int(11) NOT NULL,
+  `target_warehouse_id` int(11) DEFAULT NULL,
+  `supplier_id` int(11) DEFAULT NULL,
+  `user_id` int(11) NOT NULL,
+  `approved_by` int(11) DEFAULT NULL,
+  `transaction_type` enum('IMPORT','EXPORT','TRANSFER','STOCKTAKE','ADJUSTMENT') NOT NULL,
+  `transaction_subtype` enum('PURCHASE','SALE','DISPOSAL','INTERNAL','COUNT','SURPLUS','SHORTAGE','DAMAGE','OTHER') DEFAULT NULL,
+  `status` enum('DRAFT','PENDING','APPROVED','REJECTED','COMPLETED','CANCELLED') NOT NULL DEFAULT 'DRAFT',
+  `note` text DEFAULT NULL,
+  `rejection_reason` text DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `submitted_at` datetime DEFAULT NULL,
+  `approved_at` datetime DEFAULT NULL,
+  `completed_at` datetime DEFAULT NULL,
+  `cancelled_at` datetime DEFAULT NULL,
+  CONSTRAINT `fk_transactions_warehouse` FOREIGN KEY (`warehouse_id`) REFERENCES `warehouses` (`warehouse_id`),
+  CONSTRAINT `fk_transactions_target_warehouse` FOREIGN KEY (`target_warehouse_id`) REFERENCES `warehouses` (`warehouse_id`),
+  CONSTRAINT `fk_transactions_supplier` FOREIGN KEY (`supplier_id`) REFERENCES `suppliers` (`supplier_id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_transactions_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`),
+  CONSTRAINT `fk_transactions_approved_by` FOREIGN KEY (`approved_by`) REFERENCES `users` (`user_id`) ON DELETE SET NULL,
+  INDEX `idx_transaction_type_status` (`transaction_type`,`status`),
+  INDEX `idx_transaction_created` (`created_at`),
+  INDEX `idx_transaction_warehouse` (`warehouse_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO `transactions` (`transaction_id`, `warehouse_id`, `target_warehouse_id`, `supplier_id`, `user_id`, `approved_by`, `transaction_type`, `transaction_subtype`, `status`, `note`, `rejection_reason`, `created_at`, `submitted_at`, `approved_at`, `completed_at`, `cancelled_at`) VALUES
+(1, 1, NULL, 1, 2, 1, 'IMPORT', 'PURCHASE', 'COMPLETED', 'Nhap hang dot 1', NULL, '2026-10-27 07:31:23', '2026-10-27 14:31:23', '2026-10-27 14:31:23', '2026-10-27 14:31:23', NULL),
+(2, 2, NULL, 2, 3, 1, 'IMPORT', 'PURCHASE', 'COMPLETED', 'Nhap hang dot 2', NULL, '2026-10-27 07:31:23', '2026-10-27 14:31:23', '2026-10-27 14:31:23', '2026-10-27 14:31:23', NULL),
+(3, 3, NULL, NULL, 4, 1, 'EXPORT', 'SALE', 'COMPLETED', 'Xuat hang ban', NULL, '2026-10-27 07:31:23', '2026-10-27 14:31:23', '2026-10-27 14:31:23', '2026-10-27 14:31:23', NULL),
+(4, 4, NULL, NULL, 5, 1, 'EXPORT', 'DISPOSAL', 'APPROVED', 'De nghi huy hang hong', NULL, '2026-10-27 07:31:23', '2026-10-27 14:31:23', '2026-10-27 14:31:23', NULL, NULL),
+(5, 5, 6, NULL, 6, 1, 'TRANSFER', 'INTERNAL', 'COMPLETED', 'Chuyen hang giua kho', NULL, '2026-10-27 07:31:23', '2026-10-27 14:31:23', '2026-10-27 14:31:23', '2026-10-27 14:31:23', NULL),
+(6, 6, NULL, NULL, 7, NULL, 'STOCKTAKE', 'COUNT', 'DRAFT', 'Kiem ke dinh ky', NULL, '2026-10-27 07:31:23', NULL, NULL, NULL, NULL),
+(7, 7, NULL, NULL, 8, 1, 'ADJUSTMENT', 'SURPLUS', 'COMPLETED', 'Dieu chinh thua hang', NULL, '2026-10-27 07:31:23', '2026-10-27 14:31:23', '2026-10-27 14:31:23', '2026-10-27 14:31:23', NULL),
+(8, 8, NULL, NULL, 9, 1, 'ADJUSTMENT', 'SHORTAGE', 'REJECTED', 'De nghi dieu chinh thieu hang', NULL, '2026-10-27 07:31:23', '2026-10-27 14:31:23', NULL, NULL, NULL),
+(9, 9, NULL, 3, 10, NULL, 'IMPORT', 'PURCHASE', 'PENDING', 'Cho duyet phieu nhap', NULL, '2026-10-27 07:31:23', '2026-10-27 14:31:23', NULL, NULL, NULL),
+(10, 10, NULL, NULL, 2, NULL, 'STOCKTAKE', 'COUNT', 'DRAFT', 'Kiem ke kho du phong', NULL, '2026-10-27 07:31:23', NULL, NULL, NULL, NULL);
+
+
+-- ==========================================
+-- 9. BẢNG TRANSACTION_DETAILS (Chi tiết phiếu)
+-- ==========================================
+CREATE TABLE `transaction_details` (
+  `detail_id` int(11) NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  `transaction_id` int(11) NOT NULL,
+  `product_id` int(11) NOT NULL,
+  `batch_code` varchar(100) NOT NULL DEFAULT '',
+  `manufacture_date` date DEFAULT NULL,
+  `expiry_date` date DEFAULT NULL,
+  `quantity` int(11) NOT NULL,
+  `unit_price` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `system_quantity` int(11) DEFAULT NULL,
+  `actual_quantity` int(11) DEFAULT NULL,
+  `difference_quantity` int(11) GENERATED ALWAYS AS (case when `actual_quantity` is not null and `system_quantity` is not null then `actual_quantity` - `system_quantity` else NULL end) STORED,
+  `note` text DEFAULT NULL,
+  CONSTRAINT `fk_transaction_details_transaction` FOREIGN KEY (`transaction_id`) REFERENCES `transactions` (`transaction_id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_transaction_details_product` FOREIGN KEY (`product_id`) REFERENCES `products` (`product_id`),
+  INDEX `idx_detail_product` (`product_id`),
+  INDEX `idx_detail_batch` (`product_id`, `batch_code`),
+  CHECK (`quantity` > 0),
+  CHECK (`unit_price` >= 0),
+  CHECK (`system_quantity` IS NULL OR `system_quantity` >= 0),
+  CHECK (`actual_quantity` IS NULL OR `actual_quantity` >= 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO `transaction_details` (`detail_id`, `transaction_id`, `product_id`, `batch_code`, `manufacture_date`, `expiry_date`, `quantity`, `unit_price`, `system_quantity`, `actual_quantity`, `note`) VALUES
+(1, 1, 1, 'LO001', '2026-01-01', NULL, 20, 250000.00, NULL, NULL, 'Nhap ban phim'),
+(2, 2, 2, 'LO002', '2026-01-05', NULL, 30, 120000.00, NULL, NULL, 'Nhap chuot'),
+(3, 3, 3, 'LO003', '2026-02-01', NULL, 10, 85000.00, NULL, NULL, 'Xuat giay A4'),
+(4, 4, 4, 'LO004', '2026-02-10', NULL, 5, 90000.00, NULL, NULL, 'Hang loi'),
+(5, 5, 5, 'LO005', '2026-03-01', NULL, 8, 150000.00, NULL, NULL, 'Chuyen tai nghe'),
+(6, 6, 6, 'LO006', '2026-03-05', NULL, 1, 80000.00, 120, 118, 'Kiem ke day dien'),
+(7, 7, 7, 'LO007', '2026-04-01', '2027-04-01', 3, 50000.00, 247, 250, 'Thua 3 thung'),
+(8, 8, 8, 'LO008', '2026-04-10', '2029-04-10', 2, 20000.00, 400, 398, 'De nghi dieu chinh'),
+(9, 9, 9, 'LO009', '2026-05-01', '2028-05-01', 15, 30000.00, NULL, NULL, 'Nhap nuoc lau san'),
+(10, 10, 10, 'LO010', '2026-05-10', NULL, 1, 70000.00, 90, 90, 'Kiem ke o cam');
+
+
+-- ==========================================
+-- 10. BẢNG KNOWLEDGE_DOCUMENTS (Tài liệu RAG & AI)
+-- ==========================================
+CREATE TABLE `knowledge_documents` (
+  `doc_id` int(11) NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  `title` varchar(200) NOT NULL,
+  `content` longtext NOT NULL,
+  `category` enum('POLICY','GUIDE','FAQ','CHAT_HISTORY') NOT NULL DEFAULT 'GUIDE',
+  `user_id` int(11) DEFAULT NULL,
+  `session_id` varchar(100) DEFAULT NULL,
+  `is_active` tinyint(1) NOT NULL DEFAULT 1,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  CONSTRAINT `fk_knowledge_documents_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE SET NULL,
+  INDEX `idx_document_category` (`category`,`is_active`),
+  INDEX `idx_document_session` (`session_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO `knowledge_documents` (`doc_id`, `title`, `content`, `category`, `user_id`, `session_id`, `is_active`, `created_at`, `updated_at`) VALUES
+(1, 'Quy trinh nhap kho', 'Kiem tra phieu nhap, nha cung cap, so luong va chat luong truoc khi nhap kho.', 'GUIDE', 1, NULL, 1, '2026-10-27 07:32:33', '2026-10-27 07:32:33'),
+(2, 'Quy trinh xuat kho', 'Chi xuat hang khi phieu hop le va so luong ton kho dap ung yeu cau.', 'GUIDE', 1, NULL, 1, '2026-10-27 07:32:33', '2026-10-27 07:32:33'),
+(3, 'Quy trinh chuyen kho', 'Xac nhan kho nguon, kho dich va so luong truoc khi chuyen hang.', 'GUIDE', 1, NULL, 1, '2026-10-27 07:32:33', '2026-10-27 07:32:33'),
+(4, 'Chinh sach tai khoan', 'Tai khoan phai duoc cap dung vai tro va vo hieu hoa khi khong con su dung.', 'POLICY', 1, NULL, 1, '2026-10-27 07:32:33', '2026-10-27 07:32:33'),
+(5, 'Cau hoi ve ton kho', 'Ton kho kha dung bang ton kho hien tai tru di so luong da duoc giu cho.', 'FAQ', 1, NULL, 1, '2026-10-27 07:32:33', '2026-10-27 07:32:33'),
+(6, 'Xu ly hang het han', 'Kiem tra han su dung dinh ky va tach rieng hang het han de xu ly theo quy dinh.', 'GUIDE', 1, NULL, 1, '2026-10-27 07:32:33', '2026-10-27 07:32:33'),
+(7, 'Quy trinh kiem ke', 'So sanh so luong thuc te voi so luong tren he thong va lap phieu dieu chinh khi can.', 'GUIDE', 1, NULL, 1, '2026-10-27 07:32:33', '2026-10-27 07:32:33'),
+(8, 'Chinh sach phe duyet', 'Phieu cho phe duyet khong duoc xem la phieu da hoan tat.', 'POLICY', 1, NULL, 1, '2026-10-27 07:32:33', '2026-10-27 07:32:33'),
+(9, 'Cau hoi ve san pham', 'Moi san pham can co ma SKU duy nhat, ten, don vi tinh va thong tin gia hop le.', 'FAQ', 1, NULL, 1, '2026-10-27 07:32:33', '2026-10-27 07:32:33'),
+(10, 'Lich su hoi thoai mau', 'Nguoi dung hoi cach kiem tra hang sap het han trong kho.', 'CHAT_HISTORY', 2, 'SESSION-DEMO-001', 1, '2026-10-27 07:32:33', '2026-10-27 07:32:33');
+
+
+-- ==========================================
+-- 11. BẢNG VECTOR_EMBEDDINGS (Dữ liệu vector RAG)
+-- ==========================================
+CREATE TABLE `vector_embeddings` (
+  `embedding_id` int(11) NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  `source_type` enum('PRODUCT','DOCUMENT','INVENTORY') NOT NULL,
+  `source_id` int(11) NOT NULL,
+  `chunk_index` int(11) NOT NULL DEFAULT 0,
+  `chunk_text` text NOT NULL,
+  `embedding_vector` longtext NOT NULL,
+  `embedding_model` varchar(100) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  UNIQUE KEY `uq_source_chunk` (`source_type`,`source_id`,`chunk_index`),
+  INDEX `idx_embedding_source` (`source_type`,`source_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO `vector_embeddings` (`embedding_id`, `source_type`, `source_id`, `chunk_index`, `chunk_text`, `embedding_vector`, `embedding_model`, `created_at`) VALUES
+(1, 'PRODUCT', 1, 0, 'Ban phim co', '[0.12,0.25,0.31,0.44]', 'demo-placeholder', '2026-10-27 07:32:53'),
+(2, 'PRODUCT', 2, 0, 'Chuot khong day', '[0.21,0.15,0.38,0.49]', 'demo-placeholder', '2026-10-27 07:32:53'),
+(3, 'PRODUCT', 3, 0, 'Giay A4', '[0.17,0.28,0.33,0.41]', 'demo-placeholder', '2026-10-27 07:32:53'),
+(4, 'PRODUCT', 4, 0, 'USB 64GB', '[0.19,0.22,0.35,0.47]', 'demo-placeholder', '2026-10-27 07:32:53'),
+(5, 'DOCUMENT', 1, 0, 'Quy trinh nhap kho', '[0.11,0.29,0.36,0.42]', 'demo-placeholder', '2026-10-27 07:32:53'),
+(6, 'DOCUMENT', 2, 0, 'Quy trinh xuat kho', '[0.14,0.26,0.39,0.45]', 'demo-placeholder', '2026-10-27 07:32:53'),
+(7, 'DOCUMENT', 3, 0, 'Quy trinh chuyen kho', '[0.18,0.24,0.32,0.48]', 'demo-placeholder', '2026-10-27 07:32:53'),
+(8, 'DOCUMENT', 5, 0, 'Cau hoi ve ton kho', '[0.16,0.27,0.34,0.43]', 'demo-placeholder', '2026-10-27 07:32:53'),
+(9, 'INVENTORY', 1, 0, 'Ton kho ban phim tai kho trung tam', '[0.13,0.23,0.37,0.46]', 'demo-placeholder', '2026-10-27 07:32:53'),
+(10, 'INVENTORY', 7, 0, 'Ton kho nuoc suoi tai kho Gia Lai', '[0.20,0.30,0.40,0.50]', 'demo-placeholder', '2026-10-27 07:32:53');
