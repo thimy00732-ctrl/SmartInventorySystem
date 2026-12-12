@@ -30,6 +30,11 @@ import com.sis.backend.service.InventoryService
 import com.sis.backend.controller.InventoryController
 import com.sis.backend.routes.inventoryRoutes
 import com.sis.backend.config.configureStatusPages
+import com.sis.backend.repository.ReportRepository
+import com.sis.backend.routes.reportRoutes
+import com.sis.backend.service.ReportExportService
+import com.sis.backend.service.ReportService
+import com.sis.backend.config.configureSecurity
 
 /*UPDATE
 *import com.sis.backend.repository.InventoryRepository
@@ -50,6 +55,7 @@ fun main() {
 fun Application.module() {
     // Cấu hình xử lý ngoại lệ tập trung
     configureStatusPages()
+    configureSecurity()
     
     install(ContentNegotiation) {
         json(
@@ -146,6 +152,11 @@ fun Application.module() {
             warehouseRepository = WarehouseRepository(dataSource),
             categoryRepository = CategoryRepository(dataSource),
             supplierRepository = SupplierRepository(dataSource)
+        )
+
+        reportRoutes(
+            ReportService(ReportRepository(dataSource)),
+            ReportExportService()
         )
     }
 }
