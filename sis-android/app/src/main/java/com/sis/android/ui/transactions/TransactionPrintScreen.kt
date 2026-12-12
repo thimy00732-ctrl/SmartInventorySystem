@@ -182,7 +182,7 @@ private fun requestSystemPrint(
     }
 }
 
-private fun transactionPrintHtml(data: TransactionPrintData): String = buildString {
+internal fun transactionPrintHtml(data: TransactionPrintData): String = buildString {
     append(
         """
         <!doctype html>
@@ -278,7 +278,12 @@ private fun StringBuilder.appendPrintDetail(item: TransactionDetailItem) {
     append("<tr>")
     append("<td data-label=\"SKU / Sản phẩm\">${item.sku.htmlEscape()}<br>${item.productName.htmlEscape()}</td>")
     append("<td data-label=\"Lô\">${item.batchCode?.htmlEscape().orEmpty()}</td>")
-    append("<td class=\"number\" data-label=\"SL\">${item.quantity?.stripTrailingZeros()?.toPlainString().orEmpty()} ${item.unit.htmlEscape()}</td>")
+    val quantity = item.quantity
+        ?.stripTrailingZeros()
+        ?.toPlainString()
+        ?.let { "$it ${item.unit.htmlEscape()}" }
+        .orEmpty()
+    append("<td class=\"number\" data-label=\"SL\">$quantity</td>")
     append("<td class=\"number\" data-label=\"Tồn HT\">${item.systemQuantity?.stripTrailingZeros()?.toPlainString().orEmpty()}</td>")
     append("<td class=\"number\" data-label=\"Thực tế\">${item.actualQuantity?.stripTrailingZeros()?.toPlainString().orEmpty()}</td>")
     append("<td class=\"number\" data-label=\"Chênh lệch\">${item.differenceQuantity?.stripTrailingZeros()?.toPlainString().orEmpty()}</td>")

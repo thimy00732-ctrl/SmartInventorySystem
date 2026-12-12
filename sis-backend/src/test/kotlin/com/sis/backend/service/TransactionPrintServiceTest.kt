@@ -3,6 +3,7 @@ package com.sis.backend.service
 import com.sis.backend.dto.TransactionDetailItemResponse
 import com.sis.backend.dto.TransactionDetailResponse
 import com.sis.backend.dto.TransactionSummaryResponse
+import com.sis.backend.exception.ResourceNotFoundException
 import com.sis.backend.exception.ValidationException
 import com.sis.backend.repository.TransactionRepository
 import io.mockk.every
@@ -37,6 +38,13 @@ class TransactionPrintServiceTest {
         every { transactionRepository.getTransactionDetail(20L) } returns transactionDetail("TRANSFER")
 
         assertFailsWith<ValidationException> { service.getPrintData(20L) }
+    }
+
+    @Test
+    fun `print endpoint reports a missing transaction`() = runBlocking<Unit> {
+        every { transactionRepository.getTransactionDetail(404L) } returns null
+
+        assertFailsWith<ResourceNotFoundException> { service.getPrintData(404L) }
     }
 
     @Test

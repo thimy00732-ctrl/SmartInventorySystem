@@ -30,6 +30,9 @@ import com.sis.android.ui.components.layout.AppHeader
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
+internal fun firstUsableBarcodeValue(rawValues: Iterable<String?>): String? =
+    rawValues.firstNotNullOfOrNull { it?.trim()?.takeIf(String::isNotEmpty) }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BarcodeScannerScreen(
@@ -194,10 +197,9 @@ fun BarcodeScannerScreen(
 
                                             if (!scanHandled.get()) {
 
-                                                val scannedCode =
-                                                    barcodes.firstNotNullOfOrNull {
-                                                        it.rawValue
-                                                    }
+                                                val scannedCode = firstUsableBarcodeValue(
+                                                    barcodes.map { it.rawValue }
+                                                )
 
                                                 if (scannedCode != null &&
                                                     scanHandled.compareAndSet(

@@ -418,10 +418,14 @@ private fun CreateStocktakeDialog(
                 modifier = Modifier.height(48.dp),
                 onClick = {
                     selectedWarehouseId?.let { id ->
-                        onCreate(id, note.trim().takeIf(String::isNotEmpty))
+                        onCreate(id, StocktakeUiRules.normalizeNote(note))
                     }
                 },
-                enabled = selectedWarehouseId != null && !isCreating && !isLoadingWarehouses,
+                enabled = StocktakeUiRules.canCreateStocktake(
+                    selectedWarehouseId,
+                    isCreating,
+                    isLoadingWarehouses
+                ),
                 shape = CrudStyles.ButtonShape,
                 colors = androidx.compose.material3.ButtonDefaults.buttonColors(
                     containerColor = CrudColors.Primary,

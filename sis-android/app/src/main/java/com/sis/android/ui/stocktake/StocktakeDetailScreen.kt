@@ -702,8 +702,7 @@ private fun WorkflowActions(
 
     AppCard(title = "Thao tác") {
         if (canEdit) {
-            val allCounted = stocktake.details.isNotEmpty() &&
-                stocktake.details.all { it.actualQuantity != null }
+            val allCounted = StocktakeUiRules.canSubmitCounts(stocktake.details)
             Button(
                 modifier = Modifier.fillMaxWidth(),
                 enabled = allCounted && !isLoading,

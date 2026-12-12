@@ -1,8 +1,22 @@
 package com.sis.android.ui.stocktake
 
+import com.sis.android.data.model.StocktakeItem
+
 internal object StocktakeUiRules {
     fun parseActualQuantity(value: String): Int? =
         value.trim().toIntOrNull()?.takeIf { it >= 0 }
+
+    fun canCreateStocktake(
+        warehouseId: Long?,
+        isCreating: Boolean,
+        isLoadingWarehouses: Boolean
+    ): Boolean = warehouseId != null && !isCreating && !isLoadingWarehouses
+
+    fun normalizeNote(value: String): String? =
+        value.trim().takeIf(String::isNotEmpty)
+
+    fun canSubmitCounts(items: List<StocktakeItem>): Boolean =
+        items.isNotEmpty() && items.all { it.actualQuantity != null }
 
     fun canEditDraft(
         status: String,

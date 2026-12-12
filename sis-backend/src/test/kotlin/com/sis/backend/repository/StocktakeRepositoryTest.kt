@@ -243,9 +243,21 @@ class StocktakeRepositoryTest {
     }
 
     @Test
+    fun `create refuses an inactive warehouse`() {
+        assertFailsWith<ResourceNotFoundException> {
+            repository.create(warehouseId = 3L, userId = 1L, note = null)
+        }
+
+        assertEquals(0L, repository.listHistory(warehouseId = 3L, status = null, page = 1, size = 10).totalItems)
+    }
+
+    @Test
     fun `scan rejects unknown inactive products and invalid batch selection`() {
         val stocktakeId = repository.create(warehouseId = 1L, userId = 1L, note = null)
 
+        assertFailsWith<ValidationException> {
+            repository.scan(stocktakeId, "  ", null, userId = 1L, isAdmin = false)
+        }
         assertFailsWith<ResourceNotFoundException> {
             repository.scan(stocktakeId, "NO-SUCH-SKU", null, userId = 1L, isAdmin = false)
         }
@@ -356,6 +368,57 @@ class StocktakeRepositoryTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun `apply creates separate surplus and shortage adjustments for mixed counts`() {
+        val stocktakeId = repository.create(warehouseId = 1L, userId = 1L, note = "Mixed count")
+        val shortageItem = repository.addItem(
+            stocktakeId,
+            AddStocktakeItemRequest(productId = 1L, batchCode = "LOT2024-01"),
+            userId = 1L,
+            isAdmin = false
+        )
+        val surplusItem = repository.addItem(
+            stocktakeId,
+            AddStocktakeItemRequest(productId = 2L, batchCode = ""),
+            userId = 1L,
+            isAdmin = false
+        )
+        repository.recordCount(stocktakeId, shortageItem.detailId, 199, userId = 1L, isAdmin = false)
+        repository.recordCount(stocktakeId, surplusItem.detailId, 501, userId = 1L, isAdmin = false)
+        repository.submit(stocktakeId, userId = 1L, isAdmin = false)
+        repository.approve(stocktakeId, adminId = 2L)
+
+        val (_, adjustmentIds) = repository.apply(stocktakeId, adminId = 2L)
+
+        assertEquals(2, adjustmentIds.size)
+        assertEquals(199, stockQuantity(inventoryId = 1L))
+        assertEquals(501, stockQuantity(inventoryId = 3L))
+        val adjustmentLines = dataSource.connection.use { connection ->
+            connection.prepareStatement(
+                """
+                SELECT t.transaction_subtype, d.product_id, d.quantity
+                FROM transactions t
+                JOIN transaction_details d ON d.transaction_id = t.transaction_id
+                WHERE t.transaction_id IN (?, ?)
+                """.trimIndent()
+            ).use { statement ->
+                statement.setLong(1, adjustmentIds[0])
+                statement.setLong(2, adjustmentIds[1])
+                statement.executeQuery().use { result ->
+                    buildSet {
+                        while (result.next()) {
+                            add(
+                                "${result.getString("transaction_subtype")}:" +
+                                    "${result.getLong("product_id")}:${result.getInt("quantity")}"
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        assertEquals(setOf("SHORTAGE:1:1", "SURPLUS:2:1"), adjustmentLines)
     }
 
     @Test

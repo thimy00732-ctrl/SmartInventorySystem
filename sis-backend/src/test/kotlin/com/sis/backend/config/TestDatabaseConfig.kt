@@ -5,7 +5,7 @@ import com.zaxxer.hikari.HikariDataSource
 import javax.sql.DataSource
 
 /**
- * Cấu hình database cho Repository Integration Tests.
+ * Cấu hình database cho các integration tests.
  * 
  * Kết nối đến cùng server với ứng dụng, nhưng chỉ vào database warehouse_test.
  * Không chạy cleanup trên warehouse_db.
@@ -54,7 +54,7 @@ object TestDatabaseConfig {
     }
 
     /**
-     * Dọn dẹp dữ liệu test trong các bảng liên quan đến UC29-32.
+     * Dọn dữ liệu trong các bảng nghiệp vụ được integration tests sử dụng.
      * 
      * Thứ tự xóa tuân thủ foreign key constraints:
      * 1. transaction_details (FK đến transactions, products)

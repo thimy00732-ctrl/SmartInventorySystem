@@ -1,13 +1,20 @@
 package com.sis.backend.service
 
 import com.sis.backend.dto.PageResult
+import com.sis.backend.dto.AddStocktakeItemRequest
+import com.sis.backend.dto.CreateStocktakeRequest
+import com.sis.backend.dto.RecordStocktakeCountRequest
+import com.sis.backend.dto.StocktakeCandidateResponse
+import com.sis.backend.dto.StocktakeItemResponse
 import com.sis.backend.dto.StocktakeResponse
 import com.sis.backend.dto.StocktakeScanResponse
+import com.sis.backend.exception.ResourceNotFoundException
 import com.sis.backend.exception.ValidationException
 import com.sis.backend.repository.StocktakeRepository
 import com.sis.backend.repository.TransactionRepository
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
@@ -17,6 +24,102 @@ class StocktakeServiceTest {
     private val stocktakeRepository = mockk<StocktakeRepository>()
     private val transactionRepository = mockk<TransactionRepository>()
     private val service = StocktakeService(stocktakeRepository)
+
+    @Test
+    fun `create creates draft and reloads the created stocktake`() = runBlocking {
+        val expected = stocktakeResponse(status = "DRAFT")
+        every { stocktakeRepository.create(1L, 7L, "Weekly count") } returns 12L
+        every { stocktakeRepository.getById(12L) } returns expected
+
+        val result = service.create(CreateStocktakeRequest(1L, "Weekly count"), userId = 7L)
+
+        assertEquals(expected, result)
+        verify(exactly = 1) { stocktakeRepository.create(1L, 7L, "Weekly count") }
+        verify(exactly = 1) { stocktakeRepository.getById(12L) }
+    }
+
+    @Test
+    fun `create reports missing stocktake when repository cannot reload it`() = runBlocking {
+        every { stocktakeRepository.create(1L, 7L, null) } returns 12L
+        every { stocktakeRepository.getById(12L) } returns null
+
+        assertFailsWith<ResourceNotFoundException> {
+            service.create(CreateStocktakeRequest(1L), userId = 7L)
+        }
+    }
+
+    @Test
+    fun `candidate listing item addition and count preserve request values and identity`() = runBlocking {
+        val candidate = StocktakeCandidateResponse(
+            productId = 2L,
+            sku = "SKU-2",
+            barcode = "1234567890",
+            productName = "Product",
+            unit = "Box",
+            inventoryId = 3L,
+            batchCode = "LOT-1",
+            manufactureDate = null,
+            expiryDate = null,
+            systemQuantity = 8,
+            reservedQuantity = 1
+        )
+        val item = StocktakeItemResponse(
+            detailId = 4L,
+            productId = 2L,
+            sku = "SKU-2",
+            barcode = "1234567890",
+            productName = "Product",
+            unit = "Box",
+            inventoryId = 3L,
+            batchCode = "LOT-1",
+            manufactureDate = null,
+            expiryDate = null,
+            systemQuantity = 8,
+            actualQuantity = 0,
+            differenceQuantity = -8,
+            reservedQuantity = 1
+        )
+        every { stocktakeRepository.listCandidates(12L, 7L, false) } returns listOf(candidate)
+        every {
+            stocktakeRepository.addItem(12L, AddStocktakeItemRequest(2L, "LOT-1"), 7L, false)
+        } returns item
+        every { stocktakeRepository.recordCount(12L, 4L, 0, 7L, false) } returns item
+
+        assertEquals(listOf(candidate), service.listCandidates(12L, 7L, false))
+        assertEquals(
+            item,
+            service.addItem(12L, AddStocktakeItemRequest(2L, "LOT-1"), 7L, false)
+        )
+        assertEquals(
+            item,
+            service.recordCount(12L, 4L, RecordStocktakeCountRequest(0), 7L, false)
+        )
+        verify(exactly = 1) { stocktakeRepository.listCandidates(12L, 7L, false) }
+        verify(exactly = 1) {
+            stocktakeRepository.addItem(12L, AddStocktakeItemRequest(2L, "LOT-1"), 7L, false)
+        }
+        verify(exactly = 1) { stocktakeRepository.recordCount(12L, 4L, 0, 7L, false) }
+    }
+
+    @Test
+    fun `submit and approve map repository statuses into action responses`() = runBlocking {
+        every { stocktakeRepository.submit(12L, 7L, false) } returns
+            stocktakeResponse(status = "PENDING")
+        every { stocktakeRepository.approve(12L, 3L) } returns
+            stocktakeResponse(status = "APPROVED")
+
+        assertEquals("PENDING", service.submit(12L, 7L, false).status)
+        assertEquals("APPROVED", service.approve(12L, 3L).status)
+        verify(exactly = 1) { stocktakeRepository.submit(12L, 7L, false) }
+        verify(exactly = 1) { stocktakeRepository.approve(12L, 3L) }
+    }
+
+    @Test
+    fun `get by id reports missing stocktake`() = runBlocking {
+        every { stocktakeRepository.getById(404L) } returns null
+
+        assertFailsWith<ResourceNotFoundException> { service.getById(404L) }
+    }
 
     @Test
     fun `scan uses the selected batch and caller identity`() = runBlocking {
