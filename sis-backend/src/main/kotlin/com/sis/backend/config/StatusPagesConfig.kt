@@ -20,6 +20,13 @@ import io.ktor.server.response.respond
 fun Application.configureStatusPages() {
     install(StatusPages) {
 
+        exception<IllegalArgumentException> { call, cause ->
+            call.respond(
+                HttpStatusCode.BadRequest,
+                mapOf("message" to (cause.message ?: "Tham số không hợp lệ."))
+            )
+        }
+
         /**
          * Xử lý các ngoại lệ liên quan đến danh mục.
          */
