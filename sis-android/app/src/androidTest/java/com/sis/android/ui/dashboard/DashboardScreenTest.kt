@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.sis.android.data.model.*
 import com.sis.android.ui.viewmodel.DashboardDateRange
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -93,6 +94,43 @@ class DashboardScreenTest {
         composeRule.onNodeWithText("Tồn 100 · Max 50").performScrollTo()
         composeRule.onNodeWithText("Tồn 100 · Max 50").assertIsDisplayed()
         composeRule.onAllNodesWithText("1.250.000", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun dashboardFilterSelectionsArePropagatedToCallbacks() {
+        var selectedWarehouse: Long? = null
+        var selectedCategory: Long? = null
+        var selectedDateRange: DashboardDateRange? = null
+        val data = dashboardData().copy(
+            filters = DashboardFilters(
+                warehouses = listOf(DashboardWarehouseOption(301, "Kho A")),
+                categories = listOf(DashboardCategoryOption(302, "Danh mục B"))
+            )
+        )
+
+        composeRule.setContent {
+            DashboardContent(
+                data = data,
+                isAdmin = false,
+                warehouseId = null,
+                categoryId = null,
+                dateRange = DashboardDateRange.LAST_30_DAYS,
+                onWarehouseSelected = { selectedWarehouse = it },
+                onCategorySelected = { selectedCategory = it },
+                onDateRangeSelected = { selectedDateRange = it }
+            )
+        }
+
+        composeRule.onNodeWithText("Tất cả Kho").performClick()
+        composeRule.onNodeWithText("Kho A").performClick()
+        composeRule.onNodeWithText("Tất cả Danh mục").performClick()
+        composeRule.onNodeWithText("Danh mục B").performClick()
+        composeRule.onNodeWithText("7 ngày qua").performClick()
+        composeRule.runOnIdle {
+            assertEquals(301L, selectedWarehouse)
+            assertEquals(302L, selectedCategory)
+            assertEquals(DashboardDateRange.LAST_7_DAYS, selectedDateRange)
+        }
     }
 
     private fun dashboardData() = DashboardResponse(

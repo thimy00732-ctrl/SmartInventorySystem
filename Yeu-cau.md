@@ -737,11 +737,16 @@ Sau mỗi US, phải cập nhật bảng tiến độ:
 | US-91 | PASS | PASS | PASS | PASS | PASS | SHA |
 | US-92 | PASS | PASS | PASS | PASS | PASS | SHA |
 | US-93 | PASS | PASS | PASS | PASS | PASS | SHA |
-| US-94 | PASS | PASS | PASS | PASS | PASS | TODO |
+| US-94 | PASS | PASS | PASS | PASS | PASS | 559e342 |
+| US-95 | PASS | PASS | PASS | PASS | PASS | d67d34c |
+| US-96 | PASS | PASS | PASS | PASS | PASS | 879a169 |
+| US-97 | PASS | PASS | PASS | PASS | PASS | TODO |
 
 Chỉ ghi PASS khi đã thực sự chạy và xác nhận.
 
-Ghi chú US-94: backend test riêng cho Dashboard PASS (29 tests) và Android debug build PASS. Frontend được người dùng xác nhận PASS. Android instrumentation test DashboardScreenTest chạy trên Pixel_5: 2/2 PASS; Auto Test là PASS. Newman đã chạy collection US-94 trên API thật: 4 request và 9 assertion đều PASS; tài khoản ADMIN/STAFF tạm được xóa sau kiểm thử. Postman là PASS. Chưa tạo commit. Full backend build còn 7 test lỗi ở StockLedgerRepositoryTest, InventoryRoutesTest và ThresholdRoutesTest; không thuộc US-94.
+Ghi chú US-94: backend test riêng cho Dashboard PASS (29 tests) và Android debug build PASS. Frontend được người dùng xác nhận PASS. Android instrumentation test DashboardScreenTest chạy trên Pixel_5: 2/2 PASS; Auto Test là PASS. Newman đã chạy collection US-94 trên API thật: 4 request và 9 assertion đều PASS; tài khoản ADMIN/STAFF tạm được xóa sau kiểm thử. Postman là PASS. Commit: `559e342`. Full backend build còn 7 test lỗi ở StockLedgerRepositoryTest, InventoryRoutesTest và ThresholdRoutesTest; không thuộc US-94.
+
+Ghi chú US-95–97: backend Dashboard tests PASS (33 tests), Android Dashboard instrumentation PASS (3/3). Newman chạy với API local thật: 4 request, 7 assertions đều PASS (US-95 thống kê nhập/xuất, US-96 xếp hạng sản phẩm, US-97 lọc kho/danh mục/ngày, và ngày không hợp lệ trả 400). US-95 bổ sung số phiếu và tổng lượng nhập/xuất; US-96 xếp hạng theo tổng lượng nhập+xuất; US-97 truyền bộ lọc kho/danh mục và ngày đến thống kê giao dịch/biến động. Theo quyết định nghiệp vụ của người dùng, ngày không tái dựng tồn kho lịch sử: KPI, giá trị và cảnh báo tồn kho phản ánh snapshot hiện tại, vẫn lọc theo kho/danh mục. Full backend build còn 7 test lỗi trong StockLedgerRepositoryTest, InventoryRoutesTest và ThresholdRoutesTest; không thuộc US-95–97.
 
 Các trạng thái khác:
 - TODO: Chưa triển khai.
