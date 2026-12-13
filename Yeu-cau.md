@@ -740,7 +740,7 @@ Sau mỗi US, phải cập nhật bảng tiến độ:
 | US-94 | PASS | PASS | PASS | PASS | PASS | 559e342 |
 | US-95 | PASS | PASS | PASS | PASS | PASS | d67d34c |
 | US-96 | PASS | PASS | PASS | PASS | PASS | 879a169 |
-| US-97 | PASS | PASS | PASS | PASS | PASS | TODO |
+| US-97 | PASS | PASS | PASS | PASS | PASS | 3f73da0 |
 
 Chỉ ghi PASS khi đã thực sự chạy và xác nhận.
 
