@@ -446,7 +446,10 @@ private fun TopMovingProducts(products: List<DashboardTopMovingProduct>) {
                     Text(product.sku, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                     Text(product.productName, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Text("+${product.importQuantity} / -${product.exportQuantity}", fontSize = 11.sp)
+                Text(
+                    "Tổng ${product.totalQuantity} · +${product.importQuantity} / -${product.exportQuantity}",
+                    fontSize = 11.sp
+                )
             }
             HorizontalDivider(color = CrudColors.BorderColor)
         }

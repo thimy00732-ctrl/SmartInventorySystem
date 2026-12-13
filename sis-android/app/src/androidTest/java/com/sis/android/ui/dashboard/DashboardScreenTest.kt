@@ -67,6 +67,7 @@ class DashboardScreenTest {
         composeRule.onNodeWithText("LOT-EXPIRED").assertIsDisplayed()
         composeRule.onNodeWithText("Đã hết hạn 2 ngày").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Nhập 1 phiếu · 12 sản phẩm").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Tổng 19 · +12 / -7").performScrollTo().assertIsDisplayed()
     }
 
     @Test
