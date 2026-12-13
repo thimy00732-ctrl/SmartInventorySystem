@@ -187,6 +187,7 @@ internal fun DashboardContent(
                     title = "Nhập / Xuất kho",
                     modifier = Modifier.fillMaxWidth()
                 ) {
+                    TransactionStatisticsSummary(data.transactionStatistics)
                     TabRow(
                         selectedTabIndex = movementMode,
                         containerColor = Color.White,
@@ -346,6 +347,14 @@ private fun DashboardCard(
             Text(title, fontWeight = FontWeight.Bold, color = CrudColors.TextPrimary)
             content()
         }
+    }
+}
+
+@Composable
+private fun TransactionStatisticsSummary(statistics: DashboardTransactionStatistics) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("Nhập ${statistics.importSlipCount} phiếu · ${statistics.importQuantity} sản phẩm")
+        Text("Xuất ${statistics.exportSlipCount} phiếu · ${statistics.exportQuantity} sản phẩm")
     }
 }
 

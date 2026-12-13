@@ -11,6 +11,7 @@ data class DashboardResponse(
     val filters: DashboardFiltersResponse,
     val kpis: DashboardKpisResponse,
     val productStatistics: DashboardProductStatisticsResponse,
+    val transactionStatistics: DashboardTransactionStatisticsResponse,
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val inventoryValue: DashboardInventoryValueResponse? = null,
     val movementSeries: List<DashboardMovementPointResponse>,
@@ -56,6 +57,14 @@ data class DashboardKpisResponse(
 data class DashboardProductStatisticsResponse(
     val activeProductCount: Int,
     val inventoryProductCount: Int
+)
+
+@Serializable
+data class DashboardTransactionStatisticsResponse(
+    val importSlipCount: Int,
+    val importQuantity: Int,
+    val exportSlipCount: Int,
+    val exportQuantity: Int
 )
 
 @Serializable

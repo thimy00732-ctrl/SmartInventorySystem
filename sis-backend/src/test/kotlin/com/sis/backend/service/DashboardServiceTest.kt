@@ -7,6 +7,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -16,6 +17,13 @@ import kotlin.test.assertNull
 
 class DashboardServiceTest {
     private val repository = mockk<DashboardRepository>()
+
+    @BeforeEach
+    fun stubTransactionStatistics() {
+        every {
+            repository.getTransactionStatistics(any(), any(), any(), any())
+        } returns emptyTransactionStatistics()
+    }
 
     @Test
     fun `staff dashboard omits inventory value`() = runBlocking {
@@ -88,6 +96,44 @@ class DashboardServiceTest {
 
         assertEquals(BigDecimal("125000.00"), response.inventoryValue?.totalValue)
         verify(exactly = 1) { repository.getInventoryValue(301L, 20L) }
+    }
+
+    @Test
+    fun `dashboard passes selected filters and inclusive dates to transaction statistics`() = runBlocking {
+        val fromDate = LocalDate.of(2026, 12, 1)
+        val toDate = LocalDate.of(2026, 12, 3)
+        val toExclusive = toDate.plusDays(1)
+        every { repository.getFilterOptions() } returns DashboardFiltersResponse(emptyList(), emptyList())
+        every { repository.getKpis(301L, 20L, 30) } returns emptyKpis()
+        every { repository.getMovementSeries(301L, 20L, fromDate, toExclusive) } returns emptyList()
+        every { repository.getTransactionStatistics(301L, 20L, fromDate, toExclusive) } returns
+            DashboardTransactionStatisticsResponse(2, 20, 1, 7)
+        every { repository.getWarehouseMovementSeries(301L, 20L, fromDate, toExclusive) } returns emptyList()
+        every { repository.getTopMovingProducts(301L, 20L, fromDate, toExclusive) } returns emptyList()
+        every { repository.getLowStockProducts(301L, 20L) } returns emptyList()
+        every { repository.getOverStockProducts(301L, 20L, false) } returns emptyList()
+        every { repository.getExpiringLots(301L, 20L, 30) } returns emptyList()
+
+        val response = DashboardService(repository).getDashboard(
+            warehouseId = 301L,
+            categoryId = 20L,
+            fromDate = fromDate,
+            toDate = toDate,
+            includeInventoryValue = false
+        )
+
+        assertEquals(2, response.transactionStatistics.importSlipCount)
+        assertEquals(20, response.transactionStatistics.importQuantity)
+        assertEquals(1, response.transactionStatistics.exportSlipCount)
+        assertEquals(7, response.transactionStatistics.exportQuantity)
+        verify(exactly = 1) {
+            repository.getTransactionStatistics(301L, 20L, fromDate, toExclusive)
+        }
+        verify(exactly = 1) { repository.getMovementSeries(301L, 20L, fromDate, toExclusive) }
+        verify(exactly = 1) {
+            repository.getWarehouseMovementSeries(301L, 20L, fromDate, toExclusive)
+        }
+        verify(exactly = 1) { repository.getTopMovingProducts(301L, 20L, fromDate, toExclusive) }
     }
 
     @Test
@@ -178,4 +224,6 @@ class DashboardServiceTest {
     }
 
     private fun emptyKpis() = DashboardKpisResponse(0, 0, 0, 0, 0, 0, 0, 0, 30)
+
+    private fun emptyTransactionStatistics() = DashboardTransactionStatisticsResponse(0, 0, 0, 0)
 }

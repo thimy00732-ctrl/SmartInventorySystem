@@ -497,6 +497,62 @@ class DashboardRepository(
         }
     }
 
+    fun getTransactionStatistics(
+        warehouseId: Long?,
+        categoryId: Long?,
+        fromDate: LocalDate,
+        toExclusive: LocalDate
+    ): DashboardTransactionStatisticsResponse {
+        val conditions = mutableListOf(
+            "t.status = 'COMPLETED'",
+            "t.transaction_type IN ('IMPORT', 'EXPORT')",
+            "t.completed_at >= ?",
+            "t.completed_at < ?",
+            "w.is_active = TRUE"
+        )
+        val parameters = mutableListOf<Any>(fromDate.toString(), toExclusive.toString())
+        warehouseId?.let {
+            conditions.add("w.warehouse_id = ?")
+            parameters.add(it)
+        }
+        categoryId?.let {
+            conditions.add("p.category_id = ?")
+            parameters.add(it)
+        }
+
+        val sql = """
+            SELECT
+                COUNT(DISTINCT CASE WHEN t.transaction_type = 'IMPORT' THEN t.transaction_id END)
+                    AS import_slip_count,
+                COALESCE(SUM(CASE WHEN t.transaction_type = 'IMPORT' THEN d.quantity ELSE 0 END), 0)
+                    AS import_quantity,
+                COUNT(DISTINCT CASE WHEN t.transaction_type = 'EXPORT' THEN t.transaction_id END)
+                    AS export_slip_count,
+                COALESCE(SUM(CASE WHEN t.transaction_type = 'EXPORT' THEN d.quantity ELSE 0 END), 0)
+                    AS export_quantity
+            FROM transactions t
+            INNER JOIN transaction_details d ON d.transaction_id = t.transaction_id
+            INNER JOIN products p ON p.product_id = d.product_id
+            INNER JOIN warehouses w ON w.warehouse_id = t.warehouse_id
+            WHERE ${conditions.joinToString(" AND ")}
+        """.trimIndent()
+
+        return dataSource.connection.use { connection ->
+            connection.prepareStatement(sql).use { statement ->
+                bindParameters(statement, parameters)
+                statement.executeQuery().use { resultSet ->
+                    resultSet.next()
+                    DashboardTransactionStatisticsResponse(
+                        importSlipCount = resultSet.getInt("import_slip_count"),
+                        importQuantity = resultSet.getInt("import_quantity"),
+                        exportSlipCount = resultSet.getInt("export_slip_count"),
+                        exportQuantity = resultSet.getInt("export_quantity")
+                    )
+                }
+            }
+        }
+    }
+
     fun getMovementSeries(
         warehouseId: Long?,
         categoryId: Long?,

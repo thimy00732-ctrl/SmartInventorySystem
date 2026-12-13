@@ -58,6 +58,12 @@ class DashboardService(
                 activeProductCount = kpis.activeProductCount,
                 inventoryProductCount = kpis.inventoryProductCount
             ),
+            transactionStatistics = dashboardRepository.getTransactionStatistics(
+                warehouseId,
+                categoryId,
+                effectiveFromDate,
+                toExclusive
+            ),
             inventoryValue = if (includeInventoryValue) {
                 dashboardRepository.getInventoryValue(warehouseId, categoryId)
             } else {

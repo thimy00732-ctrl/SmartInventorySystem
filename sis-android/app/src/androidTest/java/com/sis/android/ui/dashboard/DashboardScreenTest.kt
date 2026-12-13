@@ -42,8 +42,8 @@ class DashboardScreenTest {
         composeRule.onNodeWithText("2 SKU có tồn trong phạm vi lọc").assertIsDisplayed()
         composeRule.onNodeWithText("1.250.000", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("Theo kho").performClick()
-        composeRule.onAllNodesWithText("Kho A").assertCountEquals(2)
-        composeRule.onNodeWithText("Cảnh báo chi tiết").performScrollTo()
+        composeRule.onNodeWithText("Kho A").assertIsDisplayed()
+        composeRule.onNodeWithTag("dashboard-list").performScrollToNode(hasText("Cảnh báo chi tiết"))
         composeRule.onNodeWithText("Sắp hết").performClick()
         composeRule.onNodeWithText("SP-LOW").performScrollTo()
         composeRule.onNodeWithText("SP-LOW").assertIsDisplayed()
@@ -66,6 +66,7 @@ class DashboardScreenTest {
         composeRule.onNodeWithText("LOT-EXPIRED").performScrollTo()
         composeRule.onNodeWithText("LOT-EXPIRED").assertIsDisplayed()
         composeRule.onNodeWithText("Đã hết hạn 2 ngày").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Nhập 1 phiếu · 12 sản phẩm").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -109,6 +110,12 @@ class DashboardScreenTest {
         productStatistics = DashboardProductStatistics(
             activeProductCount = 2,
             inventoryProductCount = 2
+        ),
+        transactionStatistics = DashboardTransactionStatistics(
+            importSlipCount = 1,
+            importQuantity = 12,
+            exportSlipCount = 1,
+            exportQuantity = 7
         ),
         inventoryValue = DashboardInventoryValue(
             totalValue = BigDecimal("1250000"),

@@ -8,6 +8,7 @@ data class DashboardResponse(
     @SerializedName("filters") val filters: DashboardFilters,
     @SerializedName("kpis") val kpis: DashboardKpis,
     @SerializedName("productStatistics") val productStatistics: DashboardProductStatistics,
+    @SerializedName("transactionStatistics") val transactionStatistics: DashboardTransactionStatistics,
     @SerializedName("inventoryValue") val inventoryValue: DashboardInventoryValue? = null,
     @SerializedName("movementSeries") val movementSeries: List<DashboardMovementPoint>,
     @SerializedName("warehouseMovementSeries") val warehouseMovementSeries: List<DashboardWarehouseMovement>,
@@ -46,6 +47,13 @@ data class DashboardKpis(
 data class DashboardProductStatistics(
     @SerializedName("activeProductCount") val activeProductCount: Int,
     @SerializedName("inventoryProductCount") val inventoryProductCount: Int
+)
+
+data class DashboardTransactionStatistics(
+    @SerializedName("importSlipCount") val importSlipCount: Int,
+    @SerializedName("importQuantity") val importQuantity: Int,
+    @SerializedName("exportSlipCount") val exportSlipCount: Int,
+    @SerializedName("exportQuantity") val exportQuantity: Int
 )
 
 data class DashboardInventoryValue(
