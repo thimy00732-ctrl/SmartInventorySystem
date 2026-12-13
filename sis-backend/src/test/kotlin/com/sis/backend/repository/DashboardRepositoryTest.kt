@@ -39,13 +39,14 @@ class DashboardRepositoryTest {
     fun `kpis calculate per warehouse and exclude inactive records`() {
         val kpis = repository.getKpis(warehouseId = null, categoryId = null, nearExpiryDays = 30)
 
-        assertEquals(3, kpis.activeProductCount)
-        assertEquals(2, kpis.inventoryProductCount)
+        assertEquals(4, kpis.activeProductCount)
+        assertEquals(3, kpis.inventoryProductCount)
         assertEquals(2, kpis.lowStockCount)
         assertEquals(1, kpis.overStockCount)
-        assertEquals(1, kpis.expiringLotCount)
-        assertEquals(5, kpis.expiringProductQuantity)
-        assertEquals(0, kpis.expiredLotCount)
+        assertEquals(3, kpis.expiringLotCount)
+        assertEquals(15, kpis.expiringProductQuantity)
+        assertEquals(1, kpis.expiredLotCount)
+        assertEquals(3, kpis.expiredProductQuantity)
     }
 
     @Test
@@ -67,10 +68,10 @@ class DashboardRepositoryTest {
         val warehouse301 = repository.getKpis(warehouseId = 301L, categoryId = null, nearExpiryDays = 30)
         val warehouse302 = repository.getKpis(warehouseId = 302L, categoryId = null, nearExpiryDays = 30)
 
-        assertEquals(2, warehouse301.activeProductCount)
-        assertEquals(2, warehouse302.activeProductCount)
-        assertEquals(2, warehouse301.inventoryProductCount)
-        assertEquals(1, warehouse302.inventoryProductCount)
+        assertEquals(3, warehouse301.activeProductCount)
+        assertEquals(3, warehouse302.activeProductCount)
+        assertEquals(3, warehouse301.inventoryProductCount)
+        assertEquals(2, warehouse302.inventoryProductCount)
     }
 
     @Test
@@ -233,18 +234,18 @@ class DashboardRepositoryTest {
         val warehouse302 = repository.getInventoryValue(warehouseId = 302L, categoryId = null)
         val category302 = repository.getInventoryValue(warehouseId = null, categoryId = 302L)
 
-        assertEquals(BigDecimal("2550000.00"), all.totalValue)
-        assertEquals(105, all.totalQuantity)
-        assertEquals(2, all.productCount)
-        assertEquals(BigDecimal("2050000.00"), warehouse301.totalValue)
-        assertEquals(85, warehouse301.totalQuantity)
-        assertEquals(2, warehouse301.productCount)
-        assertEquals(BigDecimal("500000.00"), warehouse302.totalValue)
-        assertEquals(20, warehouse302.totalQuantity)
-        assertEquals(1, warehouse302.productCount)
-        assertEquals(0, category302.totalValue.compareTo(BigDecimal.ZERO))
-        assertEquals(0, category302.totalQuantity)
-        assertEquals(0, category302.productCount)
+        assertEquals(BigDecimal("2670000.00"), all.totalValue)
+        assertEquals(121, all.totalQuantity)
+        assertEquals(3, all.productCount)
+        assertEquals(BigDecimal("2147500.00"), warehouse301.totalValue)
+        assertEquals(98, warehouse301.totalQuantity)
+        assertEquals(3, warehouse301.productCount)
+        assertEquals(BigDecimal("522500.00"), warehouse302.totalValue)
+        assertEquals(23, warehouse302.totalQuantity)
+        assertEquals(2, warehouse302.productCount)
+        assertEquals(BigDecimal("120000.00"), category302.totalValue)
+        assertEquals(16, category302.totalQuantity)
+        assertEquals(1, category302.productCount)
     }
 
     @Test
@@ -270,8 +271,37 @@ class DashboardRepositoryTest {
             nearExpiryDays = 30
         )
 
-        assertEquals(1, rows.size)
-        assertEquals("NEAR_EXPIRY", rows.single().status)
-        assertEquals(10L, rows.single().daysUntilExpiry)
+        assertEquals(4, rows.size)
+        assertEquals(3, rows.count { it.status == "NEAR_EXPIRY" })
+        assertEquals(1, rows.count { it.status == "EXPIRED" })
+        assertTrue(rows.any { it.batchCode == "LOT-A1" && it.daysUntilExpiry == 10L })
+        assertTrue(rows.any { it.batchCode == "LOT-E1" && it.daysUntilExpiry == 0L })
+        assertTrue(rows.any { it.batchCode == "LOT-E2" && it.daysUntilExpiry == -1L })
+        assertTrue(rows.any { it.batchCode == "LOT-E5" && it.daysUntilExpiry == 30L })
+        assertTrue(rows.none { it.batchCode == "LOT-E0" })
+        assertTrue(rows.none { it.batchCode == "LOT-E3" })
+        assertTrue(rows.none { it.batchCode == "LOT-E4" })
+        assertTrue(rows.none { it.batchCode == "LOT-DISABLED" })
+    }
+
+    @Test
+    fun `expiring lots follow selected warehouse and category`() {
+        val warehouse301 = repository.getExpiringLots(301L, null, 30)
+        val warehouse302 = repository.getExpiringLots(302L, null, 30)
+        val category302 = repository.getExpiringLots(null, 302L, 30)
+
+        assertEquals(3, warehouse301.size)
+        assertTrue(warehouse301.all { it.warehouseId == 301L })
+        assertEquals(1, warehouse302.size)
+        assertTrue(warehouse302.all { it.warehouseId == 302L })
+        assertEquals(3, category302.size)
+        assertTrue(category302.all { it.productId == 305L })
+    }
+
+    @Test
+    fun `expiring lots are empty for unmatched filters`() {
+        val rows = repository.getExpiringLots(303L, 302L, 30)
+
+        assertTrue(rows.isEmpty())
     }
 }

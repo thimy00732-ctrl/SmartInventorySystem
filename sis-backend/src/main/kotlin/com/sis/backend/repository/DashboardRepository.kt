@@ -122,6 +122,7 @@ class DashboardRepository(
                 INNER JOIN scoped_products p ON p.product_id = i.product_id
                 INNER JOIN scoped_warehouses w ON w.warehouse_id = i.warehouse_id
                 WHERE i.expiry_date IS NOT NULL
+                  AND i.stock_quantity > 0
             )
             SELECT
                 $activeProductCountSql
@@ -425,7 +426,8 @@ class DashboardRepository(
         val conditions = mutableListOf(
             "w.is_active = TRUE",
             "p.is_active = TRUE",
-            "i.expiry_date IS NOT NULL"
+            "i.expiry_date IS NOT NULL",
+            "i.stock_quantity > 0"
         )
         val parameters = mutableListOf<Any>()
         warehouseId?.let {

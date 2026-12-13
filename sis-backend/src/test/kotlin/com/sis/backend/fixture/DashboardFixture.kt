@@ -42,7 +42,8 @@ object DashboardFixture {
                     (301, 'DASH-001', 'Sản phẩm sắp hết', 301, 301, 'Hộp', 10000, 10, 100, TRUE),
                     (302, 'DASH-002', 'Sản phẩm vượt mức', 301, 301, 'Cái', 25000, 10, 50, TRUE),
                     (303, 'DASH-003', 'Sản phẩm không tồn', 302, 301, 'Cái', 5000, 5, 50, TRUE),
-                    (304, 'DASH-004', 'Sản phẩm ngừng kinh doanh', 301, 301, 'Cái', 1000, 1, 50, FALSE)
+                    (304, 'DASH-004', 'Sản phẩm ngừng kinh doanh', 301, 301, 'Cái', 1000, 1, 50, FALSE),
+                    (305, 'DASH-005', 'Sản phẩm cận hạn', 302, 301, 'Cái', 7500, 0, 100, TRUE)
                     """.trimIndent()
                 )
                 statement.execute(
@@ -56,7 +57,13 @@ object DashboardFixture {
                     (301, 302, 'LOT-B1', '2026-01-03', CURRENT_DATE + INTERVAL 60 DAY, 80, 10),
                     (302, 302, 'LOT-B2', '2026-01-04', NULL, 20, 0),
                     (301, 304, 'LOT-X1', '2026-01-05', CURRENT_DATE - INTERVAL 1 DAY, 40, 0),
-                    (303, 301, 'LOT-DISABLED', '2026-01-06', CURRENT_DATE + INTERVAL 5 DAY, 100, 0)
+                    (303, 301, 'LOT-DISABLED', '2026-01-06', CURRENT_DATE + INTERVAL 5 DAY, 100, 0),
+                    (301, 305, 'LOT-E1', '2026-01-07', CURRENT_DATE, 4, 0),
+                    (302, 305, 'LOT-E2', '2026-01-08', CURRENT_DATE - INTERVAL 1 DAY, 3, 0),
+                    (301, 305, 'LOT-E3', '2026-01-09', NULL, 2, 0),
+                    (301, 305, 'LOT-E4', '2026-01-10', CURRENT_DATE + INTERVAL 31 DAY, 1, 0),
+                    (301, 305, 'LOT-E5', '2026-01-11', CURRENT_DATE + INTERVAL 30 DAY, 6, 0),
+                    (301, 305, 'LOT-E0', '2026-01-12', CURRENT_DATE + INTERVAL 5 DAY, 0, 0)
                     """.trimIndent()
                 )
                 statement.execute(

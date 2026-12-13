@@ -157,9 +157,9 @@ internal fun DashboardContent(
                     KpiCardData(
                         "Hàng cận hạn",
                         "${data.kpis.expiringLotCount} lô / ${data.kpis.expiringProductQuantity}",
-                        "Trong ${data.kpis.nearExpiryDays} ngày · Đã hết hạn ${data.kpis.expiredLotCount} lô",
+                        "Trong ${data.kpis.nearExpiryDays} ngày · Đã hết hạn ${data.kpis.expiredLotCount} lô / ${data.kpis.expiredProductQuantity}",
                         Icons.Default.Schedule,
-                        CrudColors.DangerAction
+                        CrudColors.WarnText
                     )
                 )
             }
@@ -497,7 +497,11 @@ private fun ExpiringLotsTable(lots: List<DashboardExpiringLot>) {
             name = "${lot.sku} · ${lot.productName}",
             location = lot.warehouseName,
             values = "HSD ${lot.expiryDate} · Tồn ${lot.stockQuantity} · Khả dụng ${lot.availableQuantity}",
-            warning = if (expired) "Đã hết hạn ${-lot.daysUntilExpiry} ngày" else "Còn ${lot.daysUntilExpiry} ngày",
+            warning = if (expired) {
+                "Đã hết hạn ${-lot.daysUntilExpiry} ngày"
+            } else {
+                "Sắp hết hạn · còn ${lot.daysUntilExpiry} ngày"
+            },
             danger = expired
         )
     }

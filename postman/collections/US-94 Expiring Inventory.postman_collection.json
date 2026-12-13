@@ -1,0 +1,191 @@
+{
+  "info": {
+    "_postman_id": "71490878-f297-482a-921a-a13bb60a9592",
+    "name": "Smart Inventory System - US-94 Expiring Inventory",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "fromDate", "value": "2026-11-12" },
+    { "key": "toDate", "value": "2026-12-11" },
+    { "key": "warehouseId", "value": "1" },
+    { "key": "categoryId", "value": "1" },
+    {
+      "key": "us94WarehouseId",
+      "value": "",
+      "description": "Set this to us94_warehouse_id returned by database/04_us94_test_data.sql."
+    }
+  ],
+  "item": [
+    {
+      "name": "US-94 seeded lots - ADMIN",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/dashboard?warehouseId={{us94WarehouseId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "dashboard"],
+          "query": [
+            { "key": "warehouseId", "value": "{{us94WarehouseId}}" }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"US94 test warehouse variable is configured\", () => {",
+              "  pm.expect(pm.variables.get(\"us94WarehouseId\")).to.match(/^\\d+$/);",
+              "});",
+              "pm.test(\"KPI totals match US-94 SQL test data\", () => {",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.kpis.nearExpiryDays).to.eql(30);",
+              "  pm.expect(body.kpis.expiringLotCount).to.eql(3);",
+              "  pm.expect(body.kpis.expiringProductQuantity).to.eql(19);",
+              "  pm.expect(body.kpis.expiredLotCount).to.eql(1);",
+              "  pm.expect(body.kpis.expiredProductQuantity).to.eql(7);",
+              "});",
+              "pm.test(\"Seeded lot dates, quantities, and statuses are correct\", () => {",
+              "  const body = pm.response.json();",
+              "  const rows = body.expiringLots.filter(row => row.sku === \"US94-TEST-001\");",
+              "  pm.expect(rows).to.have.lengthOf(4);",
+              "  const expected = {",
+              "    \"US94-NEAR-10D\": [\"NEAR_EXPIRY\", 10, 12],",
+              "    \"US94-NEAR-TODAY\": [\"NEAR_EXPIRY\", 0, 5],",
+              "    \"US94-NEAR-30D\": [\"NEAR_EXPIRY\", 30, 2],",
+              "    \"US94-EXPIRED-3D\": [\"EXPIRED\", -3, 7]",
+              "  };",
+              "  Object.entries(expected).forEach(([batchCode, [status, days, quantity]]) => {",
+              "    const row = rows.find(item => item.batchCode === batchCode);",
+              "    pm.expect(row, batchCode).to.exist;",
+              "    pm.expect(row.warehouseId).to.eql(Number(pm.variables.get(\"us94WarehouseId\")));",
+              "    pm.expect(row.status).to.eql(status);",
+              "    pm.expect(row.daysUntilExpiry).to.eql(days);",
+              "    pm.expect(row.stockQuantity).to.eql(quantity);",
+              "    pm.expect(row.expiryDate).to.match(/^\\d{4}-\\d{2}-\\d{2}$/);",
+              "  });",
+              "  pm.expect(rows.some(row => row.batchCode === \"US94-NO-EXPIRY\")).to.eql(false);",
+              "  pm.expect(rows.some(row => row.batchCode === \"US94-OUTSIDE-30D\")).to.eql(false);",
+              "  pm.expect(rows.some(row => row.batchCode === \"US94-ZERO-STOCK\")).to.eql(false);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "US-94 seeded lots - STAFF",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [{ "key": "token", "value": "{{staffToken}}", "type": "string" }]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/dashboard?warehouseId={{us94WarehouseId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "dashboard"],
+          "query": [
+            { "key": "warehouseId", "value": "{{us94WarehouseId}}" }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"STAFF receives US-94 KPI and lots\", () => {",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.expiringLots).to.be.an(\"array\");",
+              "  pm.expect(body.kpis.expiringLotCount).to.eql(3);",
+              "  pm.expect(body.kpis.expiringProductQuantity).to.eql(19);",
+              "  pm.expect(body.kpis.expiredLotCount).to.eql(1);",
+              "  pm.expect(body.kpis.expiredProductQuantity).to.eql(7);",
+              "  pm.expect(body).not.to.have.property(\"inventoryValue\");",
+              "  pm.expect(body.expiringLots.every(row => row.warehouseId === Number(pm.variables.get(\"us94WarehouseId\")))).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "US-94 Expiring inventory - empty filter",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/dashboard?warehouseId=999999&categoryId=999999",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "dashboard"],
+          "query": [
+            { "key": "warehouseId", "value": "999999" },
+            { "key": "categoryId", "value": "999999" }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Empty filtered expiry list\", () => {",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.expiringLots).to.deep.eql([]);",
+              "  pm.expect(body.kpis.expiringLotCount).to.eql(0);",
+              "  pm.expect(body.kpis.expiringProductQuantity).to.eql(0);",
+              "  pm.expect(body.kpis.expiredLotCount).to.eql(0);",
+              "  pm.expect(body.kpis.expiredProductQuantity).to.eql(0);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "US-94 dashboard - missing token",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": { "type": "noauth" },
+        "url": {
+          "raw": "{{baseUrl}}/api/dashboard?warehouseId={{us94WarehouseId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "dashboard"],
+          "query": [
+            { "key": "warehouseId", "value": "{{us94WarehouseId}}" }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Missing token is rejected\", () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

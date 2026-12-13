@@ -61,6 +61,11 @@ class DashboardScreenTest {
         composeRule.onNodeWithText("Cận hạn").performClick()
         composeRule.onNodeWithText("LOT-EXP").performScrollTo()
         composeRule.onNodeWithText("LOT-EXP").assertIsDisplayed()
+        composeRule.onNodeWithText("HSD 2026-12-20 · Tồn 5 · Khả dụng 4").assertIsDisplayed()
+        composeRule.onNodeWithText("Sắp hết hạn · còn 9 ngày").assertIsDisplayed()
+        composeRule.onNodeWithText("LOT-EXPIRED").performScrollTo()
+        composeRule.onNodeWithText("LOT-EXPIRED").assertIsDisplayed()
+        composeRule.onNodeWithText("Đã hết hạn 2 ngày").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -137,6 +142,22 @@ class DashboardScreenTest {
                 stockQuantity = 5,
                 availableQuantity = 4,
                 status = "NEAR_EXPIRY"
+            ),
+            DashboardExpiringLot(
+                inventoryId = 2,
+                batchCode = "LOT-EXPIRED",
+                noBatch = false,
+                productId = 4,
+                sku = "SP-EXP-OLD",
+                productName = "Sản phẩm đã hết hạn",
+                warehouseId = 1,
+                warehouseName = "Kho A",
+                manufactureDate = "2025-01-01",
+                expiryDate = "2026-12-09",
+                daysUntilExpiry = -2,
+                stockQuantity = 3,
+                availableQuantity = 2,
+                status = "EXPIRED"
             )
         )
     )
