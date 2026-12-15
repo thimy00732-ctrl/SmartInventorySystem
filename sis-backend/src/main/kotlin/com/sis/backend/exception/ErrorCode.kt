@@ -56,6 +56,12 @@ enum class ErrorCode(val httpStatus: HttpStatusCode) {
      * HTTP 403 Forbidden.
      */
     FORBIDDEN(HttpStatusCode.Forbidden),
+
+    /**
+     * Dịch vụ phụ trợ không phản hồi.
+     * HTTP 502 Bad Gateway.
+     */
+    UPSTREAM_UNAVAILABLE(HttpStatusCode.BadGateway),
     
     /**
      * Lỗi server không dự kiến.

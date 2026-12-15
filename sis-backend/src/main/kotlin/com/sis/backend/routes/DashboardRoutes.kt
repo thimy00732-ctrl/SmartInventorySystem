@@ -2,7 +2,7 @@ package com.sis.backend.routes
 
 import com.sis.backend.controller.DashboardController
 import com.sis.backend.exception.ValidationException
-import com.sis.backend.security.JwtPrincipal
+import io.ktor.server.auth.jwt.JWTPrincipal
 import com.sis.backend.security.requireStaffOrAdmin
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.auth.principal
@@ -26,7 +26,7 @@ fun Route.dashboardRoutes(dashboardController: DashboardController) {
                     else throw ValidationException("Mã danh mục không hợp lệ.")
                 val fromDate = parseDate(query["fromDate"], "fromDate")
                 val toDate = parseDate(query["toDate"], "toDate")
-                val role = call.principal<JwtPrincipal>()?.role
+                val role = call.principal<JWTPrincipal>()?.payload?.getClaim("role")?.asString()
                     ?: throw ValidationException("Không xác định được quyền người dùng.")
 
                 val result = dashboardController.getDashboard(

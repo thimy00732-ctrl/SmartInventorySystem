@@ -78,7 +78,7 @@ object RetrofitClient {
         .addInterceptor(authInterceptor)      // Thêm token vào header
         .addInterceptor(loggingInterceptor)   // Log request/response
         .connectTimeout(30, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
+        .readTimeout(150, TimeUnit.SECONDS)
         .writeTimeout(30, TimeUnit.SECONDS)
         .build()
 

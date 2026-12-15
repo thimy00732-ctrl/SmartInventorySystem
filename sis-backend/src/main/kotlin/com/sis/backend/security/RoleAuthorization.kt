@@ -92,7 +92,8 @@ fun ApplicationCall.getUserId(): Long {
     val principal = principal<JWTPrincipal>()
         ?: throw UnauthorizedException("Vui lòng đăng nhập để tiếp tục.")
     
-    return principal.payload.getClaim(AuthContract.USER_ID_CLAIM).asLong()
+    return principal.payload.subject?.toLongOrNull()
+        ?: principal.payload.getClaim(AuthContract.USER_ID_CLAIM).asLong()
         ?: throw UnauthorizedException("Token thiếu thông tin user ID.")
 }
 

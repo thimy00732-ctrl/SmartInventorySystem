@@ -113,3 +113,12 @@ class ForbiddenException(
     message = message,
     errorCode = ErrorCode.FORBIDDEN
 )
+
+class UpstreamUnavailableException(
+    message: String,
+    cause: Throwable? = null
+) : AppException(
+    message = message,
+    errorCode = ErrorCode.UPSTREAM_UNAVAILABLE,
+    cause = cause
+)

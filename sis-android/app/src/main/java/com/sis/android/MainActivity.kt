@@ -13,6 +13,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -41,6 +42,8 @@ import com.sis.android.ui.staffmanagement.StaffManagementDetailScreen
 import com.sis.android.ui.staffmanagement.StaffManagementFormScreen
 import com.sis.android.ui.staffmanagement.StaffManagementListScreen
 import com.sis.android.ui.staffmanagement.StaffManagementViewModel
+import com.sis.android.ui.assistant.AssistantScreen
+import com.sis.android.ui.assistant.RagDocumentsScreen
 import com.sis.android.ui.theme.SISTheme
 import com.sis.android.ui.viewmodel.ProductViewModel
 import com.sis.android.ui.viewmodel.CategoryViewModel
@@ -151,6 +154,7 @@ fun MainScreen(
 ) {
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     // ViewModels
     val productViewModel: ProductViewModel = viewModel<ProductViewModel>()
@@ -203,9 +207,8 @@ fun MainScreen(
         Scaffold(
             containerColor = Color.White,
             bottomBar = {
-                // Chỉ hiện bottom nav khi KHÔNG ở màn hình Staff Management
-                // Inventory module VẪN HIỂN thị bottom nav
-                if (!currentScreen.startsWith("STAFF")) {
+                // Detail screens use the available height for their content.
+                if (!currentScreen.startsWith("STAFF") && currentScreen != "assistant/documents") {
                     NavigationBar(
                         containerColor = Color.White,
                         contentColor = CrudColors.Primary,
@@ -327,10 +330,30 @@ fun MainScreen(
                         )
                     }
                     
+                    currentScreen == "assistant/documents" && currentUser.role == "ADMIN" -> {
+                        RagDocumentsScreen(
+                            apiService = RetrofitClient.apiService,
+                            contentResolver = context.contentResolver,
+                            onBack = { currentScreen = "assistant" }
+                        )
+                    }
+
+                    currentScreen == "assistant/documents" -> {
+                        AssistantScreen(
+                            apiService = RetrofitClient.apiService,
+                            onMenuClick = {
+                                scope.launch {
+                                    if (drawerState.isClosed) drawerState.open() else drawerState.close()
+                                }
+                            }
+                        )
+                    }
+
                     currentScreen == "assistant" -> {
-                        com.sis.android.ui.components.PlaceholderScreen(
-                            title = "Trợ lý AI",
-                            description = "Chức năng đang được phát triển. Tích hợp AI chatbot đang trong giai đoạn thử nghiệm.",
+                        AssistantScreen(
+                            apiService = RetrofitClient.apiService,
+                            isAdmin = currentUser.role == "ADMIN",
+                            onManageDocuments = { currentScreen = "assistant/documents" },
                             onMenuClick = {
                                 scope.launch {
                                     if (drawerState.isClosed) drawerState.open() else drawerState.close()

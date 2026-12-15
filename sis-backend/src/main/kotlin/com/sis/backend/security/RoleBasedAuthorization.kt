@@ -46,7 +46,7 @@ class RoleBasedAuthorizationPlugin(private val requiredRoles: Set<String>) {
             val plugin = RoleBasedAuthorizationPlugin(config.roles)
 
             pipeline.intercept(ApplicationCallPipeline.Call) {
-                val principal = call.principal<JwtPrincipal>()
+                val principal = call.principal<io.ktor.server.auth.jwt.JWTPrincipal>()
                 
                 if (principal == null) {
                     call.respond(
@@ -57,7 +57,8 @@ class RoleBasedAuthorizationPlugin(private val requiredRoles: Set<String>) {
                     return@intercept
                 }
 
-                if (principal.role !in plugin.requiredRoles) {
+                val role = principal.payload.getClaim("role").asString()
+                if (role !in plugin.requiredRoles) {
                     call.respond(
                         HttpStatusCode.Forbidden,
                         mapOf("error" to "Bạn không có quyền truy cập chức năng này")

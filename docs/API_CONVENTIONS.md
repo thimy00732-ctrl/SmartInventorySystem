@@ -251,28 +251,49 @@ Nhóm cần thống nhất:
 
 Cấu trúc request chi tiết sẽ được chốt sau khi đối chiếu các bảng transaction và transaction detail trong database.
 
-## 10. AI Assistant API
+## 10. AI Assistant / RAG API
 
-Endpoint đề xuất:
+Android gọi các endpoint RAG qua Smart Inventory Backend (cổng `8080`); không gọi trực tiếp `sis-rag` (cổng `8081`).
 
-`POST /api/v1/ai/chat`
+### `POST /api/rag/query`
 
-Request dự kiến:
+Yêu cầu JWT. Request chỉ chứa câu hỏi và trạng thái hội thoại:
 
 ```json
 {
-  "message": "Sản phẩm nào đang có lượng tồn thấp?"
+  "question": "Quy trình kiểm tra hàng sắp hết hạn là gì?",
+  "sessionId": "34",
+  "topK": 5,
+  "documentId": 12
 }
 ```
 
-Cấu trúc response cần được thống nhất giữa Backend và thành viên phụ trách AI/RAG.
+`sessionId`, `topK` và `documentId` là tùy chọn. `documentId` giới hạn tra cứu vào một tài liệu được phép; nếu bỏ qua, tra cứu trên tất cả tài liệu được phép. Không gửi `role` hoặc `userId`: Backend lấy role và user ID từ JWT đã xác thực (ID hiện được phát hành trong claim `sub`) rồi ghi đè khi gọi dịch vụ RAG.
 
-Quy tắc:
+Response gồm `answer`, `sessionId` và `sources`; mỗi source có `fileName`, `pageNumber`, `chunkId` và `distance`. Android giữ `sessionId` trả về để tiếp tục hội thoại.
 
-- AI chỉ trả lời thông tin tồn kho dựa trên dữ liệu được Backend truy xuất.
-- Không cung cấp dữ liệu tài khoản hoặc thông tin nhạy cảm trái quyền truy cập.
-- Phải xử lý lỗi từ dịch vụ AI và giới hạn thời gian chờ.
-- Không coi endpoint này là đã triển khai cho đến khi được kiểm thử.
+### Lịch sử hội thoại
+
+- `GET /api/rag/sessions`: liệt kê phiên của tài khoản đang đăng nhập.
+- `GET /api/rag/sessions/{id}`: tải tin nhắn và nguồn trích dẫn theo đúng thứ tự.
+- `DELETE /api/rag/sessions/{id}`: xóa một phiên; `DELETE /api/rag/sessions` xóa toàn bộ lịch sử của tài khoản đó.
+- Backend luôn lấy user ID từ JWT; không nhận diện chủ phiên từ dữ liệu Android gửi lên. Phiên mới được lưu sau câu hỏi đầu tiên, và lịch sử gần đây được dùng để hiểu câu hỏi nối tiếp, không dùng thay cho tài liệu làm căn cứ trả lời.
+
+### Tài liệu RAG
+
+- `GET /api/rag/documents` và `GET /api/rag/documents/{id}`: `ADMIN` và `WAREHOUSE_STAFF`; nhân viên chỉ thấy tài liệu được cấp quyền, Admin xem được toàn bộ để quản trị.
+- `POST /api/rag/documents/upload`, `PUT /api/rag/documents/{id}/content`, `PATCH /api/rag/documents/{id}`, `DELETE /api/rag/documents/{id}`: chỉ `ADMIN`.
+- Upload/replacement dùng `multipart/form-data` gồm `file`, `title`, `category` và `allowedRoles` (`ADMIN`, `WAREHOUSE_STAFF`, hoặc cả hai).
+- Giao diện upload mặc định cấp quyền cho cả Admin và nhân viên kho. PDF đã tải nhưng lỗi đọc/nhúng được lưu với trạng thái `FAILED` để Admin xem lỗi và xóa hoặc tải lại; Android làm mới danh sách kể cả khi upload trả lỗi xử lý.
+- Thay nội dung bằng PDF mới giữ nguyên document ID và metadata/quyền hiện tại nếu không truyền giá trị thay thế; chỉ áp dụng nội dung mới sau khi PDF phân tích và embedding thành công.
+- `PATCH` cập nhật metadata hoặc `isActive`. `DELETE` mặc định ngừng sử dụng; chỉ xóa vĩnh viễn khi gửi `hard=true`, và thao tác đó luôn xóa PDF gốc sau xác nhận riêng trong giao diện.
+- Android chỉ hiển thị công cụ quản lý tài liệu cho Admin. Giao diện hỗ trợ xem thông tin và chunks, sửa metadata, upload/thay PDF, bật/ngừng sử dụng và xóa vĩnh viễn.
+- PDF được chọn trên Android upload qua Backend tới `sis-rag`; RAG lưu file vật lý tại `RAG_UPLOAD_DIR` (mặc định `D:/Kotlin/SmartInventorySystem/sis-rag/uploads`). Khi khởi động, RAG ghi log đường dẫn thực tế và dừng với lỗi rõ ràng nếu thư mục không ghi được.
+- Câu trả lời hỗ trợ Markdown (`##`, `###`, danh sách, in đậm/in nghiêng, code block) và hiển thị ký hiệu toán học Unicode; một số lệnh LaTeX phổ biến được chuyển sang ký hiệu tương ứng.
+- Backend xác thực và phân quyền trước khi proxy request sang `sis-rag`. `sis-rag` chỉ bind loopback; không mở endpoint nội bộ trực tiếp cho Android.
+- `sis-rag` cần `GEMINI_API_KEY`; Backend có thể đổi địa chỉ nội bộ bằng `RAG_BASE_URL` (mặc định `http://127.0.0.1:8081`).
+
+AI chỉ trả lời dựa trên tài liệu người dùng được phép truy cập; lịch sử chỉ giúp hiểu câu hỏi nối tiếp. Khi tài liệu không hỗ trợ kết luận, trợ lý phải nói rõ chưa đủ thông tin thay vì suy đoán; không dùng AI để tự suy đoán số lượng tồn kho. Request đến dịch vụ RAG có timeout và lỗi upstream được trả về dưới dạng gateway error.
 
 ## 11. Validation và xử lý lỗi
 
