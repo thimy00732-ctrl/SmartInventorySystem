@@ -21,6 +21,16 @@ data class RagForwardQueryRequest(
 )
 
 @Serializable
+data class CreateRagChatSessionRequest(
+    val title: String? = null
+)
+
+@Serializable
+data class RenameRagChatSessionRequest(
+    val title: String
+)
+
+@Serializable
 data class UpdateRagDocumentRequest(
     val title: String? = null,
     val category: String? = null,

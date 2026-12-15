@@ -164,6 +164,60 @@ class RagRoutesTest {
     }
 
     @Test
+    fun `chat session creation uses verified user and role instead of request fields`() = testApplication {
+        val forwardedUrl = AtomicReference("")
+        val forwardedBody = AtomicReference("")
+        application {
+            installTestAuth()
+            val controller = createController(
+                onRequest = forwardedBody::set,
+                onUrl = forwardedUrl::set
+            )
+            routing { ragRoutes(controller) }
+        }
+
+        val response = client.post("/api/rag/sessions?userId=999") {
+            header(HttpHeaders.Authorization, "Bearer ${token("WAREHOUSE_STAFF", 41)}")
+            headers.append(HttpHeaders.ContentType, "application/json")
+            setBody("""{"title":"Kiểm kê","userId":"999","role":"ADMIN"}""")
+        }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertTrue(forwardedUrl.get().contains("userId=41"))
+        assertTrue(forwardedUrl.get().contains("role=WAREHOUSE_STAFF"))
+        assertFalse(forwardedUrl.get().contains("userId=999"))
+        assertTrue(forwardedBody.get().contains("\"title\":\"Kiểm kê\""))
+        assertFalse(forwardedBody.get().contains("userId"))
+        assertFalse(forwardedBody.get().contains("ADMIN"))
+    }
+
+    @Test
+    fun `renaming a chat session uses verified user identity`() = testApplication {
+        val forwardedUrl = AtomicReference("")
+        val forwardedBody = AtomicReference("")
+        application {
+            installTestAuth()
+            val controller = createController(
+                onRequest = forwardedBody::set,
+                onUrl = forwardedUrl::set
+            )
+            routing { ragRoutes(controller) }
+        }
+
+        val response = client.patch("/api/rag/sessions/23?userId=999") {
+            header(HttpHeaders.Authorization, "Bearer ${token("ADMIN", 41)}")
+            headers.append(HttpHeaders.ContentType, "application/json")
+            setBody("""{"title":"Phiên nhập hàng","userId":"999"}""")
+        }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertTrue(forwardedUrl.get().contains("/api/rag/sessions/23?userId=41"))
+        assertFalse(forwardedUrl.get().contains("userId=999"))
+        assertTrue(forwardedBody.get().contains("\"title\":\"Phiên nhập hàng\""))
+        assertFalse(forwardedBody.get().contains("userId"))
+    }
+
+    @Test
     fun `invalid chat history session id does not call RAG`() = testApplication {
         var upstreamCalled = false
         application {

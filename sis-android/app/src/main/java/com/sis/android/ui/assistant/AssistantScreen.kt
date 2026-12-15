@@ -29,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Inventory
 import androidx.compose.material.icons.filled.Menu
@@ -85,6 +86,8 @@ fun AssistantScreen(
     var showHistoryDialog by rememberSaveable { mutableStateOf(false) }
     var showDeleteAllDialog by remember { mutableStateOf(false) }
     var sessionToDelete by remember { mutableStateOf<RagChatSession?>(null) }
+    var sessionToRename by remember { mutableStateOf<RagChatSession?>(null) }
+    var renameTitle by rememberSaveable { mutableStateOf("") }
     val listState = rememberLazyListState()
 
     LaunchedEffect(Unit) {
@@ -154,7 +157,7 @@ fun AssistantScreen(
                     }
                     IconButton(
                         onClick = assistantViewModel::startNewChat,
-                        enabled = !uiState.isLoading
+                        enabled = !uiState.isLoading && !uiState.isCreatingSession
                     ) {
                         Icon(Icons.Default.Add, "Bắt đầu phiên chat mới", tint = Color.White)
                     }
@@ -283,7 +286,7 @@ fun AssistantScreen(
                 itemsIndexed(uiState.messages) { _, message ->
                     AssistantMessageCard(message)
                 }
-                if (uiState.isLoading || uiState.isHistoryLoading) {
+                if (uiState.isLoading || uiState.isHistoryLoading || uiState.isCreatingSession) {
                     item {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -297,7 +300,9 @@ fun AssistantScreen(
                                 strokeWidth = 2.dp
                             )
                             Text(
-                                if (uiState.isLoading) {
+                                if (uiState.isCreatingSession) {
+                                    "Đang tạo phiên chat..."
+                                } else if (uiState.isLoading) {
                                     "Đang tìm tài liệu và tạo câu trả lời..."
                                 } else {
                                     "Đang mở phiên chat..."
@@ -344,7 +349,7 @@ fun AssistantScreen(
                     onValueChange = { question = it },
                     modifier = Modifier.weight(1f),
                     placeholder = { Text("Hỏi về quy trình, mã hàng, nhiệt độ...") },
-                    enabled = !uiState.isLoading,
+                    enabled = !uiState.isLoading && !uiState.isCreatingSession,
                     maxLines = 4,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                     keyboardActions = KeyboardActions(onSend = { submit() }),
@@ -356,7 +361,9 @@ fun AssistantScreen(
                 )
                 Button(
                     onClick = { submit() },
-                    enabled = question.isNotBlank() && !uiState.isLoading,
+                    enabled = question.isNotBlank() &&
+                        !uiState.isLoading &&
+                        !uiState.isCreatingSession,
                     modifier = Modifier
                         .padding(bottom = 4.dp)
                         .height(54.dp),
@@ -393,7 +400,7 @@ fun AssistantScreen(
                         CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
                     } else if (uiState.chatSessions.isEmpty()) {
                         Text(
-                            "Chưa có phiên chat đã lưu. Phiên được lưu sau khi gửi câu hỏi đầu tiên.",
+                            "Chưa có phiên chat nào.",
                             color = CrudColors.TextSecondary
                         )
                     }
@@ -427,6 +434,18 @@ fun AssistantScreen(
                                 }
                             }
                             IconButton(
+                                onClick = {
+                                    sessionToRename = session
+                                    renameTitle = session.title
+                                },
+                                enabled = !uiState.isHistoryActionBusy
+                            ) {
+                                Icon(
+                                    Icons.Default.Edit,
+                                    contentDescription = "Đổi tên phiên ${session.title}"
+                                )
+                            }
+                            IconButton(
                                 onClick = { sessionToDelete = session },
                                 enabled = !uiState.isHistoryActionBusy
                             ) {
@@ -451,6 +470,36 @@ fun AssistantScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showHistoryDialog = false }) { Text("Đóng") }
+            }
+        )
+    }
+
+    sessionToRename?.let { session ->
+        AlertDialog(
+            onDismissRequest = { sessionToRename = null },
+            title = { Text("Đổi tên phiên chat") },
+            text = {
+                OutlinedTextField(
+                    value = renameTitle,
+                    onValueChange = { renameTitle = it },
+                    label = { Text("Tên phiên") },
+                    singleLine = true,
+                    supportingText = { Text("${renameTitle.length}/80") }
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        assistantViewModel.renameChatSession(session.sessionId, renameTitle)
+                        sessionToRename = null
+                    },
+                    enabled = renameTitle.isNotBlank() &&
+                        renameTitle.trim().length <= 80 &&
+                        !uiState.isHistoryActionBusy
+                ) { Text("Lưu") }
+            },
+            dismissButton = {
+                TextButton(onClick = { sessionToRename = null }) { Text("Hủy") }
             }
         )
     }

@@ -39,6 +39,7 @@ dependencies {
     // Tests
     testImplementation(kotlin("test"))
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
+    testImplementation("io.ktor:ktor-client-mock-jvm:$ktorVersion")
 }
 
 application {

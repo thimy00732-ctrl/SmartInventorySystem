@@ -275,9 +275,20 @@ Response gồm `answer`, `sessionId` và `sources`; mỗi source có `fileName`,
 ### Lịch sử hội thoại
 
 - `GET /api/rag/sessions`: liệt kê phiên của tài khoản đang đăng nhập.
+- `POST /api/rag/sessions` với `{}` hoặc `{ "title": "..." }`: tạo phiên rỗng ngay; bỏ qua `title` để dùng mặc định `Phiên mới`.
 - `GET /api/rag/sessions/{id}`: tải tin nhắn và nguồn trích dẫn theo đúng thứ tự.
+- `PATCH /api/rag/sessions/{id}` với `{ "title": "..." }`: đổi tên phiên, tối đa 80 ký tự.
 - `DELETE /api/rag/sessions/{id}`: xóa một phiên; `DELETE /api/rag/sessions` xóa toàn bộ lịch sử của tài khoản đó.
-- Backend luôn lấy user ID từ JWT; không nhận diện chủ phiên từ dữ liệu Android gửi lên. Phiên mới được lưu sau câu hỏi đầu tiên, và lịch sử gần đây được dùng để hiểu câu hỏi nối tiếp, không dùng thay cho tài liệu làm căn cứ trả lời.
+- Backend luôn lấy user ID và role từ JWT; không nhận diện chủ phiên từ dữ liệu Android gửi lên. Phiên tạo mới được lưu ngay; câu hỏi đầu tiên tự đặt tên nếu người dùng chưa đổi tên. Lịch sử gần đây chỉ giúp hiểu câu hỏi nối tiếp, không dùng thay cho tài liệu làm căn cứ trả lời.
+
+### Truy xuất và chia đoạn
+
+- PDF được trích xuất theo trang; chunk không vượt qua ranh giới trang để giữ số trang nguồn. Chunker ưu tiên tiêu đề/dòng, đoạn văn và ranh giới câu; chỉ cắt theo từ khi một đoạn vượt giới hạn.
+- Mặc định mỗi chunk tối đa khoảng 500 token ước lượng, overlap khoảng 80 token ước lượng. Token count dùng heuristic ký tự, không phải tokenizer chính thức của Gemini.
+- SQLite FTS5 lập chỉ mục nội dung chunk với `unicode61 remove_diacritics 2` để tìm từ khóa tiếng Việt có/không dấu. Chỉ mục được đồng bộ khi thêm, sửa hoặc xóa chunk và được backfill từ dữ liệu cũ lúc khởi động.
+- Hybrid Search chạy semantic và FTS keyword search riêng, sau đó hợp nhất bằng Reciprocal Rank Fusion với hằng số `k=60`. Candidate pool mỗi nhánh là tối thiểu 30 hoặc `6 × topK`; `topK` mặc định 5, giới hạn 1–15.
+- Retrieval chỉ dùng tài liệu `isActive=true`, `processingStatus=COMPLETED`; nhân viên kho chỉ tìm tài liệu được cấp `WAREHOUSE_STAFF`. Admin được xem mọi tài liệu trong trang quản trị, còn câu trả lời chỉ lấy chunk từ tài liệu đang active và đã xử lý thành công.
+- Khi truy xuất không trả về chunk nào sau khi lọc theo quyền và trạng thái, hệ thống không gọi Gemini mà trả lời chưa tìm thấy thông tin trong tài liệu được cấp quyền. PDF scan không có text layer chưa được OCR.
 
 ### Tài liệu RAG
 
@@ -285,6 +296,7 @@ Response gồm `answer`, `sessionId` và `sources`; mỗi source có `fileName`,
 - `POST /api/rag/documents/upload`, `PUT /api/rag/documents/{id}/content`, `PATCH /api/rag/documents/{id}`, `DELETE /api/rag/documents/{id}`: chỉ `ADMIN`.
 - Upload/replacement dùng `multipart/form-data` gồm `file`, `title`, `category` và `allowedRoles` (`ADMIN`, `WAREHOUSE_STAFF`, hoặc cả hai).
 - Giao diện upload mặc định cấp quyền cho cả Admin và nhân viên kho. PDF đã tải nhưng lỗi đọc/nhúng được lưu với trạng thái `FAILED` để Admin xem lỗi và xóa hoặc tải lại; Android làm mới danh sách kể cả khi upload trả lỗi xử lý.
+- PDF không đọc được trả lỗi dữ liệu đầu vào; lỗi/timeout embedding hoặc Gemini được log và trả gateway error phù hợp, không biến phản hồi rỗng thành câu trả lời thành công.
 - Thay nội dung bằng PDF mới giữ nguyên document ID và metadata/quyền hiện tại nếu không truyền giá trị thay thế; chỉ áp dụng nội dung mới sau khi PDF phân tích và embedding thành công.
 - `PATCH` cập nhật metadata hoặc `isActive`. `DELETE` mặc định ngừng sử dụng; chỉ xóa vĩnh viễn khi gửi `hard=true`, và thao tác đó luôn xóa PDF gốc sau xác nhận riêng trong giao diện.
 - Android chỉ hiển thị công cụ quản lý tài liệu cho Admin. Giao diện hỗ trợ xem thông tin và chunks, sửa metadata, upload/thay PDF, bật/ngừng sử dụng và xóa vĩnh viễn.

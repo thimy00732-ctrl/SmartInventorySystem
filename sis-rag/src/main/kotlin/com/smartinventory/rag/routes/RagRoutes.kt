@@ -1,6 +1,8 @@
 ﻿package com.smartinventory.rag.routes
 
 import com.smartinventory.rag.repository.RagRepository
+import com.smartinventory.rag.llm.GeminiServiceException
+import com.smartinventory.rag.llm.GeminiTimeoutException
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.PartData
 import io.ktor.http.content.forEachPart
@@ -19,6 +21,9 @@ import kotlinx.serialization.Serializable
 import java.io.File
 import java.io.IOException
 import java.util.UUID
+import java.util.logging.Logger
+
+private val logger = Logger.getLogger("com.smartinventory.rag.routes.RagRoutes")
 
 @Serializable
 data class RagQueryRequest(
@@ -36,6 +41,16 @@ data class UpdateDocumentRequest(
     val category: String? = null,
     val allowedRoles: String? = null,
     val isActive: Boolean? = null
+)
+
+@Serializable
+data class CreateChatSessionRequest(
+    val title: String? = null
+)
+
+@Serializable
+data class RenameChatSessionRequest(
+    val title: String
 )
 
 @Serializable
@@ -74,6 +89,30 @@ fun Route.ragRoutes(
             call.respond(HttpStatusCode.OK, ragRepository.listChatSessions(userId))
         }
 
+        post("/sessions") {
+            val userId = call.request.queryParameters["userId"]?.trim()
+                ?.takeIf(String::isNotBlank)
+            if (userId == null) {
+                call.respond(HttpStatusCode.BadRequest, ApiErrorResponse("Thiếu userId hợp lệ."))
+                return@post
+            }
+            val request = call.receive<CreateChatSessionRequest>()
+            if (request.title != null &&
+                (request.title.isBlank() || request.title.trim().length > 80)
+            ) {
+                call.respond(
+                    HttpStatusCode.BadRequest,
+                    ApiErrorResponse("Tên phiên chat phải có từ 1 đến 80 ký tự.")
+                )
+                return@post
+            }
+            val role = call.request.queryParameters["role"] ?: "WAREHOUSE_STAFF"
+            call.respond(
+                HttpStatusCode.Created,
+                ragRepository.createChatSession(userId, role, request.title)
+            )
+        }
+
         get("/sessions/{id}") {
             val sessionId = call.parameters["id"]?.toLongOrNull()?.takeIf { it > 0 }
             val userId = call.request.queryParameters["userId"]?.trim()
@@ -88,6 +127,34 @@ fun Route.ragRoutes(
                 return@get
             }
             call.respond(HttpStatusCode.OK, history)
+        }
+
+        patch("/sessions/{id}") {
+            val sessionId = call.parameters["id"]?.toLongOrNull()?.takeIf { it > 0 }
+            val userId = call.request.queryParameters["userId"]?.trim()
+                ?.takeIf(String::isNotBlank)
+            if (sessionId == null || userId == null) {
+                call.respond(HttpStatusCode.BadRequest, ApiErrorResponse("Phiên chat không hợp lệ."))
+                return@patch
+            }
+            val request = call.receive<RenameChatSessionRequest>()
+            if (request.title.isBlank() || request.title.trim().length > 80) {
+                call.respond(
+                    HttpStatusCode.BadRequest,
+                    ApiErrorResponse("Tên phiên chat phải có từ 1 đến 80 ký tự.")
+                )
+                return@patch
+            }
+            val renamed = ragRepository.renameChatSession(
+                sessionId = sessionId.toString(),
+                userId = userId,
+                title = request.title
+            )
+            if (renamed == null) {
+                call.respond(HttpStatusCode.NotFound, ApiErrorResponse("Không tìm thấy phiên chat."))
+                return@patch
+            }
+            call.respond(HttpStatusCode.OK, renamed)
         }
 
         delete("/sessions") {
@@ -152,11 +219,7 @@ fun Route.ragRoutes(
                     titleOverride = upload.title,
                     displayFileName = upload.fileName
                 )
-                val statusCode = if (result.status == "FAILED") {
-                    HttpStatusCode.UnprocessableEntity
-                } else {
-                    HttpStatusCode.OK
-                }
+                val statusCode = ingestionStatusCode(result.errorCode, result.status)
                 call.respond(statusCode, result)
             } finally {
                 ragRepository.cleanupUnreferencedUpload(upload.file)
@@ -191,11 +254,7 @@ fun Route.ragRoutes(
                     displayFileName = upload.fileName,
                     replaceDocumentId = docId
                 )
-                val statusCode = if (result.status == "FAILED") {
-                    HttpStatusCode.UnprocessableEntity
-                } else {
-                    HttpStatusCode.OK
-                }
+                val statusCode = ingestionStatusCode(result.errorCode, result.status)
                 call.respond(statusCode, result)
             } finally {
                 ragRepository.cleanupUnreferencedUpload(upload.file)
@@ -274,18 +333,43 @@ fun Route.ragRoutes(
                 return@post
             }
 
-            val result = ragRepository.queryRag(
-                question = req.question,
-                role = req.role,
-                sessionId = req.sessionId,
-                topK = req.topK,
-                userId = req.userId?.takeIf { it.isNotBlank() } ?: "anonymous",
-                documentId = req.documentId
-            )
-            call.respond(HttpStatusCode.OK, result)
+            try {
+                val result = ragRepository.queryRag(
+                    question = req.question,
+                    role = req.role,
+                    sessionId = req.sessionId,
+                    topK = req.topK,
+                    userId = req.userId?.takeIf { it.isNotBlank() } ?: "anonymous",
+                    documentId = req.documentId
+                )
+                call.respond(HttpStatusCode.OK, result)
+            } catch (exception: GeminiTimeoutException) {
+                logger.warning("Gemini query timed out.")
+                call.respond(
+                    HttpStatusCode.GatewayTimeout,
+                    ApiErrorResponse("Dịch vụ Gemini không phản hồi đúng hạn. Vui lòng thử lại.")
+                )
+            } catch (exception: GeminiServiceException) {
+                logger.warning(
+                    "Gemini query failed (${exception.javaClass.simpleName})."
+                )
+                call.respond(
+                    HttpStatusCode.BadGateway,
+                    ApiErrorResponse("Dịch vụ Gemini hiện không thể xử lý yêu cầu. Vui lòng thử lại.")
+                )
+            }
         }
     }
 }
+
+private fun ingestionStatusCode(errorCode: String?, status: String): HttpStatusCode =
+    when {
+        status != "FAILED" -> HttpStatusCode.OK
+        errorCode == "GEMINI_TIMEOUT" -> HttpStatusCode.GatewayTimeout
+        errorCode == "EMBEDDING_FAILED" -> HttpStatusCode.BadGateway
+        errorCode == "INDEXING_FAILED" -> HttpStatusCode.InternalServerError
+        else -> HttpStatusCode.UnprocessableEntity
+    }
 
 private suspend fun io.ktor.server.application.ApplicationCall.receivePdfUpload(
     uploadDir: File,

@@ -1,6 +1,7 @@
 package com.smartinventory.rag.repository
 
 import com.smartinventory.rag.ingestion.PdfChunkerService
+import com.smartinventory.rag.db.ChunkFtsIndex
 import com.smartinventory.rag.llm.GeminiConfig
 import com.smartinventory.rag.llm.GeminiService
 import com.smartinventory.rag.llm.RetrievedChunk
@@ -102,8 +103,9 @@ class RagRepositoryTest {
                     )
                     """.trimIndent()
                 )
+            }
+            ChunkFtsIndex.initialize(connection)
         }
-    }
     }
 
     @AfterEach
@@ -136,6 +138,19 @@ class RagRepositoryTest {
                 }
                 statement.executeBatch()
             }
+            connection.createStatement().use { statement ->
+                statement.executeUpdate(
+                    """
+                    INSERT INTO knowledge_documents
+                        (doc_id, title, file_name, category, processing_status, is_active, allowed_roles)
+                    VALUES
+                        (5, 'Inactive', 'inactive.pdf', 'GUIDE', 'COMPLETED', 0,
+                            '["WAREHOUSE_STAFF"]'),
+                        (6, 'Failed', 'failed.pdf', 'GUIDE', 'FAILED', 1,
+                            '["WAREHOUSE_STAFF"]')
+                    """.trimIndent()
+                )
+            }
         }
 
         assertEquals(
@@ -143,11 +158,16 @@ class RagRepositoryTest {
             repository.listDocuments("WAREHOUSE_STAFF").map { it.fileName }.toSet()
         )
         assertEquals(
-            setOf("admin.pdf", "staff.pdf", "shared.pdf", "malformed.pdf"),
+            setOf(
+                "admin.pdf", "staff.pdf", "shared.pdf", "malformed.pdf",
+                "inactive.pdf", "failed.pdf"
+            ),
             repository.listDocuments("ADMIN").map { it.fileName }.toSet()
         )
         assertTrue(repository.listDocuments("WAREHOUSE_STAFF").none { it.fileName == "admin.pdf" })
         assertTrue(repository.listDocuments("WAREHOUSE_STAFF").none { it.fileName == "malformed.pdf" })
+        assertTrue(repository.listDocuments("WAREHOUSE_STAFF").none { it.fileName == "inactive.pdf" })
+        assertTrue(repository.listDocuments("WAREHOUSE_STAFF").none { it.fileName == "failed.pdf" })
     }
 
     @Test
@@ -159,7 +179,11 @@ class RagRepositoryTest {
                     (doc_id, title, file_name, category, processing_status, is_active, allowed_roles)
                 VALUES
                     (1, 'Admin', 'admin.pdf', 'GUIDE', 'COMPLETED', 1, '["ADMIN"]'),
-                    (2, 'Staff', 'staff.pdf', 'GUIDE', 'COMPLETED', 1, '["WAREHOUSE_STAFF"]')
+                    (2, 'Staff', 'staff.pdf', 'GUIDE', 'COMPLETED', 1, '["WAREHOUSE_STAFF"]'),
+                    (3, 'Inactive', 'inactive.pdf', 'GUIDE', 'COMPLETED', 0,
+                        '["WAREHOUSE_STAFF"]'),
+                    (4, 'Failed', 'failed.pdf', 'GUIDE', 'FAILED', 1,
+                        '["WAREHOUSE_STAFF"]')
                 """.trimIndent()
             ).executeUpdate()
         }
@@ -173,6 +197,130 @@ class RagRepositoryTest {
             "staff.pdf",
             repository.getDocumentDetail(2, includeChunks = false, role = "ADMIN")?.fileName
         )
+        assertNull(repository.getDocumentDetail(3, includeChunks = false, role = "WAREHOUSE_STAFF"))
+        assertNull(repository.getDocumentDetail(4, includeChunks = false, role = "WAREHOUSE_STAFF"))
+        assertEquals(
+            "inactive.pdf",
+            repository.getDocumentDetail(3, includeChunks = false, role = "ADMIN")?.fileName
+        )
+    }
+
+    @Test
+    fun `Vietnamese keyword search ignores accents and filters access activity and processing state`() {
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { statement ->
+                statement.executeUpdate(
+                    """
+                    INSERT INTO knowledge_documents
+                        (doc_id, title, file_name, category, processing_status, is_active, allowed_roles)
+                    VALUES
+                        (10, 'Nhân viên', 'staff.pdf', 'GUIDE', 'COMPLETED', 1, '["WAREHOUSE_STAFF"]'),
+                        (11, 'Quản trị', 'admin.pdf', 'GUIDE', 'COMPLETED', 1, '["ADMIN"]'),
+                        (12, 'Ngừng dùng', 'inactive.pdf', 'GUIDE', 'COMPLETED', 0, '["WAREHOUSE_STAFF"]'),
+                        (13, 'Đang xử lý', 'processing.pdf', 'GUIDE', 'PROCESSING', 1, '["WAREHOUSE_STAFF"]'),
+                        (14, 'Role sai', 'malformed-role.pdf', 'GUIDE', 'COMPLETED', 1,
+                            '["WAREHOUSE_STAFF","UNKNOWN"]')
+                    """.trimIndent()
+                )
+                statement.executeUpdate(
+                    """
+                    INSERT INTO document_chunks
+                        (chunk_id, doc_id, chunk_index, page_number, token_count, content)
+                    VALUES
+                        (100, 10, 0, 3, 10, 'Chính sách đổi trả hàng trong bảy ngày.'),
+                        (101, 11, 0, 2, 10, 'Chính sách đổi trả dành cho quản trị viên.'),
+                        (102, 12, 0, 1, 10, 'Chính sách đổi trả của tài liệu ngừng dùng.'),
+                        (103, 13, 0, 1, 10, 'Chính sách đổi trả đang xử lý.'),
+                        (104, 14, 0, 1, 10, 'Chính sách đổi trả có quyền không hợp lệ.')
+                    """.trimIndent()
+                )
+            }
+        }
+
+        val staffResults = repository.searchKeywordChunks(
+            question = "CHINH sach DOI TRA?",
+            role = "WAREHOUSE_STAFF",
+            limit = 10
+        )
+        val adminResults = repository.searchKeywordChunks(
+            question = "chính sách đổi trả",
+            role = "ADMIN",
+            limit = 10
+        )
+
+        assertEquals(listOf(100L), staffResults.map { it.chunkId })
+        assertEquals(setOf(100L, 101L, 104L), adminResults.map { it.chunkId }.toSet())
+        assertTrue(repository.searchKeywordChunks("!!!", "ADMIN", 10).isEmpty())
+    }
+
+    @Test
+    fun `Vietnamese evaluation fixtures meet MRR threshold and preserve citation metadata`() {
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { statement ->
+                statement.executeUpdate(
+                    """
+                    INSERT INTO knowledge_documents
+                        (doc_id, title, file_name, category, processing_status, is_active, allowed_roles)
+                    VALUES
+                        (21, 'Đổi trả', 'doi-tra.pdf', 'POLICY', 'COMPLETED', 1,
+                            '["ADMIN","WAREHOUSE_STAFF"]'),
+                        (22, 'Nhập kho', 'nhap-kho.pdf', 'GUIDE', 'COMPLETED', 1,
+                            '["ADMIN","WAREHOUSE_STAFF"]'),
+                        (23, 'Bảo quản', 'bao-quan.pdf', 'GUIDE', 'COMPLETED', 1,
+                            '["ADMIN","WAREHOUSE_STAFF"]')
+                    """.trimIndent()
+                )
+                statement.executeUpdate(
+                    """
+                    INSERT INTO document_chunks
+                        (chunk_id, doc_id, chunk_index, page_number, token_count, content)
+                    VALUES
+                        (201, 21, 0, 4, 20,
+                            'Khách hàng được đổi trả sản phẩm trong vòng bảy ngày kể từ ngày nhận.'),
+                        (202, 22, 0, 2, 20,
+                            'Nhân viên cần kiểm đếm số lượng và đối chiếu mã hàng khi nhập kho.'),
+                        (203, 23, 0, 7, 20,
+                            'Bảo quản hàng hóa ở nhiệt độ khô ráo, tránh ánh nắng trực tiếp.')
+                    """.trimIndent()
+                )
+            }
+        }
+
+        val evaluationCases = listOf(
+            "bao lâu đổi trả hàng" to 201L,
+            "kiểm đếm số lượng nhập kho" to 202L,
+            "nhiệt độ bảo quản hàng hóa" to 203L
+        )
+        val reciprocalRanks = evaluationCases.map { (question, expectedChunkId) ->
+            val ranked = repository.searchKeywordChunks(
+                question = question,
+                role = "WAREHOUSE_STAFF",
+                limit = 5
+            )
+            val rank = ranked.indexOfFirst { it.chunkId == expectedChunkId } + 1
+            if (rank == 0) 0.0 else 1.0 / rank
+        }
+
+        val meanReciprocalRank = reciprocalRanks.average()
+        assertTrue(
+            meanReciprocalRank >= 0.8,
+            "Vietnamese fixture MRR@5 was $meanReciprocalRank"
+        )
+
+        val noData = repository.searchKeywordChunks(
+            question = "tàu vũ trụ",
+            role = "WAREHOUSE_STAFF",
+            limit = 5
+        )
+        assertTrue(noData.isEmpty())
+
+        val ambiguous = repository.searchKeywordChunks(
+            question = "hàng",
+            role = "WAREHOUSE_STAFF",
+            limit = 5
+        )
+        assertEquals(3, ambiguous.size)
+        assertTrue(ambiguous.all { it.fileName.endsWith(".pdf") && it.pageNumber > 0 })
     }
 
     @Test
@@ -338,6 +486,58 @@ class RagRepositoryTest {
         assertEquals(listOf("USER", "ASSISTANT"), history?.messages?.map { it.sender })
         assertEquals("guide.pdf", history?.messages?.last()?.sources?.single()?.fileName)
         assertNull(repository.getChatSession(privateSessionId, "user-1"))
+    }
+
+    @Test
+    fun `chat sessions can be created empty and renamed only by their owner`() {
+        val created = repository.createChatSession("user-1", "WAREHOUSE_STAFF")
+
+        assertEquals("Phiên mới", created.title)
+        assertEquals(0, created.turnCount)
+        assertTrue(repository.getChatSession(created.sessionId, "user-1")?.messages.isNullOrEmpty())
+        assertNull(repository.renameChatSession(created.sessionId, "user-2", "Không thuộc quyền"))
+
+        val renamed = repository.renameChatSession(created.sessionId, "user-1", "Kiểm kê tháng 12")
+        assertEquals("Kiểm kê tháng 12", renamed?.title)
+
+        repository.saveChatTurn(
+            requestedSessionId = created.sessionId,
+            userId = "user-1",
+            role = "WAREHOUSE_STAFF",
+            question = "Làm sao kiểm kê hàng?",
+            answer = "Theo quy trình.",
+            sources = emptyList(),
+            createdAt = "2026-12-16T00:00:00Z"
+        )
+
+        assertEquals(
+            "Kiểm kê tháng 12",
+            repository.listChatSessions("user-1").single().title
+        )
+        assertEquals(
+            "Làm sao kiểm kê hàng?",
+            repository.getChatSession(created.sessionId, "user-1")?.messages?.first()?.content
+        )
+    }
+
+    @Test
+    fun `first question provides a title for a newly created default session`() {
+        val created = repository.createChatSession("user-1", "ADMIN")
+
+        repository.saveChatTurn(
+            requestedSessionId = created.sessionId,
+            userId = "user-1",
+            role = "ADMIN",
+            question = "Quy trình nhập hàng là gì?",
+            answer = "Theo tài liệu.",
+            sources = emptyList(),
+            createdAt = "2026-12-16T00:00:00Z"
+        )
+
+        assertEquals(
+            "Quy trình nhập hàng là gì?",
+            repository.listChatSessions("user-1").single().title
+        )
     }
 
     @Test

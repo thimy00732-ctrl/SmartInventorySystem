@@ -3,6 +3,8 @@ package com.sis.backend.rag.repository
 import com.sis.backend.exception.UpstreamUnavailableException
 import com.sis.backend.rag.dto.RagForwardQueryRequest
 import com.sis.backend.rag.dto.RagUpload
+import com.sis.backend.rag.dto.CreateRagChatSessionRequest
+import com.sis.backend.rag.dto.RenameRagChatSessionRequest
 import com.sis.backend.rag.dto.UpdateRagDocumentRequest
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpRequestTimeoutException
@@ -62,6 +64,31 @@ class RagProxyRepository(
     suspend fun getChatSession(sessionId: String, userId: String): RagProxyResponse = proxy {
         httpClient.get("$baseUrl/api/rag/sessions/$sessionId") {
             parameter("userId", userId)
+        }
+    }
+
+    suspend fun createChatSession(
+        request: CreateRagChatSessionRequest,
+        userId: String,
+        role: String
+    ): RagProxyResponse = proxy {
+        httpClient.post("$baseUrl/api/rag/sessions") {
+            parameter("userId", userId)
+            parameter("role", role)
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }
+    }
+
+    suspend fun renameChatSession(
+        sessionId: String,
+        userId: String,
+        request: RenameRagChatSessionRequest
+    ): RagProxyResponse = proxy {
+        httpClient.patch("$baseUrl/api/rag/sessions/$sessionId") {
+            parameter("userId", userId)
+            contentType(ContentType.Application.Json)
+            setBody(request)
         }
     }
 

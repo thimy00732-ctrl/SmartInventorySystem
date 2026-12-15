@@ -53,6 +53,7 @@ object SchemaInitializer {
                 """.trimIndent()
             )
             stmt.executeUpdate("CREATE INDEX IF NOT EXISTS idx_chunks_document ON document_chunks(doc_id);")
+            ChunkFtsIndex.initialize(conn)
 
             // 3. chat_sessions
             stmt.executeUpdate(

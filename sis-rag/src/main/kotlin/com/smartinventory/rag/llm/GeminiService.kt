@@ -3,6 +3,7 @@
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.cio.CIO
+import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.post
@@ -11,6 +12,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
+import kotlinx.coroutines.CancellationException
 import java.io.Closeable
 
 data class RetrievedChunk(
@@ -75,6 +77,17 @@ data class GeminiConfig(
     }
 }
 
+open class GeminiServiceException(
+    message: String,
+    cause: Throwable? = null
+) : RuntimeException(message, cause)
+
+class GeminiTimeoutException(cause: Throwable) :
+    GeminiServiceException("Gemini không phản hồi trong thời gian cho phép.", cause)
+
+class GeminiUpstreamException(message: String, cause: Throwable? = null) :
+    GeminiServiceException(message, cause)
+
 class GeminiService(
     private val config: GeminiConfig = GeminiConfig.fromEnv(),
     private val httpClient: HttpClient = defaultHttpClient()
@@ -105,24 +118,24 @@ class GeminiService(
         require(text.isNotBlank()) { "Nội dung cần tạo embedding không được rỗng" }
 
         val url = "${config.baseUrl}/${config.embeddingModel}:embedContent?key=${config.apiKey}"
-        val response: EmbedContentResponse = httpClient.post(url) {
-            contentType(ContentType.Application.Json)
-            setBody(
-                EmbedContentRequest(
-                    model = config.embeddingModel,
-                    content = GeminiContent(parts = listOf(GeminiPart(text = text))),
-                    taskType = taskType,
-                    outputDimensionality = config.embeddingDimension
-                )
+        val response = postForModel<EmbedContentRequest, EmbedContentResponse>(
+            url = url,
+            request = EmbedContentRequest(
+                model = config.embeddingModel,
+                content = GeminiContent(parts = listOf(GeminiPart(text = text))),
+                taskType = taskType,
+                outputDimensionality = config.embeddingDimension
             )
-        }.body()
+        )
 
         val values = response.embedding?.values
             ?.takeIf { it.isNotEmpty() }
-            ?: error("Gemini Embedding trả về vector rỗng")
+            ?: throw GeminiUpstreamException("Gemini Embedding trả về vector rỗng.")
 
-        require(values.size == config.embeddingDimension) {
-            "Số chiều embedding (${values.size}) không khớp cấu hình (${config.embeddingDimension})"
+        if (values.size != config.embeddingDimension) {
+            throw GeminiUpstreamException(
+                "Kích thước embedding từ Gemini không khớp cấu hình."
+            )
         }
 
         return values.toFloatArray()
@@ -175,26 +188,24 @@ class GeminiService(
         """.trimIndent()
 
         val url = "${config.baseUrl}/${config.chatModel}:generateContent?key=${config.apiKey}"
-        val response: GenerateContentResponse = httpClient.post(url) {
-            contentType(ContentType.Application.Json)
-            setBody(
-                GenerateContentRequest(
-                    systemInstruction = GeminiContent(
-                        parts = listOf(GeminiPart(text = systemPrompt))
-                    ),
-                    contents = listOf(
-                        GeminiContent(
-                            role = "user",
-                            parts = listOf(GeminiPart(text = userPrompt))
-                        )
-                    ),
-                    generationConfig = GenerationConfig(
-                        temperature = 0.2,
-                        maxOutputTokens = 1024
+        val response = postForModel<GenerateContentRequest, GenerateContentResponse>(
+            url = url,
+            request = GenerateContentRequest(
+                systemInstruction = GeminiContent(
+                    parts = listOf(GeminiPart(text = systemPrompt))
+                ),
+                contents = listOf(
+                    GeminiContent(
+                        role = "user",
+                        parts = listOf(GeminiPart(text = userPrompt))
                     )
+                ),
+                generationConfig = GenerationConfig(
+                    temperature = 0.2,
+                    maxOutputTokens = 1024
                 )
             )
-        }.body()
+        )
 
         val candidate = response.candidates.firstOrNull()
         val answerText = candidate
@@ -205,11 +216,41 @@ class GeminiService(
             ?.trim()
 
         if (answerText.isNullOrEmpty()) {
-            println("[GEMINI-CHAT] Empty answer. model=${config.chatModel}, finishReason=${candidate?.finishReason}, parts=${candidate?.content?.parts}")
-            return "Không nhận được nội dung phản hồi từ mô hình."
+            throw GeminiUpstreamException(
+                "Gemini không trả về nội dung câu trả lời."
+            )
         }
 
         return answerText
+    }
+
+    private suspend inline fun <reified Request : Any, reified Response : Any> postForModel(
+        url: String,
+        request: Request
+    ): Response {
+        try {
+            val response = httpClient.post(url) {
+                contentType(ContentType.Application.Json)
+                setBody(request)
+            }
+            if (response.status.value !in 200..299) {
+                throw GeminiUpstreamException(
+                    "Gemini API trả về trạng thái HTTP ${response.status.value}."
+                )
+            }
+            return response.body()
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (exception: HttpRequestTimeoutException) {
+            throw GeminiTimeoutException(exception)
+        } catch (exception: GeminiServiceException) {
+            throw exception
+        } catch (exception: Exception) {
+            throw GeminiUpstreamException(
+                "Không thể kết nối hoặc đọc phản hồi từ Gemini.",
+                exception
+            )
+        }
     }
 
     override fun close() {

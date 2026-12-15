@@ -32,6 +32,14 @@ data class RagChatSession(
     @SerializedName("updatedAt") val updatedAt: String
 )
 
+data class CreateRagChatSessionRequest(
+    @SerializedName("title") val title: String? = null
+)
+
+data class RenameRagChatSessionRequest(
+    @SerializedName("title") val title: String
+)
+
 data class RagChatMessage(
     @SerializedName("sender") val sender: String,
     @SerializedName("content") val content: String,

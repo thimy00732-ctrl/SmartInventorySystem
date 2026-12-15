@@ -32,6 +32,7 @@ data class AssistantUiState(
     val isDocumentsLoading: Boolean = false,
     val isHistoryLoading: Boolean = false,
     val isHistoryActionBusy: Boolean = false,
+    val isCreatingSession: Boolean = false,
     val isLoading: Boolean = false,
     val error: String? = null,
     val documentsError: String? = null,
@@ -94,7 +95,10 @@ class AssistantViewModel(
     }
 
     fun openChatSession(sessionId: String) {
-        if (_uiState.value.isHistoryLoading || _uiState.value.isLoading) return
+        if (_uiState.value.isHistoryLoading ||
+            _uiState.value.isLoading ||
+            _uiState.value.isCreatingSession
+        ) return
         viewModelScope.launch {
             _uiState.update { it.copy(isHistoryLoading = true, historyError = null) }
             try {
@@ -114,6 +118,40 @@ class AssistantViewModel(
                     it.copy(
                         isHistoryLoading = false,
                         historyError = exception.message ?: "Không thể mở phiên chat."
+                    )
+                }
+            }
+        }
+    }
+
+    fun renameChatSession(sessionId: String, title: String) {
+        val cleanTitle = title.trim()
+        if (_uiState.value.isHistoryActionBusy) return
+        if (cleanTitle.isEmpty() || cleanTitle.length > 80) {
+            _uiState.update {
+                it.copy(historyError = "Tên phiên chat phải có từ 1 đến 80 ký tự.")
+            }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isHistoryActionBusy = true, historyError = null) }
+            try {
+                val renamed = repository.renameChatSession(sessionId, cleanTitle)
+                _uiState.update { state ->
+                    state.copy(
+                        chatSessions = state.chatSessions.map {
+                            if (it.sessionId == renamed.sessionId) renamed else it
+                        },
+                        isHistoryActionBusy = false
+                    )
+                }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isHistoryActionBusy = false,
+                        historyError = exception.message ?: "Không thể đổi tên phiên chat."
                     )
                 }
             }
@@ -187,7 +225,10 @@ class AssistantViewModel(
 
     fun submitQuestion(question: String) {
         val cleanQuestion = question.trim()
-        if (cleanQuestion.isEmpty() || _uiState.value.isLoading) return
+        if (cleanQuestion.isEmpty() ||
+            _uiState.value.isLoading ||
+            _uiState.value.isCreatingSession
+        ) return
         val selectedDocumentId = _uiState.value.selectedDocumentId
         val sessionId = _uiState.value.sessionId
 
@@ -234,12 +275,30 @@ class AssistantViewModel(
     }
 
     fun startNewChat() {
-        _uiState.update {
-            if (it.isLoading) it else it.copy(
-                sessionId = null,
-                messages = emptyList(),
-                error = null
-            )
+        if (_uiState.value.isLoading || _uiState.value.isCreatingSession) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isCreatingSession = true, error = null) }
+            try {
+                val session = repository.createChatSession()
+                _uiState.update { state ->
+                    state.copy(
+                        sessionId = session.sessionId,
+                        messages = emptyList(),
+                        chatSessions = listOf(session) +
+                            state.chatSessions.filterNot { it.sessionId == session.sessionId },
+                        isCreatingSession = false
+                    )
+                }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isCreatingSession = false,
+                        error = exception.message ?: "Không thể tạo phiên chat mới."
+                    )
+                }
+            }
         }
     }
 

@@ -6,6 +6,8 @@ import com.sis.backend.exception.UnauthorizedException
 import com.sis.backend.rag.controller.RagController
 import com.sis.backend.rag.dto.RagQueryRequest
 import com.sis.backend.rag.dto.RagUpload
+import com.sis.backend.rag.dto.CreateRagChatSessionRequest
+import com.sis.backend.rag.dto.RenameRagChatSessionRequest
 import com.sis.backend.rag.dto.UpdateRagDocumentRequest
 import com.sis.backend.security.AuthContract
 import com.sis.backend.security.getUserId
@@ -40,6 +42,27 @@ fun Route.ragRoutes(controller: RagController) {
                 )
             }
 
+            post("/sessions") {
+                call.requireRagAccess(UserRole.ADMIN, UserRole.WAREHOUSE_STAFF)
+                val request = call.receive<CreateRagChatSessionRequest>()
+                if (request.title != null &&
+                    (request.title.isBlank() || request.title.trim().length > 80)
+                ) {
+                    call.respond(
+                        HttpStatusCode.BadRequest,
+                        mapOf("error" to "Tên phiên chat phải có từ 1 đến 80 ký tự.")
+                    )
+                    return@post
+                }
+                call.respondWithProxy(
+                    controller.createChatSession(
+                        request = request,
+                        userId = call.getUserId().toString(),
+                        role = call.getUserRole().name
+                    )
+                )
+            }
+
             get("/sessions/{id}") {
                 call.requireRagAccess(UserRole.ADMIN, UserRole.WAREHOUSE_STAFF)
                 val sessionId = call.parameters["id"]?.toLongOrNull()
@@ -54,6 +77,33 @@ fun Route.ragRoutes(controller: RagController) {
                     controller.getChatSession(
                         sessionId = sessionId.toString(),
                         userId = call.getUserId().toString()
+                    )
+                )
+            }
+
+            patch("/sessions/{id}") {
+                call.requireRagAccess(UserRole.ADMIN, UserRole.WAREHOUSE_STAFF)
+                val sessionId = call.parameters["id"]?.toLongOrNull()
+                if (sessionId == null || sessionId <= 0) {
+                    call.respond(
+                        HttpStatusCode.BadRequest,
+                        mapOf("error" to "ID phiên chat không hợp lệ.")
+                    )
+                    return@patch
+                }
+                val request = call.receive<RenameRagChatSessionRequest>()
+                if (request.title.isBlank() || request.title.trim().length > 80) {
+                    call.respond(
+                        HttpStatusCode.BadRequest,
+                        mapOf("error" to "Tên phiên chat phải có từ 1 đến 80 ký tự.")
+                    )
+                    return@patch
+                }
+                call.respondWithProxy(
+                    controller.renameChatSession(
+                        sessionId = sessionId.toString(),
+                        userId = call.getUserId().toString(),
+                        request = request
                     )
                 )
             }

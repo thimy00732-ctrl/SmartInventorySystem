@@ -26,6 +26,8 @@ import com.sis.android.data.model.RagQueryRequest
 import com.sis.android.data.model.RagQueryResponse
 import com.sis.android.data.model.RagChatSession
 import com.sis.android.data.model.RagChatSessionHistory
+import com.sis.android.data.model.CreateRagChatSessionRequest
+import com.sis.android.data.model.RenameRagChatSessionRequest
 import com.sis.android.data.model.UpdateRagDocumentRequest
 import retrofit2.http.*
 import retrofit2.Response
@@ -375,10 +377,21 @@ interface ApiService {
     @GET("api/rag/sessions")
     suspend fun getRagChatSessions(): Response<List<RagChatSession>>
 
+    @POST("api/rag/sessions")
+    suspend fun createRagChatSession(
+        @Body request: CreateRagChatSessionRequest
+    ): Response<RagChatSession>
+
     @GET("api/rag/sessions/{id}")
     suspend fun getRagChatSession(
         @Path("id") sessionId: String
     ): Response<RagChatSessionHistory>
+
+    @PATCH("api/rag/sessions/{id}")
+    suspend fun renameRagChatSession(
+        @Path("id") sessionId: String,
+        @Body request: RenameRagChatSessionRequest
+    ): Response<RagChatSession>
 
     @DELETE("api/rag/sessions/{id}")
     suspend fun deleteRagChatSession(

@@ -4,6 +4,8 @@ import com.sis.android.data.model.RagQueryRequest
 import com.sis.android.data.model.RagQueryResponse
 import com.sis.android.data.model.RagChatSession
 import com.sis.android.data.model.RagChatSessionHistory
+import com.sis.android.data.model.CreateRagChatSessionRequest
+import com.sis.android.data.model.RenameRagChatSessionRequest
 import com.sis.android.data.model.RagDocument
 import com.sis.android.data.model.RagDocumentDetail
 import com.sis.android.data.model.UpdateRagDocumentRequest
@@ -35,10 +37,25 @@ class RagRepository(
             "Không thể tải lịch sử trò chuyện."
         )
 
+    suspend fun createChatSession(title: String? = null): RagChatSession =
+        requireSuccessful(
+            apiService.createRagChatSession(CreateRagChatSessionRequest(title)),
+            "Không thể tạo phiên chat mới."
+        )
+
     suspend fun getChatSession(sessionId: String): RagChatSessionHistory =
         requireSuccessful(
             apiService.getRagChatSession(sessionId),
             "Không thể tải nội dung phiên chat."
+        )
+
+    suspend fun renameChatSession(sessionId: String, title: String): RagChatSession =
+        requireSuccessful(
+            apiService.renameRagChatSession(
+                sessionId,
+                RenameRagChatSessionRequest(title)
+            ),
+            "Không thể đổi tên phiên chat."
         )
 
     suspend fun deleteChatSession(sessionId: String) {
