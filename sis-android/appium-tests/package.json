@@ -1,0 +1,13 @@
+{
+  "name": "sis-android-appium-tests",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Appium end-to-end tests for the Smart Inventory Android app using Selenium WebDriver",
+  "scripts": {
+	"test": "node --test --test-reporter=spec",
+	"check": "node --check test/inventory.e2e.test.cjs"
+  },
+  "devDependencies": {
+	"selenium-webdriver": "^4.51.0"
+  }
+}

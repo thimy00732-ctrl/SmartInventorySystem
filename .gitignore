@@ -2,9 +2,10 @@
 # IDE
 .idea/
 
-# Gradle cache and build output
+# Gradle and Node dependency/build output
 .gradle/
 **/build/
+**/node_modules/
 
 # Secrets
 .env
