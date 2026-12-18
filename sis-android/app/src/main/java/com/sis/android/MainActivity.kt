@@ -26,6 +26,7 @@ import com.sis.android.ui.viewmodel.ProductViewModel
 import com.sis.android.ui.viewmodel.CategoryViewModel
 import com.sis.android.ui.viewmodel.SupplierViewModel
 import androidx.activity.enableEdgeToEdge
+import com.sis.android.ui.reports.ReportScreen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -85,8 +86,15 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onScanClick = {
                                     currentScreen = "SCANNER"
+                                },
+                                onReportClick = {
+                                    currentScreen = "REPORTS"
                                 }
                             )
+                        }
+
+                        "REPORTS" -> {
+                            ReportScreen(onBackClick = { currentScreen = "LIST" })
                         }
 
                         "FORM" -> {
