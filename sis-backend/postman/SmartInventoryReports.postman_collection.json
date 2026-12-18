@@ -1,0 +1,458 @@
+{
+  "info": {
+    "name": "Smart Inventory - Reports US-98 to US-111",
+    "description": "Postman regression tests for inventory reports. Set jwtToken to a valid ADMIN JWT for all requests (the stocktake report is ADMIN-only). Collection variables use IDs from a clean database seeded with database/02_seed_data.sql; update them if your IDs differ. Export requests intentionally omit page and size to exercise US-111.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{jwtToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "(function () {",
+          "    const requestName = pm.info.requestName;",
+          "    const rawUrl = pm.request.url.toString();",
+          "    const isExcel = rawUrl.includes('/export/excel');",
+          "    const isPdf = rawUrl.includes('/export/pdf');",
+          "    const expectedStatus = requestName.startsWith('Reject ') ? 400 : 200;",
+          "",
+          "    pm.test('HTTP status is ' + expectedStatus, function () {",
+          "        pm.expect(pm.response.code).to.eql(expectedStatus);",
+          "    });",
+          "",
+          "    if (expectedStatus === 400) {",
+          "        pm.test('Validation error returns a message', function () {",
+          "            const body = pm.response.json();",
+          "            pm.expect(body.message).to.be.a('string').and.not.empty;",
+          "        });",
+          "        return;",
+          "    }",
+          "",
+          "    if (isExcel || isPdf) {",
+          "        const contentType = pm.response.headers.get('Content-Type') || '';",
+          "        const disposition = pm.response.headers.get('Content-Disposition') || '';",
+          "        pm.test('Export has the expected content type', function () {",
+          "            pm.expect(contentType.toLowerCase()).to.include(isExcel",
+          "                ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'",
+          "                : 'application/pdf');",
+          "        });",
+          "        pm.test('Export is an attachment with the correct extension', function () {",
+          "            pm.expect(disposition).to.match(isExcel ? /attachment;.*\\.xlsx/i : /attachment;.*\\.pdf/i);",
+          "        });",
+          "        pm.test('Export request is not paginated (US-111)', function () {",
+          "            pm.expect(rawUrl).not.to.match(/[?&](page|size)=/i);",
+          "        });",
+          "        return;",
+          "    }",
+          "",
+          "    pm.test('Report returns a paginated JSON response', function () {",
+          "        pm.expect((pm.response.headers.get('Content-Type') || '').toLowerCase()).to.include('application/json');",
+          "        const body = pm.response.json();",
+          "        pm.expect(body.items).to.be.an('array');",
+          "        pm.expect(body.page).to.be.a('number');",
+          "        pm.expect(body.size).to.be.a('number');",
+          "        pm.expect(body.totalItems).to.be.a('number');",
+          "        pm.expect(body.totalPages).to.be.a('number');",
+          "        pm.expect(body.page).to.eql(Number(pm.variables.get('page')));",
+          "        pm.expect(body.size).to.eql(Number(pm.variables.get('size')));",
+          "    });",
+          "})();"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080", "type": "string" },
+    { "key": "jwtToken", "value": "", "type": "string" },
+    { "key": "warehouseId", "value": "1", "type": "string" },
+    { "key": "productId", "value": "1", "type": "string" },
+    { "key": "categoryId", "value": "1", "type": "string" },
+    { "key": "supplierId", "value": "1", "type": "string" },
+    { "key": "userId", "value": "1", "type": "string" },
+    { "key": "transactionId", "value": "1", "type": "string" },
+    { "key": "batchCode", "value": "LAP-LOT-001", "type": "string" },
+    { "key": "fromDate", "value": "2026-01-01", "type": "string" },
+    { "key": "toDate", "value": "2027-12-31", "type": "string" },
+    { "key": "expiryFrom", "value": "2026-01-01", "type": "string" },
+    { "key": "expiryTo", "value": "2027-12-31", "type": "string" },
+    { "key": "expiringDays", "value": "3650", "type": "string" },
+    { "key": "page", "value": "1", "type": "string" },
+    { "key": "size", "value": "10", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "Paginated reports",
+      "item": [
+        {
+          "name": "US-98 Inventory summary",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/reports/inventory-summary?fromDate={{fromDate}}&toDate={{toDate}}&page={{page}}&size={{size}}",
+            "description": "Checks the detailed opening/import/export/adjustment/closing stock report and time filtering."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const rows = pm.response.json().items;",
+                  "pm.test('Inventory rows expose balances and valuation', function () {",
+                  "    rows.forEach(function (row) {",
+                  "        ['sku', 'productName', 'warehouseName', 'batchCode', 'openingStock', 'totalImport', 'totalExport', 'adjustmentIn', 'adjustmentOut', 'closingStock', 'costPrice', 'inventoryValue'].forEach(function (key) {",
+                  "            pm.expect(row).to.have.property(key);",
+                  "        });",
+                  "        pm.expect(row.closingStock).to.eql(row.openingStock + row.totalImport - row.totalExport + row.adjustmentIn - row.adjustmentOut);",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "US-99 Import details",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/reports/imports?fromDate={{fromDate}}&toDate={{toDate}}&page={{page}}&size={{size}}",
+            "description": "Checks completed import transaction detail rows and the time filter."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const rows = pm.response.json().items;",
+                  "pm.test('Import rows expose supplier, batch, quantity and amount', function () {",
+                  "    rows.forEach(function (row) {",
+                  "        ['transactionId', 'completedAt', 'warehouseName', 'supplierId', 'sku', 'productName', 'batchCode', 'quantity', 'unitPrice', 'lineTotal'].forEach(function (key) {",
+                  "            pm.expect(row).to.have.property(key);",
+                  "        });",
+                  "        pm.expect(row.quantity).to.be.a('number');",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "US-100 Export details",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/reports/exports?fromDate={{fromDate}}&toDate={{toDate}}&page={{page}}&size={{size}}",
+            "description": "Checks completed export rows, including internal transfers represented as outgoing stock."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const rows = pm.response.json().items;",
+                  "pm.test('Export rows expose transaction subtype and amounts', function () {",
+                  "    rows.forEach(function (row) {",
+                  "        ['transactionId', 'completedAt', 'warehouseName', 'exportType', 'sku', 'productName', 'batchCode', 'quantity', 'unitPrice', 'lineTotal'].forEach(function (key) {",
+                  "            pm.expect(row).to.have.property(key);",
+                  "        });",
+                  "        pm.expect(row.quantity).to.be.a('number');",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "US-101 Inventory movements",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/reports/inventory-movements?fromDate={{fromDate}}&toDate={{toDate}}&transactionId={{transactionId}}&page={{page}}&size={{size}}",
+            "description": "Exercises time and transaction ID filters; update transactionId if the seeded transaction IDs differ."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const rows = pm.response.json().items;",
+                  "pm.test('Movement rows expose direction and net change', function () {",
+                  "    rows.forEach(function (row) {",
+                  "        ['transactionId', 'transactionType', 'completedAt', 'warehouseName', 'sku', 'quantityIn', 'quantityOut', 'netChange'].forEach(function (key) {",
+                  "            pm.expect(row).to.have.property(key);",
+                  "        });",
+                  "        pm.expect(row.netChange).to.eql(row.quantityIn - row.quantityOut);",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "US-102 Expiring inventory",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/reports/expiring-inventory?expiryFrom={{expiryFrom}}&expiringDays={{expiringDays}}&page={{page}}&size={{size}}",
+            "description": "Checks expiry-date filtering and the configurable expiring window."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const rows = pm.response.json().items;",
+                  "pm.test('Expiring rows expose batch, availability and remaining days', function () {",
+                  "    rows.forEach(function (row) {",
+                  "        ['warehouseName', 'sku', 'productName', 'batchCode', 'expiryDate', 'stockQuantity', 'reservedQuantity', 'availableQuantity', 'daysRemaining'].forEach(function (key) {",
+                  "            pm.expect(row).to.have.property(key);",
+                  "        });",
+                  "        pm.expect(row.stockQuantity).to.be.greaterThan(0);",
+                  "        pm.expect(row.daysRemaining).to.be.a('number');",
+                  "        pm.expect(row.daysRemaining).to.be.at.least(0);",
+                  "        pm.expect(row.daysRemaining).to.be.at.most(Number(pm.variables.get('expiringDays')));",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "US-103 Stocktake discrepancies (ADMIN)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/reports/stocktake-discrepancies?fromDate={{fromDate}}&toDate={{toDate}}&status=COMPLETED&page={{page}}&size={{size}}",
+            "description": "Requires an ADMIN JWT. adjustmentTransactionId may be null because the current schema has no stocktake-to-adjustment relationship."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const rows = pm.response.json().items;",
+                  "pm.test('Stocktake rows expose counted quantities and discrepancy', function () {",
+                  "    rows.forEach(function (row) {",
+                  "        ['transactionId', 'checkedAt', 'warehouseName', 'sku', 'batchCode', 'systemQuantity', 'actualQuantity', 'differenceQuantity', 'adjustmentTransactionId', 'status'].forEach(function (key) {",
+                  "            pm.expect(row).to.have.property(key);",
+                  "        });",
+                  "        if (row.systemQuantity !== null && row.actualQuantity !== null) {",
+                  "            pm.expect(row.differenceQuantity).to.eql(row.actualQuantity - row.systemQuantity);",
+                  "        }",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Filtering and validation",
+      "item": [
+        {
+          "name": "US-105 Multi-dimensional import filters",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/reports/imports?warehouseId={{warehouseId}}&productId={{productId}}&categoryId={{categoryId}}&supplierId={{supplierId}}&userId={{userId}}&batchCode={{batchCode}}&fromDate={{fromDate}}&toDate={{toDate}}&page={{page}}&size={{size}}",
+            "description": "Combines warehouse, product, category, supplier, user, batch and time filters. Set the ID variables to values that refer to the same seeded import."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('Combined filters retain requested pagination', function () {",
+                  "    pm.expect(body.page).to.eql(Number(pm.variables.get('page')));",
+                  "    pm.expect(body.size).to.eql(Number(pm.variables.get('size')));",
+                  "});",
+                  "pm.test('Returned imports match selected supplier and date range', function () {",
+                  "    const from = pm.variables.get('fromDate');",
+                  "    const to = pm.variables.get('toDate');",
+                  "    body.items.forEach(function (row) {",
+                  "        pm.expect(row.supplierId).to.eql(Number(pm.variables.get('supplierId')));",
+                  "        if (row.completedAt) {",
+                  "            const day = row.completedAt.slice(0, 10);",
+                  "            pm.expect(day >= from && day <= to).to.eql(true);",
+                  "        }",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "US-102 Explicit expiry date range",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/reports/expiring-inventory?expiryFrom={{expiryFrom}}&expiryTo={{expiryTo}}&page={{page}}&size={{size}}",
+            "description": "Exercises explicit lower and upper expiry-date bounds."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const rows = pm.response.json().items;",
+                  "const from = pm.variables.get('expiryFrom');",
+                  "const to = pm.variables.get('expiryTo');",
+                  "pm.test('Expiry rows fall inside the requested date range', function () {",
+                  "    rows.forEach(function (row) {",
+                  "        pm.expect(row.expiryDate >= from && row.expiryDate <= to).to.eql(true);",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject reversed date range",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/reports/imports?fromDate=2026-12-31&toDate=2026-12-01"
+          }
+        },
+        {
+          "name": "Reject non-numeric page",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/reports/imports?page=not-a-number"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Exports - Excel, PDF and unpaged data",
+      "description": "Each export is requested with report filters but without page/size. The collection-level tests check attachment headers, MIME type and absence of pagination parameters.",
+      "item": [
+        {
+          "name": "US-98 Inventory summary - Excel (US-106/111)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/reports/inventory-summary/export/excel?fromDate={{fromDate}}&toDate={{toDate}}"
+          }
+        },
+        {
+          "name": "US-98 Inventory summary - PDF (US-107/111)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/reports/inventory-summary/export/pdf?fromDate={{fromDate}}&toDate={{toDate}}"
+          }
+        },
+        {
+          "name": "US-99 Imports - Excel (US-106/111)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/reports/imports/export/excel?warehouseId={{warehouseId}}&supplierId={{supplierId}}&fromDate={{fromDate}}&toDate={{toDate}}"
+          }
+        },
+        {
+          "name": "US-99 Imports - PDF (US-107/111)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/reports/imports/export/pdf?warehouseId={{warehouseId}}&supplierId={{supplierId}}&fromDate={{fromDate}}&toDate={{toDate}}"
+          }
+        },
+        {
+          "name": "US-100 Exports - Excel (US-106/111)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/reports/exports/export/excel?warehouseId={{warehouseId}}&fromDate={{fromDate}}&toDate={{toDate}}"
+          }
+        },
+        {
+          "name": "US-100 Exports - PDF (US-107/111)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/reports/exports/export/pdf?warehouseId={{warehouseId}}&fromDate={{fromDate}}&toDate={{toDate}}"
+          }
+        },
+        {
+          "name": "US-101 Movements - Excel (US-106/111)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/reports/inventory-movements/export/excel?warehouseId={{warehouseId}}&fromDate={{fromDate}}&toDate={{toDate}}"
+          }
+        },
+        {
+          "name": "US-101 Movements - PDF (US-107/111)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/reports/inventory-movements/export/pdf?warehouseId={{warehouseId}}&fromDate={{fromDate}}&toDate={{toDate}}"
+          }
+        },
+        {
+          "name": "US-102 Expiring inventory - Excel (US-106/111)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/reports/expiring-inventory/export/excel?warehouseId={{warehouseId}}&expiryFrom={{expiryFrom}}&expiryTo={{expiryTo}}&expiringDays={{expiringDays}}"
+          }
+        },
+        {
+          "name": "US-102 Expiring inventory - PDF (US-107/111)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/reports/expiring-inventory/export/pdf?warehouseId={{warehouseId}}&expiryFrom={{expiryFrom}}&expiryTo={{expiryTo}}&expiringDays={{expiringDays}}"
+          }
+        },
+        {
+          "name": "US-103 Stocktake - Excel (ADMIN, US-106/111)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/reports/stocktake-discrepancies/export/excel?warehouseId={{warehouseId}}&fromDate={{fromDate}}&toDate={{toDate}}"
+          }
+        },
+        {
+          "name": "US-103 Stocktake - PDF (ADMIN, US-107/111)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/reports/stocktake-discrepancies/export/pdf?warehouseId={{warehouseId}}&fromDate={{fromDate}}&toDate={{toDate}}"
+          }
+        }
+      ]
+    }
+  ]
+}
