@@ -302,7 +302,7 @@ fun MainScreen(
                         // Parse screen name from route: inventory/list, receipts/import, etc.
                         val screenName = when {
                             currentScreen.startsWith("inventory/") -> currentScreen.removePrefix("inventory/")
-                            else -> "transactions"
+                            else -> currentScreen.removePrefix("receipts/")
                         }
                         
                         // Map user role to InventoryUserRole

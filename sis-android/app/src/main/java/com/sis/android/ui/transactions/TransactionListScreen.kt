@@ -52,8 +52,8 @@ fun TransactionListScreen(
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             AppHeader(
-                title = "Phiếu nhập/xuất kho",
-                subtitle = "Quản lý phiếu nhập kho và lịch sử biến động",
+            title = "Lịch sử biến động",
+            subtitle = "Tra cứu thay đổi tồn kho theo từng phiếu",
                 onMenu = onMenuClick,
                 actions = {
                     IconButton(onClick = onOpenCreate) {

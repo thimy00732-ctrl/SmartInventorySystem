@@ -701,15 +701,6 @@ private fun buildNavigationItems(currentUser: User?): List<NavigationItem> {
                     route = "stock-take"
                 ))
                 
-                // UC65: Điều chỉnh tồn kho - CHỈ ADMIN
-                if (isAdmin) {
-                    add(NavigationChild(
-                        id = "inventory_adjustment",
-                        title = "Điều chỉnh tồn kho",
-                        route = "inventory/adjustment"
-                    ))
-                }
-                
                 // Lịch sử phiếu - Cả hai role
                 add(NavigationChild(
                     id = "receipt_history",
