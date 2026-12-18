@@ -44,9 +44,21 @@ import com.sis.android.data.model.StocktakeScanResponse
 import com.sis.android.data.model.StocktakeItem
 import com.sis.android.data.model.TransactionPrintData
 import com.sis.android.data.model.report.*
+import com.sis.android.data.model.DashboardResponse
+import com.sis.android.data.model.RagDocument
+import com.sis.android.data.model.RagDocumentDetail
+import com.sis.android.data.model.RagQueryRequest
+import com.sis.android.data.model.RagQueryResponse
+import com.sis.android.data.model.RagChatSession
+import com.sis.android.data.model.RagChatSessionHistory
+import com.sis.android.data.model.CreateRagChatSessionRequest
+import com.sis.android.data.model.RenameRagChatSessionRequest
+import com.sis.android.data.model.UpdateRagDocumentRequest
 import retrofit2.http.*
 import retrofit2.Response
 import okhttp3.ResponseBody
+import okhttp3.MultipartBody
+import okhttp3.RequestBody
 
 // ─── Auth DTOs ─────────────────────────────────────────────────────────────────
 
@@ -119,6 +131,16 @@ data class ChangePasswordRequest(
 // ─── API Interface ─────────────────────────────────────────────────────────────
 
 interface ApiService {
+
+    // ========== DASHBOARD (US-89-97) ==========
+
+    @GET("api/dashboard")
+    suspend fun getDashboard(
+        @Query("warehouseId") warehouseId: Long? = null,
+        @Query("categoryId") categoryId: Long? = null,
+        @Query("fromDate") fromDate: String? = null,
+        @Query("toDate") toDate: String? = null
+    ): DashboardResponse
 
     // ========== AUTH & USER MANAGEMENT ==========
     
@@ -652,4 +674,74 @@ interface ApiService {
 
     @GET("api/warehouses")
     suspend fun getWarehouses(): List<com.sis.android.data.model.WarehouseOption>
+    // ========== RAG ASSISTANT ==========
+
+    @GET("api/rag/documents")
+    suspend fun getRagDocuments(): Response<List<RagDocument>>
+
+    @GET("api/rag/documents/{id}")
+    suspend fun getRagDocument(
+        @Path("id") documentId: Long
+    ): Response<RagDocumentDetail>
+
+    @POST("api/rag/query")
+    suspend fun queryRag(@Body request: RagQueryRequest): Response<RagQueryResponse>
+
+    @GET("api/rag/sessions")
+    suspend fun getRagChatSessions(): Response<List<RagChatSession>>
+
+    @POST("api/rag/sessions")
+    suspend fun createRagChatSession(
+        @Body request: CreateRagChatSessionRequest
+    ): Response<RagChatSession>
+
+    @GET("api/rag/sessions/{id}")
+    suspend fun getRagChatSession(
+        @Path("id") sessionId: String
+    ): Response<RagChatSessionHistory>
+
+    @PATCH("api/rag/sessions/{id}")
+    suspend fun renameRagChatSession(
+        @Path("id") sessionId: String,
+        @Body request: RenameRagChatSessionRequest
+    ): Response<RagChatSession>
+
+    @DELETE("api/rag/sessions/{id}")
+    suspend fun deleteRagChatSession(
+        @Path("id") sessionId: String
+    ): Response<Map<String, Boolean>>
+
+    @DELETE("api/rag/sessions")
+    suspend fun deleteAllRagChatSessions(): Response<Map<String, Int>>
+
+    @Multipart
+    @POST("api/rag/documents/upload")
+    suspend fun uploadRagDocument(
+        @Part file: MultipartBody.Part,
+        @Part("allowedRoles") allowedRoles: RequestBody,
+        @Part("category") category: RequestBody,
+        @Part("title") title: RequestBody
+    ): Response<Map<String, Any>>
+
+    @Multipart
+    @PUT("api/rag/documents/{id}/content")
+    suspend fun replaceRagDocumentContent(
+        @Path("id") documentId: Long,
+        @Part file: MultipartBody.Part,
+        @Part("allowedRoles") allowedRoles: RequestBody,
+        @Part("category") category: RequestBody,
+        @Part("title") title: RequestBody
+    ): Response<Map<String, Any>>
+
+    @PATCH("api/rag/documents/{id}")
+    suspend fun updateRagDocument(
+        @Path("id") documentId: Long,
+        @Body request: UpdateRagDocumentRequest
+    ): Response<Map<String, Any>>
+
+    @DELETE("api/rag/documents/{id}")
+    suspend fun deleteRagDocument(
+        @Path("id") documentId: Long,
+        @Query("hard") hardDelete: Boolean = false
+    ): Response<Map<String, String>>
 }

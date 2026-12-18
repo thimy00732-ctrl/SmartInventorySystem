@@ -722,26 +722,33 @@ private fun buildNavigationItems(currentUser: User?): List<NavigationItem> {
             id = "advanced",
             title = "Tính năng nâng cao",
             icon = Icons.Default.AutoAwesome,
-            children = listOf(
+            children = buildList {
                 // UC68-UC72: Quét mã vạch
-                NavigationChild(
+                add(NavigationChild(
                     id = "barcode_scan",
                     title = "Quét mã vạch / QR",
                     route = "barcode/scan"
-                ),
+                ))
                 // UC73-UC80: Quản lý lô hàng
-                NavigationChild(
+                add(NavigationChild(
                     id = "batch_management",
                     title = "Quản lý lô hàng",
                     route = "batches"
-                ),
+                ))
                 // UC81-UC88: Trợ lý AI
-                NavigationChild(
+                add(NavigationChild(
                     id = "ai_assistant",
                     title = "Trợ lý AI",
                     route = "assistant"
-                )
-            )
+                ))
+                if (isAdmin) {
+                    add(NavigationChild(
+                        id = "ai_documents",
+                        title = "Quản lý tài liệu AI",
+                        route = "assistant/documents"
+                    ))
+                }
+            }
         ),
         
         // 7. Báo cáo & Thống kê

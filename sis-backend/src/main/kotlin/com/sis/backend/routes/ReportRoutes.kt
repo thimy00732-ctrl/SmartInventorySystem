@@ -14,9 +14,9 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.route
 import io.ktor.server.auth.authenticate
-import io.ktor.server.auth.principal
 import com.sis.backend.security.AuthContract
-import com.sis.backend.security.JwtPrincipal
+import com.sis.backend.security.getUserRole
+import com.sis.backend.entity.UserRole
 
 fun Route.reportRoutes(reportService: ReportService, exportService: ReportExportService) {
     authenticate(AuthContract.PROVIDER) {
@@ -52,8 +52,8 @@ fun Route.reportRoutes(reportService: ReportService, exportService: ReportExport
             call.respond(reportService.expiring(filter, page, size))
         }
         get("/stocktake-discrepancies") {
-            val role = call.principal<JwtPrincipal>()?.role
-            if (role != "ADMIN") {
+            val role = call.getUserRole()
+            if (role != UserRole.ADMIN) {
                 call.respond(HttpStatusCode.Forbidden, mapOf("message" to "Chỉ ADMIN được truy cập báo cáo kiểm kê."))
                 return@get
             }
@@ -69,8 +69,8 @@ fun Route.reportRoutes(reportService: ReportService, exportService: ReportExport
                 call.respond(HttpStatusCode.BadRequest, mapOf("message" to "Loại báo cáo không hợp lệ."))
                 return@get
             }
-            val role = call.principal<JwtPrincipal>()?.role
-            if (reportType == "stocktake-discrepancies" && role != "ADMIN") {
+            val role = call.getUserRole()
+            if (reportType == "stocktake-discrepancies" && role != UserRole.ADMIN) {
                 call.respond(HttpStatusCode.Forbidden, mapOf("message" to "Chỉ ADMIN được xuất báo cáo kiểm kê."))
                 return@get
             }
@@ -89,8 +89,8 @@ fun Route.reportRoutes(reportService: ReportService, exportService: ReportExport
                 call.respond(HttpStatusCode.BadRequest, mapOf("message" to "Loại báo cáo không hợp lệ."))
                 return@get
             }
-            val role = call.principal<JwtPrincipal>()?.role
-            if (reportType == "stocktake-discrepancies" && role != "ADMIN") {
+            val role = call.getUserRole()
+            if (reportType == "stocktake-discrepancies" && role != UserRole.ADMIN) {
                 call.respond(HttpStatusCode.Forbidden, mapOf("message" to "Chỉ ADMIN được xuất báo cáo kiểm kê."))
                 return@get
             }

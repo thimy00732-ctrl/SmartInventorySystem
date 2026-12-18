@@ -5,6 +5,7 @@ import com.sis.backend.config.DatabaseConfig
 import com.sis.backend.config.configureStatusPages
 import com.sis.backend.controller.AlertController
 import com.sis.backend.controller.CategoryController
+import com.sis.backend.controller.DashboardController
 import com.sis.backend.controller.InventoryController
 import com.sis.backend.controller.ProductController
 import com.sis.backend.controller.StockLedgerController
@@ -15,6 +16,7 @@ import com.sis.backend.controller.TransactionController
 import com.sis.backend.controller.ValuationController
 import com.sis.backend.repository.AlertRepository
 import com.sis.backend.repository.CategoryRepository
+import com.sis.backend.repository.DashboardRepository
 import com.sis.backend.repository.InventoryRepository
 import com.sis.backend.repository.ProductRepository
 import com.sis.backend.repository.StockLedgerRepository
@@ -24,9 +26,14 @@ import com.sis.backend.repository.ThresholdRepository
 import com.sis.backend.repository.TransactionRepository
 import com.sis.backend.repository.ValuationRepository
 import com.sis.backend.repository.WarehouseRepository
+import com.sis.backend.rag.controller.RagController
+import com.sis.backend.rag.repository.RagProxyRepository
+import com.sis.backend.rag.routes.ragRoutes
+import com.sis.backend.rag.service.RagProxyService
 import com.sis.backend.routes.alertRoutes
 import com.sis.backend.routes.authRoutes
 import com.sis.backend.routes.categoryRoutes
+import com.sis.backend.routes.dashboardRoutes
 import com.sis.backend.routes.inventoryRoutes
 import com.sis.backend.routes.productRoutes
 import com.sis.backend.routes.reportRoutes
@@ -39,6 +46,7 @@ import com.sis.backend.routes.valuationRoutes
 import com.sis.backend.security.configureAuthentication
 import com.sis.backend.service.AlertService
 import com.sis.backend.service.CategoryService
+import com.sis.backend.service.DashboardService
 import com.sis.backend.service.InventoryService
 import com.sis.backend.service.ProductService
 import com.sis.backend.repository.ReportRepository
@@ -50,6 +58,10 @@ import com.sis.backend.service.StocktakeService
 import com.sis.backend.service.ThresholdService
 import com.sis.backend.service.TransactionService
 import com.sis.backend.service.ValuationService
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.cio.CIO
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation as ClientContentNegotiation
 import io.ktor.serialization.kotlinx.json.*
 import io.ktor.server.application.*
 import io.ktor.server.engine.*
@@ -87,6 +99,20 @@ fun Application.module() {
                 ignoreUnknownKeys = true
             }
         )
+    }
+
+    val ragHttpClient = HttpClient(CIO) {
+        install(ClientContentNegotiation) {
+            json(Json { ignoreUnknownKeys = true })
+        }
+        install(HttpTimeout) {
+            connectTimeoutMillis = 10_000
+            requestTimeoutMillis = 120_000
+            socketTimeoutMillis = 120_000
+        }
+    }
+    monitor.subscribe(ApplicationStopped) {
+        ragHttpClient.close()
     }
 
     // Khởi tạo kết nối database
@@ -132,6 +158,15 @@ fun Application.module() {
 
         // Authentication & Authorization Routes (UC01-UC07)
         authRoutes(dataSource)
+
+        dashboardRoutes(
+            DashboardController(
+                DashboardService(
+                    DashboardRepository(dataSource),
+                    nearExpiryDays = environment.config.property("inventory.nearExpiryDays").getString().toInt()
+                )
+            )
+        )
 
         // Category CRUD Routes
         categoryRoutes(
@@ -232,6 +267,17 @@ fun Application.module() {
         reportRoutes(
             ReportService(ReportRepository(dataSource)),
             ReportExportService()
+        )
+
+        ragRoutes(
+            RagController(
+                RagProxyService(
+                    RagProxyRepository(
+                        httpClient = ragHttpClient,
+                        baseUrl = System.getenv("RAG_BASE_URL") ?: "http://127.0.0.1:8081"
+                    )
+                )
+            )
         )
     }
 }

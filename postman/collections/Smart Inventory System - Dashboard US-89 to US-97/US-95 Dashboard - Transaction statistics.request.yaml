@@ -1,0 +1,24 @@
+$kind: http-request
+url: "{{baseUrl}}/api/dashboard?fromDate={{fromDate}}&toDate={{toDate}}"
+method: GET
+queryParams:
+  fromDate: "{{fromDate}}"
+  toDate: "{{toDate}}"
+auth:
+  type: bearer
+  credentials:
+    token: "{{adminToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      pm.test("US-95 transaction statistics have valid counts and quantities", () => {
+        const stats = pm.response.json().transactionStatistics;
+        pm.expect(stats).to.be.an("object");
+        for (const field of ["importSlipCount", "importQuantity", "exportSlipCount", "exportQuantity"]) {
+          pm.expect(stats[field], field).to.be.a("number");
+          pm.expect(stats[field], field).to.be.at.least(0);
+        }
+      });
+    language: text/javascript
+order: 3000

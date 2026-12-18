@@ -6,10 +6,9 @@ package com.sis.backend.security
  * Người làm JWT cần cài đặt provider với ĐÚNG các giá trị này:
  * - Provider name: AuthContract.PROVIDER
  * - Claim role: AuthContract.ROLE_CLAIM
- * - Claim user ID: AuthContract.USER_ID_CLAIM
+ * - User ID: JWT subject (`sub`), with USER_ID_CLAIM as a legacy fallback
  * 
- * KHÔNG thay đổi các hằng số này khi cài JWT thật.
- * KHÔNG cần sửa RoleAuthorization hay route khi JWT được tích hợp.
+ * Provider và claim names phải khớp với AuthenticationPlugin và JwtService.
  */
 object AuthContract {
     /**
@@ -22,7 +21,7 @@ object AuthContract {
      *         realm = "Smart Inventory System"
      *         verifier(JWTVerifier)
      *         validate { credential ->
-     *             val userId = credential.payload.getClaim(AuthContract.USER_ID_CLAIM).asLong()
+     *             val userId = credential.payload.subject?.toLongOrNull()
      *             val role = credential.payload.getClaim(AuthContract.ROLE_CLAIM).asString()
      *             
      *             if (userId != null && role != null) {
@@ -47,7 +46,7 @@ object AuthContract {
     /**
      * Tên claim chứa user ID trong JWT payload.
      * 
-     * Giá trị: Long (ID người dùng trong bảng users).
+     * Claim tương thích ngược; JwtService hiện ghi user ID vào `sub`.
      */
     const val USER_ID_CLAIM = "userId"
 }

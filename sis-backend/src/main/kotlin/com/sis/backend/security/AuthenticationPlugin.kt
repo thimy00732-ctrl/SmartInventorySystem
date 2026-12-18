@@ -17,12 +17,6 @@ import io.ktor.server.response.*
  * - Trả về 401 nếu token không hợp lệ hoặc hết hạn
  */
 
-data class JwtPrincipal(
-    val userId: Int,
-    val email: String,
-    val role: String
-) : Principal
-
 fun Application.configureAuthentication() {
     // Phải match với JwtService config
     val jwtSecret = System.getenv("JWT_SECRET_KEY") 
@@ -53,7 +47,7 @@ fun Application.configureAuthentication() {
                 
                 // Kiểm tra các claims có đầy đủ không
                 if (userId != null && email != null && role != null) {
-                    JwtPrincipal(userId, email, role)
+                    JWTPrincipal(credential.payload)
                 } else {
                     null
                 }
@@ -72,15 +66,15 @@ fun Application.configureAuthentication() {
 /**
  * Extension function để lấy principal từ call
  */
-fun ApplicationCall.getPrincipal(): JwtPrincipal? {
-    return principal<JwtPrincipal>()
+fun ApplicationCall.getPrincipal(): JWTPrincipal? {
+    return principal<JWTPrincipal>()
 }
 
 /**
  * Extension function để lấy email từ principal
  */
 fun ApplicationCall.getUserEmail(): String {
-    return getPrincipal()?.email 
+    return getPrincipal()?.payload?.getClaim("email")?.asString()
         ?: throw IllegalStateException("Email not found in principal")
 }
 
@@ -89,7 +83,7 @@ fun ApplicationCall.getUserEmail(): String {
  */
 fun ApplicationCall.isAdmin(): Boolean {
     val principal = getPrincipal()
-    return principal?.role == "ADMIN"
+    return principal?.payload?.getClaim("role")?.asString() == "ADMIN"
 }
 
 /**
@@ -97,5 +91,5 @@ fun ApplicationCall.isAdmin(): Boolean {
  */
 fun ApplicationCall.isStaff(): Boolean {
     val principal = getPrincipal()
-    return principal?.role == "WAREHOUSE_STAFF"
+    return principal?.payload?.getClaim("role")?.asString() == "WAREHOUSE_STAFF"
 }

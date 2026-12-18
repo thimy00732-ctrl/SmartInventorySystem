@@ -1,0 +1,120 @@
+{
+  "info": {
+    "_postman_id": "7b7c5d46-d75d-4c3d-a3ca-fd7c6bc50e39",
+    "name": "Smart Inventory System - US-91 Inventory Value",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "fromDate", "value": "2026-11-12" },
+    { "key": "toDate", "value": "2026-12-11" },
+    { "key": "warehouseId", "value": "1" },
+    { "key": "categoryId", "value": "1" }
+  ],
+  "item": [
+    {
+      "name": "US-91 Inventory value - ADMIN Dashboard",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/dashboard?warehouseId={{warehouseId}}&categoryId={{categoryId}}&fromDate={{fromDate}}&toDate={{toDate}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "dashboard"],
+          "query": [
+            { "key": "warehouseId", "value": "{{warehouseId}}" },
+            { "key": "categoryId", "value": "{{categoryId}}" },
+            { "key": "fromDate", "value": "{{fromDate}}" },
+            { "key": "toDate", "value": "{{toDate}}" }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"ADMIN receives inventory value\", () => {",
+              "  const body = pm.response.json();",
+              "  pm.expect(body).to.have.property(\"inventoryValue\");",
+              "  pm.expect(body.inventoryValue.totalValue).to.be.a(\"string\");",
+              "  pm.expect(Number(body.inventoryValue.totalValue)).to.be.a(\"number\").and.to.be.finite;",
+              "  pm.expect(body.inventoryValue.totalQuantity).to.be.a(\"number\");",
+              "  pm.expect(body.inventoryValue.productCount).to.be.a(\"number\");",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "US-91 Inventory value hidden - STAFF Dashboard",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [{ "key": "token", "value": "{{staffToken}}", "type": "string" }]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/dashboard?warehouseId={{warehouseId}}&categoryId={{categoryId}}&fromDate={{fromDate}}&toDate={{toDate}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "dashboard"],
+          "query": [
+            { "key": "warehouseId", "value": "{{warehouseId}}" },
+            { "key": "categoryId", "value": "{{categoryId}}" },
+            { "key": "fromDate", "value": "{{fromDate}}" },
+            { "key": "toDate", "value": "{{toDate}}" }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"STAFF cannot receive inventory value\", () => {",
+              "  pm.expect(pm.response.json()).not.to.have.property(\"inventoryValue\");",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "US-91 Dedicated valuation API - STAFF forbidden",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [{ "key": "token", "value": "{{staffToken}}", "type": "string" }]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/inventory/valuation",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "inventory", "valuation"]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

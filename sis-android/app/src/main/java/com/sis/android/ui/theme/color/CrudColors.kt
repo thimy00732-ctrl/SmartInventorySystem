@@ -11,6 +11,7 @@ object CrudColors {
     val HeaderEnd = Color(0xFF4A7A2E)
 
     val Primary = Color(0xFF2D5A00)
+    val PrimaryContainer = Color(0xFFE3EDD5)
     val StatStart = Color(0xFF1B4332)
 
     val LightGreenBg = Color(0xFFF6F7FB)

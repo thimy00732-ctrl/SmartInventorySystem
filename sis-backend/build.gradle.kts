@@ -25,6 +25,9 @@ dependencies {
     implementation("io.ktor:ktor-server-cors-jvm:3.3.1")
     implementation("io.ktor:ktor-server-auth-jvm:3.3.1")
     implementation("io.ktor:ktor-server-auth-jwt-jvm:3.3.1")
+    implementation("io.ktor:ktor-client-cio-jvm:3.3.1")
+    implementation("io.ktor:ktor-client-content-negotiation-jvm:3.3.1")
+    implementation("io.ktor:ktor-serialization-kotlinx-json-jvm:3.3.1")
 
     // Report export
     implementation("org.apache.poi:poi-ooxml:5.2.5")
@@ -48,6 +51,7 @@ dependencies {
     // Testing
     testImplementation(kotlin("test"))
     testImplementation("io.ktor:ktor-server-test-host-jvm:3.3.1")
+    testImplementation("io.ktor:ktor-client-mock-jvm:3.3.1")
     testImplementation("io.mockk:mockk:1.14.5")
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
     testImplementation("com.auth0:java-jwt:4.4.0")

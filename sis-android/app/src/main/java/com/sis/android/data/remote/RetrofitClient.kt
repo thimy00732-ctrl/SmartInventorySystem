@@ -114,7 +114,7 @@ object RetrofitClient {
         .addInterceptor(loggingInterceptor)   // Log request/response
         .authenticator(TokenAuthenticator())
         .connectTimeout(30, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
+        .readTimeout(150, TimeUnit.SECONDS)
         .writeTimeout(30, TimeUnit.SECONDS)
         .build()
 

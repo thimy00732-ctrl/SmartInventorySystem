@@ -5,9 +5,10 @@ import com.sis.backend.dto.AddStocktakeItemRequest
 import com.sis.backend.dto.CreateStocktakeRequest
 import com.sis.backend.dto.RecordStocktakeCountRequest
 import com.sis.backend.dto.RejectStocktakeRequest
-import com.sis.backend.exception.UnauthorizedException
+import com.sis.backend.entity.UserRole
 import com.sis.backend.security.RolePolicy
-import com.sis.backend.security.getPrincipal
+import com.sis.backend.security.getUserId
+import com.sis.backend.security.getUserRole
 import com.sis.backend.security.requireRole
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.request.receive
@@ -146,10 +147,7 @@ private fun io.ktor.server.application.ApplicationCall.stocktakeId(): Long =
         ?: throw IllegalArgumentException("Mã phiếu kiểm kê không hợp lệ.")
 
 private fun io.ktor.server.application.ApplicationCall.stocktakeUserId(): Long =
-    stocktakePrincipal().userId.toLong()
+    getUserId()
 
 private fun io.ktor.server.application.ApplicationCall.isStocktakeAdmin(): Boolean =
-    stocktakePrincipal().role == "ADMIN"
-
-private fun io.ktor.server.application.ApplicationCall.stocktakePrincipal() =
-    getPrincipal() ?: throw UnauthorizedException()
+    getUserRole() == UserRole.ADMIN

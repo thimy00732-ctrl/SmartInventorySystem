@@ -15,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -27,6 +28,7 @@ import com.sis.android.data.remote.RetrofitClient
 import com.sis.android.di.AppModule
 import com.sis.android.ui.inventory.InventoryModuleHost
 import com.sis.android.ui.stocktake.StocktakeModuleHost
+import com.sis.android.ui.dashboard.DashboardScreen
 import com.sis.android.ui.products.BarcodeScannerScreen
 import com.sis.android.ui.products.ProductDetailScreen
 import com.sis.android.ui.products.ProductFormScreen
@@ -44,6 +46,8 @@ import com.sis.android.ui.staffmanagement.StaffManagementFormScreen
 import com.sis.android.ui.staffmanagement.StaffManagementListScreen
 import com.sis.android.ui.staffmanagement.StaffManagementViewModel
 import com.sis.android.ui.reports.ReportScreen
+import com.sis.android.ui.assistant.AssistantScreen
+import com.sis.android.ui.assistant.RagDocumentsScreen
 import com.sis.android.ui.theme.SISTheme
 import com.sis.android.ui.viewmodel.ProductViewModel
 import com.sis.android.ui.viewmodel.CategoryViewModel
@@ -168,6 +172,7 @@ fun MainScreen(
             if (drawerState.isClosed) drawerState.open() else drawerState.close()
         }
     }
+    val context = LocalContext.current
 
     // ViewModels
     val productViewModel: ProductViewModel = viewModel<ProductViewModel>()
@@ -192,7 +197,8 @@ fun MainScreen(
         enabled = !drawerState.isOpen && currentScreen in setOf(
             "STAFF_DETAIL",
             "STAFF_FORM_ADD",
-            "STAFF_FORM_EDIT"
+            "STAFF_FORM_EDIT",
+            "assistant/documents"
         )
     ) {
         when (currentScreen) {
@@ -208,6 +214,7 @@ fun MainScreen(
                 showEditStaffForm = false
                 currentScreen = "STAFF_DETAIL"
             }
+            "assistant/documents" -> currentScreen = "assistant"
         }
     }
 
@@ -244,36 +251,39 @@ fun MainScreen(
             Scaffold(
                 containerColor = Color.White,
                 bottomBar = {
-                    NavigationBar(
-                        containerColor = Color.White,
-                        contentColor = CrudColors.Primary,
-                        tonalElevation = 0.dp
-                    ) {
-                        bottomNavItems.forEach { item ->
-                            val selected = currentScreen == item.route ||
-                                    (item.route == "SCANNER" && currentScreen == "barcode/scan") ||
-                                    (item.route == "LIST" && (currentScreen == "FORM" || currentScreen == "DETAIL"))
+                    // Detail screens use the available height for their content.
+                    if (!currentScreen.startsWith("STAFF") && currentScreen != "assistant/documents") {
+                        NavigationBar(
+                            containerColor = Color.White,
+                            contentColor = CrudColors.Primary,
+                            tonalElevation = 0.dp
+                        ) {
+                            bottomNavItems.forEach { item ->
+                                val selected = currentScreen == item.route ||
+                                        (item.route == "SCANNER" && currentScreen == "barcode/scan") ||
+                                        (item.route == "LIST" && (currentScreen == "FORM" || currentScreen == "DETAIL"))
 
-                            NavigationBarItem(
-                                icon = {
-                                    Icon(
-                                        imageVector = item.icon,
-                                        contentDescription = item.title
+                                NavigationBarItem(
+                                    icon = {
+                                        Icon(
+                                            imageVector = item.icon,
+                                            contentDescription = item.title
+                                        )
+                                    },
+                                    label = { Text(item.title) },
+                                    selected = selected,
+                                    onClick = {
+                                        currentScreen = item.route
+                                    },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = CrudColors.Primary,
+                                        selectedTextColor = CrudColors.Primary,
+                                        indicatorColor = Color(0xFFE8F5E9),
+                                        unselectedIconColor = Color(0xFF374151),
+                                        unselectedTextColor = Color(0xFF6B7280)
                                     )
-                                },
-                                label = { Text(item.title) },
-                                selected = selected,
-                                onClick = {
-                                    currentScreen = item.route
-                                },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = CrudColors.Primary,
-                                    selectedTextColor = CrudColors.Primary,
-                                    indicatorColor = Color(0xFFE8F5E9),
-                                    unselectedIconColor = Color(0xFF374151),
-                                    unselectedTextColor = Color(0xFF6B7280)
                                 )
-                            )
+                            }
                         }
                     }
                 }
@@ -286,11 +296,11 @@ fun MainScreen(
                 ) {
                 // Staff Management Screens
                 when {
-                    // Dashboard - Sprint 3 (placeholder)
+                    // Dashboard - US-89 đến US-97
                     currentScreen == "dashboard" -> {
-                        com.sis.android.ui.components.PlaceholderScreen(
-                            title = "Tổng quan",
-                            description = "Chức năng tổng quan sẽ được phát triển trong Sprint 3",
+                        DashboardScreen(
+                            apiService = RetrofitClient.apiService,
+                            isAdmin = currentUser.role == "ADMIN",
                             onMenuClick = {
                                 scope.launch {
                                     if (drawerState.isClosed) drawerState.open() else drawerState.close()
@@ -354,10 +364,30 @@ fun MainScreen(
                         )
                     }
                     
+                    currentScreen == "assistant/documents" && currentUser.role == "ADMIN" -> {
+                        RagDocumentsScreen(
+                            apiService = RetrofitClient.apiService,
+                            contentResolver = context.contentResolver,
+                            onBack = { currentScreen = "assistant" }
+                        )
+                    }
+
+                    currentScreen == "assistant/documents" -> {
+                        AssistantScreen(
+                            apiService = RetrofitClient.apiService,
+                            onMenuClick = {
+                                scope.launch {
+                                    if (drawerState.isClosed) drawerState.open() else drawerState.close()
+                                }
+                            }
+                        )
+                    }
+
                     currentScreen == "assistant" -> {
-                        com.sis.android.ui.components.PlaceholderScreen(
-                            title = "Trợ lý AI",
-                            description = "Chức năng đang được phát triển. Tích hợp AI chatbot đang trong giai đoạn thử nghiệm.",
+                        AssistantScreen(
+                            apiService = RetrofitClient.apiService,
+                            isAdmin = currentUser.role == "ADMIN",
+                            onManageDocuments = { currentScreen = "assistant/documents" },
                             onMenuClick = {
                                 scope.launch {
                                     if (drawerState.isClosed) drawerState.open() else drawerState.close()
