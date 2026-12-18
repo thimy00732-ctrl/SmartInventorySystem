@@ -11,8 +11,67 @@ import com.sis.android.data.model.UpdateProductRequest
 import com.sis.android.data.model.ProductResponse
 import com.sis.android.data.model.ProductFilterOptions
 import com.sis.android.data.model.Supplier
+import com.sis.android.data.model.report.*
+import okhttp3.ResponseBody
 
 interface ApiService {
+
+    // ========== REPORTS ==========
+    @GET("api/reports/inventory-summary")
+    suspend fun getInventorySummaryReport(
+        @QueryMap filters: Map<String, @JvmSuppressWildcards Any?>,
+        @Query("page") page: Int,
+        @Query("size") size: Int
+    ): ReportPage<InventorySummaryRow>
+
+    @GET("api/reports/imports")
+    suspend fun getImportReport(
+        @QueryMap filters: Map<String, @JvmSuppressWildcards Any?>,
+        @Query("page") page: Int,
+        @Query("size") size: Int
+    ): ReportPage<ImportReportRow>
+
+    @GET("api/reports/exports")
+    suspend fun getExportReport(
+        @QueryMap filters: Map<String, @JvmSuppressWildcards Any?>,
+        @Query("page") page: Int,
+        @Query("size") size: Int
+    ): ReportPage<ExportReportRow>
+
+    @GET("api/reports/inventory-movements")
+    suspend fun getInventoryMovementReport(
+        @QueryMap filters: Map<String, @JvmSuppressWildcards Any?>,
+        @Query("page") page: Int,
+        @Query("size") size: Int
+    ): ReportPage<InventoryMovementRow>
+
+    @GET("api/reports/expiring-inventory")
+    suspend fun getExpiringInventoryReport(
+        @QueryMap filters: Map<String, @JvmSuppressWildcards Any?>,
+        @Query("page") page: Int,
+        @Query("size") size: Int
+    ): ReportPage<ExpiringInventoryRow>
+
+    @GET("api/reports/stocktake-discrepancies")
+    suspend fun getStocktakeReport(
+        @QueryMap filters: Map<String, @JvmSuppressWildcards Any?>,
+        @Query("page") page: Int,
+        @Query("size") size: Int
+    ): ReportPage<StocktakeDiscrepancyRow>
+
+    @Streaming
+    @GET("api/reports/{reportType}/export/excel")
+    suspend fun exportReportExcel(
+        @Path("reportType") reportType: String,
+        @QueryMap filters: Map<String, @JvmSuppressWildcards Any?>
+    ): Response<ResponseBody>
+
+    @Streaming
+    @GET("api/reports/{reportType}/export/pdf")
+    suspend fun exportReportPdf(
+        @Path("reportType") reportType: String,
+        @QueryMap filters: Map<String, @JvmSuppressWildcards Any?>
+    ): Response<ResponseBody>
 
     // ========== PRODUCTS ==========
     @GET("api/products")
