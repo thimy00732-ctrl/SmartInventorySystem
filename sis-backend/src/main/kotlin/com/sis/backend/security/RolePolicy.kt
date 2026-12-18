@@ -52,6 +52,16 @@ object RolePolicy {
     // ===== UC36: Sổ kho =====
     val STOCK_LEDGER = setOf(UserRole.ADMIN, UserRole.WAREHOUSE_STAFF)
     
+    // ===== Quản lý phiếu nhập =====
+    val TRANSACTION_CREATE = setOf(UserRole.ADMIN, UserRole.WAREHOUSE_STAFF)
+    val TRANSACTION_UPDATE = setOf(UserRole.ADMIN, UserRole.WAREHOUSE_STAFF)
+    val TRANSACTION_SUBMIT = setOf(UserRole.ADMIN, UserRole.WAREHOUSE_STAFF)
+    val TRANSACTION_APPROVE = setOf(UserRole.ADMIN)
+    val TRANSACTION_REJECT = setOf(UserRole.ADMIN)
+    val TRANSACTION_CONFIRM = setOf(UserRole.ADMIN, UserRole.WAREHOUSE_STAFF)
+    val TRANSACTION_CANCEL = setOf(UserRole.ADMIN, UserRole.WAREHOUSE_STAFF)
+    val TRANSACTION_IMPORT_LIST = setOf(UserRole.ADMIN, UserRole.WAREHOUSE_STAFF)
+
     // ===== UC37: Lịch sử biến động =====
     val TRANSACTION_MOVEMENTS = setOf(UserRole.ADMIN, UserRole.WAREHOUSE_STAFF)
     

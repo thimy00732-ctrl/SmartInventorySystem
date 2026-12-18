@@ -16,6 +16,11 @@ android {
         versionCode = 1
         versionName = "1.0"
 
+        val apiBaseUrl = providers.gradleProperty("apiBaseUrl")
+            .orElse("http://10.0.2.2:8080/")
+            .get()
+        buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
+
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
@@ -34,11 +39,13 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        isCoreLibraryDesugaringEnabled = true
     }
 
     kotlinOptions {
@@ -56,6 +63,8 @@ android {
 }
 
 dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+
     // Compose BOM
     implementation(platform("androidx.compose:compose-bom:2025.02.00"))
 

@@ -1,8 +1,12 @@
 package com.sis.backend.controller
 
+import com.sis.backend.dto.CreateTransactionRequest
 import com.sis.backend.dto.PageResult
+import com.sis.backend.dto.RejectTransactionRequest
+import com.sis.backend.dto.UpdateImportDraftRequest
 import com.sis.backend.dto.TransactionDetailResponse
 import com.sis.backend.dto.TransactionMovementResponse
+import com.sis.backend.dto.TransactionImportPage
 import com.sis.backend.service.TransactionService
 import java.time.LocalDate
 
@@ -14,7 +18,35 @@ import java.time.LocalDate
 class TransactionController(
     private val transactionService: TransactionService
 ) {
-    
+
+    suspend fun createImportDraft(request: CreateTransactionRequest, userId: Long): TransactionDetailResponse =
+        transactionService.createImportDraft(request, userId)
+
+    suspend fun updateImportDraft(id: Long, userId: Long, role: String, request: UpdateImportDraftRequest): TransactionDetailResponse =
+        transactionService.updateImportDraft(id, userId, role, request)
+
+    suspend fun submitImportDraft(id: Long, userId: Long, role: String): TransactionDetailResponse =
+        transactionService.submitImportDraft(id, userId, role)
+
+    suspend fun approveImport(id: Long, userId: Long, role: String): TransactionDetailResponse =
+        transactionService.approveImport(id, userId, role)
+
+    suspend fun rejectImport(id: Long, userId: Long, role: String, request: RejectTransactionRequest): TransactionDetailResponse =
+        transactionService.rejectImport(id, userId, role, request)
+
+    suspend fun confirmImport(id: Long, role: String): TransactionDetailResponse =
+        transactionService.confirmImport(id, role)
+
+    suspend fun cancelImport(id: Long, userId: Long, role: String): TransactionDetailResponse =
+        transactionService.cancelImport(id, userId, role)
+
+    suspend fun listImports(
+        warehouseId: Long?, supplierId: Long?, productId: Long?, status: String?, userId: Long?,
+        fromDate: LocalDate?, toDate: LocalDate?, page: Int, size: Int
+    ): TransactionImportPage = transactionService.listImports(
+        warehouseId, supplierId, productId, status, userId, fromDate, toDate, page, size
+    )
+
     /**
      * Lấy lịch sử biến động với phân trang (UC37).
      * 

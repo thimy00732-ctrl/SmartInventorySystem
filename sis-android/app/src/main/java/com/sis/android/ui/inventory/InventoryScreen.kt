@@ -40,6 +40,7 @@ import androidx.compose.material3.OutlinedTextField as Material3OutlinedTextFiel
 @Composable
 fun InventoryScreen(
     viewModel: InventoryViewModel,
+    userRole: InventoryUserRole,
     onGoToProducts: () -> Unit,
     onMenuClick: () -> Unit
 ) {
@@ -285,13 +286,23 @@ fun InventoryScreen(
                 initialSupplierId = filters.supplierId,
                 initialSortBy = filters.sortBy,
                 initialSortDirection = filters.sortDirection,
-                onApply = { warehouseId, categoryId, supplierId, sortBy, sortDirection ->
+                initialBatchCode = filters.batchCode.orEmpty(),
+                initialManufactureDateFrom = filters.manufactureDateFrom.orEmpty(),
+                initialManufactureDateTo = filters.manufactureDateTo.orEmpty(),
+                initialExpiryDateFrom = filters.expiryDateFrom.orEmpty(),
+                initialExpiryDateTo = filters.expiryDateTo.orEmpty(),
+                onApply = { warehouseId, categoryId, supplierId, sortBy, sortDirection, batchCode, manufactureFrom, manufactureTo, expiryFrom, expiryTo ->
                     viewModel.applyInventoryFilter(
                         warehouseId = warehouseId,
                         categoryId = categoryId,
                         supplierId = supplierId,
                         sortBy = sortBy,
-                        sortDirection = sortDirection
+                        sortDirection = sortDirection,
+                        batchCode = batchCode,
+                        manufactureDateFrom = manufactureFrom,
+                        manufactureDateTo = manufactureTo,
+                        expiryDateFrom = expiryFrom,
+                        expiryDateTo = expiryTo
                     )
                 },
                 onDismiss = { showFilterSheet = false }
@@ -319,7 +330,7 @@ fun InventoryScreen(
         InventoryDetailSheet(
             item = item,
             detailState = detailState,
-            canUpdateReserved = true,
+            canUpdateReserved = InventoryRolePolicy.canUpdateReserved(userRole),
             onDismiss = {
                 selectedItem = null
                 viewModel.clearInventoryDetail()

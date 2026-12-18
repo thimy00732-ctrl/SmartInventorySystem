@@ -1,5 +1,6 @@
 package com.sis.android.ui.inventory
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -8,6 +9,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -24,6 +28,11 @@ import com.sis.android.data.model.SupplierOption
 import com.sis.android.data.model.WarehouseOption
 import com.sis.android.ui.theme.color.CrudColors
 import com.sis.android.ui.theme.style.CrudStyles
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -38,12 +47,22 @@ internal fun InventoryFilterBottomSheet(
     initialSupplierId: Long?,
     initialSortBy: String,
     initialSortDirection: String,
+    initialBatchCode: String,
+    initialManufactureDateFrom: String,
+    initialManufactureDateTo: String,
+    initialExpiryDateFrom: String,
+    initialExpiryDateTo: String,
     onApply: (
         warehouseId: Long?,
         categoryId: Long?,
         supplierId: Long?,
         sortBy: String,
-        sortDirection: String
+        sortDirection: String,
+        batchCode: String,
+        manufactureDateFrom: String,
+        manufactureDateTo: String,
+        expiryDateFrom: String,
+        expiryDateTo: String
     ) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -52,6 +71,11 @@ internal fun InventoryFilterBottomSheet(
     var supplierId by remember { mutableStateOf(initialSupplierId?.toString()) }
     var sortBy by remember { mutableStateOf(initialSortBy) }
     var sortDirection by remember { mutableStateOf(initialSortDirection) }
+    var batchCode by remember { mutableStateOf(initialBatchCode) }
+    var manufactureDateFrom by remember { mutableStateOf(initialManufactureDateFrom) }
+    var manufactureDateTo by remember { mutableStateOf(initialManufactureDateTo) }
+    var expiryDateFrom by remember { mutableStateOf(initialExpiryDateFrom) }
+    var expiryDateTo by remember { mutableStateOf(initialExpiryDateTo) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -105,6 +129,43 @@ internal fun InventoryFilterBottomSheet(
                 options = sortDirectionOptions.map { it.value to it.label },
                 onSelect = { sortDirection = it ?: "ASC" }
             )
+            OutlinedTextField(
+                value = batchCode,
+                onValueChange = { batchCode = it },
+                label = { Text("Mã lô") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+            InventoryDatePickerField(
+                value = manufactureDateFrom,
+                onValueChange = { manufactureDateFrom = it },
+                label = "NSX từ ngày"
+            )
+            InventoryDatePickerField(
+                value = manufactureDateTo,
+                onValueChange = { manufactureDateTo = it },
+                label = "NSX đến ngày"
+            )
+            InventoryDatePickerField(
+                value = expiryDateFrom,
+                onValueChange = { expiryDateFrom = it },
+                label = "HSD từ ngày"
+            )
+            InventoryDatePickerField(
+                value = expiryDateTo,
+                onValueChange = { expiryDateTo = it },
+                label = "HSD đến ngày"
+            )
+
+            val dateRangeError = inventoryDateRangeError(
+                manufactureDateFrom,
+                manufactureDateTo,
+                expiryDateFrom,
+                expiryDateTo
+            )
+            dateRangeError?.let {
+                Text(it, color = CrudColors.DangerAction, style = MaterialTheme.typography.bodySmall)
+            }
 
             Button(
                 onClick = {
@@ -113,11 +174,17 @@ internal fun InventoryFilterBottomSheet(
                         categoryId?.toLongOrNull(),
                         supplierId?.toLongOrNull(),
                         sortBy,
-                        sortDirection
+                        sortDirection,
+                        batchCode,
+                        manufactureDateFrom,
+                        manufactureDateTo,
+                        expiryDateFrom,
+                        expiryDateTo
                     )
                     onDismiss()
                 },
                 modifier = Modifier.fillMaxWidth(),
+                enabled = dateRangeError == null,
                 shape = CrudStyles.ButtonShape,
                 colors = ButtonDefaults.buttonColors(containerColor = CrudColors.Primary)
             ) {
@@ -126,6 +193,89 @@ internal fun InventoryFilterBottomSheet(
             Spacer(Modifier.height(8.dp))
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun InventoryDatePickerField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String
+) {
+    var showPicker by remember { mutableStateOf(false) }
+
+    OutlinedTextField(
+        value = value.toDateDisplay(),
+        onValueChange = {},
+        readOnly = true,
+        label = { Text(label) },
+        trailingIcon = {
+            if (value.isBlank()) {
+                IconButton(onClick = { showPicker = true }) {
+                    Icon(Icons.Default.CalendarMonth, contentDescription = "Chọn $label")
+                }
+            } else {
+                IconButton(onClick = { onValueChange("") }) {
+                    Icon(Icons.Default.Close, contentDescription = "Xóa $label")
+                }
+            }
+        },
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { showPicker = true },
+        singleLine = true,
+        shape = CrudStyles.InputShape,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = CrudColors.Primary,
+            unfocusedBorderColor = CrudColors.BorderColor,
+            focusedContainerColor = Color.White,
+            unfocusedContainerColor = Color.White
+        )
+    )
+
+    if (showPicker) {
+        val pickerState = rememberDatePickerState(
+            initialSelectedDateMillis = value.toDatePickerMillis()
+        )
+        DatePickerDialog(
+            onDismissRequest = { showPicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pickerState.selectedDateMillis?.let { selectedMillis ->
+                            onValueChange(
+                                Instant.ofEpochMilli(selectedMillis)
+                                    .atZone(ZoneOffset.UTC)
+                                    .toLocalDate()
+                                    .toString()
+                            )
+                        }
+                        showPicker = false
+                    },
+                    enabled = pickerState.selectedDateMillis != null
+                ) {
+                    Text("Chọn")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPicker = false }) { Text("Hủy") }
+            }
+        ) {
+            DatePicker(state = pickerState)
+        }
+    }
+}
+
+private fun String.toDatePickerMillis(): Long? = try {
+    LocalDate.parse(this).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+} catch (_: DateTimeParseException) {
+    null
+}
+
+private fun String.toDateDisplay(): String = try {
+    LocalDate.parse(this).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+} catch (_: DateTimeParseException) {
+    this
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

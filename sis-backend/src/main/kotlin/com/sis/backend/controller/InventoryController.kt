@@ -39,7 +39,12 @@ class InventoryController(
                 warehouseId = query["warehouseId"]?.toLongOrNull(),
                 categoryId = query["categoryId"]?.toLongOrNull(),
                 supplierId = query["supplierId"]?.toLongOrNull(),
-                stockStatus = query["stockStatus"]?.let { 
+                batchCode = query["batchCode"]?.trim()?.takeIf(String::isNotBlank),
+                manufactureDateFrom = query["manufactureDateFrom"],
+                manufactureDateTo = query["manufactureDateTo"],
+                expiryDateFrom = query["expiryDateFrom"],
+                expiryDateTo = query["expiryDateTo"],
+                stockStatus = query["stockStatus"]?.let {
                     try {
                         StockStatus.valueOf(it.uppercase())
                     } catch (e: IllegalArgumentException) {

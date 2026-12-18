@@ -16,6 +16,8 @@ import com.sis.android.ui.viewmodel.InventoryViewModel
 import com.sis.android.ui.transactions.TransactionDetailScreen
 import com.sis.android.ui.transactions.TransactionPrintScreen
 import com.sis.android.ui.transactions.TransactionListScreen
+import com.sis.android.ui.transactions.TransactionFormScreen
+import com.sis.android.ui.transactions.ReceiptsDashboardScreen
 
 /**
  * Điều phối navigation cho Inventory Module
@@ -44,9 +46,20 @@ fun InventoryModuleHost(
     var currentScreen by remember { mutableStateOf(InventoryModuleScreen.LIST) }
     var selectedTransactionId by remember { mutableStateOf<Long?>(null) }
     var selectedPrintTransactionId by remember { mutableStateOf<Long?>(null) }
+    var editingTransactionId by remember { mutableStateOf<Long?>(null) }
+    var transactionListOrigin by remember { mutableStateOf(InventoryModuleScreen.TRANSACTIONS) }
     val returnToInventoryList = {
         currentScreen = InventoryModuleScreen.LIST
         onReturnToInventoryList()
+    }
+    val returnFromTransactionForm = {
+        val returningToDetail = editingTransactionId != null
+        editingTransactionId = null
+        currentScreen = if (returningToDetail) {
+            InventoryModuleScreen.TRANSACTION_DETAIL
+        } else {
+            transactionListOrigin
+        }
     }
 
     BackHandler(enabled = currentScreen != InventoryModuleScreen.LIST && !drawerIsOpen) {
@@ -54,7 +67,9 @@ fun InventoryModuleHost(
             InventoryModuleScreen.TRANSACTION_PRINT ->
                 currentScreen = InventoryModuleScreen.TRANSACTION_DETAIL
             InventoryModuleScreen.TRANSACTION_DETAIL ->
-                currentScreen = InventoryModuleScreen.TRANSACTIONS
+                currentScreen = transactionListOrigin
+            InventoryModuleScreen.TRANSACTION_FORM ->
+                returnFromTransactionForm()
             InventoryModuleScreen.LIST -> Unit
             InventoryModuleScreen.VALUATION -> {
                 viewModel.resetValuationFilters()
@@ -70,7 +85,8 @@ fun InventoryModuleHost(
             "list" -> InventoryModuleScreen.LIST
             "alerts" -> InventoryModuleScreen.ALERTS
             "ledger" -> InventoryModuleScreen.STOCK_LEDGER
-            "transactions" -> InventoryModuleScreen.TRANSACTIONS
+            "transactions", "movements" -> InventoryModuleScreen.MOVEMENTS
+            "import", "export", "history" -> InventoryModuleScreen.TRANSACTIONS
             "valuation" -> if (InventoryRolePolicy.canViewValuation(userRole)) 
                 InventoryModuleScreen.VALUATION 
             else 
@@ -88,10 +104,16 @@ fun InventoryModuleHost(
     val canManageThresholds = InventoryRolePolicy.canManageThresholds(userRole)
     val canViewThresholds = InventoryRolePolicy.canViewThresholds(userRole)
     val canViewValuation = InventoryRolePolicy.canViewValuation(userRole)
+    val receiptTab = when (initialScreen) {
+        "import" -> "IMPORT"
+        "export" -> "EXPORT"
+        else -> "ALL"
+    }
 
     when (currentScreen) {
         InventoryModuleScreen.LIST -> InventoryScreen(
             viewModel = viewModel,
+            userRole = userRole,
             onGoToProducts = onGoToProducts,
             onMenuClick = onMenuClick
         )
@@ -102,6 +124,21 @@ fun InventoryModuleHost(
             onMenuClick = onMenuClick,
             onGoToThresholds = {
                 if (canManageThresholds) currentScreen = InventoryModuleScreen.THRESHOLDS
+            }
+        )
+
+        InventoryModuleScreen.MOVEMENTS -> TransactionListScreen(
+            viewModel = viewModel,
+            onMenuClick = onMenuClick,
+            onOpenDetail = {
+                selectedTransactionId = it
+                transactionListOrigin = InventoryModuleScreen.MOVEMENTS
+                currentScreen = InventoryModuleScreen.TRANSACTION_DETAIL
+            },
+            onOpenCreate = {
+                editingTransactionId = null
+                transactionListOrigin = InventoryModuleScreen.MOVEMENTS
+                currentScreen = InventoryModuleScreen.TRANSACTION_FORM
             }
         )
 
@@ -136,11 +173,29 @@ fun InventoryModuleHost(
             onMenuClick = onMenuClick
         )
 
-        InventoryModuleScreen.TRANSACTIONS -> TransactionListScreen(
+        InventoryModuleScreen.TRANSACTIONS -> ReceiptsDashboardScreen(
             viewModel = viewModel,
             onMenuClick = onMenuClick,
+            initialTab = receiptTab,
             onOpenDetail = {
                 selectedTransactionId = it
+                transactionListOrigin = InventoryModuleScreen.TRANSACTIONS
+                currentScreen = InventoryModuleScreen.TRANSACTION_DETAIL
+            },
+            onOpenCreate = {
+                editingTransactionId = null
+                transactionListOrigin = InventoryModuleScreen.TRANSACTIONS
+                currentScreen = InventoryModuleScreen.TRANSACTION_FORM
+            }
+        )
+
+        InventoryModuleScreen.TRANSACTION_FORM -> TransactionFormScreen(
+            viewModel = viewModel,
+            draftTransactionId = editingTransactionId,
+            onBack = returnFromTransactionForm,
+            onSuccess = { newId ->
+                editingTransactionId = null
+                selectedTransactionId = newId
                 currentScreen = InventoryModuleScreen.TRANSACTION_DETAIL
             }
         )
@@ -149,6 +204,12 @@ fun InventoryModuleHost(
             TransactionDetailScreen(
                 transactionId = transactionId,
                 viewModel = viewModel,
+                userRole = userRole,
+                onBack = { currentScreen = transactionListOrigin },
+                onEditDraft = {
+                    editingTransactionId = transactionId
+                    currentScreen = InventoryModuleScreen.TRANSACTION_FORM
+                },
                 onMenuClick = onMenuClick,
                 onPrint = {
                     selectedPrintTransactionId = it
@@ -178,7 +239,9 @@ private enum class InventoryModuleScreen {
     VALUATION,
     STOCK_LEDGER,
     TRANSACTIONS,
+    MOVEMENTS,
     TRANSACTION_DETAIL,
+    TRANSACTION_FORM,
     TRANSACTION_PRINT
 }
 
