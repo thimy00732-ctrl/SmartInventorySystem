@@ -10,6 +10,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -34,7 +35,8 @@ fun ProductListScreen(
     viewModel: ProductViewModel,
     onProductClick: (Product) -> Unit,
     onAddClick: () -> Unit,
-    onScanClick: () -> Unit
+    onScanClick: () -> Unit,
+    onReportClick: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
@@ -65,6 +67,12 @@ fun ProductListScreen(
                 title = if (selectedWarehouseName != null) "📦 $selectedWarehouseName" else "Kho hàng",
                 subtitle = if (selectedWarehouseName != null) "Xem sản phẩm theo kho" else "Theo dõi sản phẩm và tồn kho",
                 actions = {
+                    IconButton(
+                        onClick = onReportClick,
+                        modifier = Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.18f))
+                    ) {
+                        Icon(Icons.Default.Assessment, contentDescription = "Báo cáo", tint = Color.White)
+                    }
                     IconButton(
                         onClick = onAddClick,
                         modifier = Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.18f))
