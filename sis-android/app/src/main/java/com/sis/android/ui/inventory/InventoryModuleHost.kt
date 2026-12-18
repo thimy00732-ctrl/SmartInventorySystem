@@ -17,8 +17,8 @@ import com.sis.android.ui.transactions.TransactionDetailScreen
 import com.sis.android.ui.transactions.TransactionPrintScreen
 import com.sis.android.ui.transactions.TransactionListScreen
 import com.sis.android.ui.transactions.TransactionFormScreen
+import com.sis.android.ui.transactions.ImportTransactionFormScreen
 import com.sis.android.ui.transactions.ReceiptsDashboardScreen
-import com.sis.android.ui.transactions.ExportTransactionFormScreen
 
 /**
  * Điều phối navigation cho Inventory Module
@@ -202,14 +202,14 @@ fun InventoryModuleHost(
             }
         )
 
-        InventoryModuleScreen.EXPORT_FORM -> ExportTransactionFormScreen(
+        InventoryModuleScreen.EXPORT_FORM -> TransactionFormScreen(
             viewModel = viewModel,
             transactionIdToEdit = editingExportTransactionId,
             onBack = {
                 editingExportTransactionId = null
                 currentScreen = InventoryModuleScreen.TRANSACTIONS
             },
-            onSuccess = { transactionId ->
+            onCreatedSuccess = { transactionId ->
                 editingExportTransactionId = null
                 selectedTransactionId = transactionId
                 transactionListOrigin = InventoryModuleScreen.TRANSACTIONS
@@ -217,7 +217,7 @@ fun InventoryModuleHost(
             }
         )
 
-        InventoryModuleScreen.TRANSACTION_FORM -> TransactionFormScreen(
+        InventoryModuleScreen.TRANSACTION_FORM -> ImportTransactionFormScreen(
             viewModel = viewModel,
             draftTransactionId = editingTransactionId,
             onBack = returnFromTransactionForm,

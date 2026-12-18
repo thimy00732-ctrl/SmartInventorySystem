@@ -24,7 +24,7 @@ object RetrofitClient {
     /**
      * Base URL của backend Ktor.
      * - Máy ảo Android Emulator: 10.0.2.2 trỏ đến localhost của máy host
-     * - Thiết bị thật: thay bằng IP của máy chủ trên cùng mạng LAN (VD: "http://192.168.1.x:8080/")
+     * - Thiết bị thật: thay bằng IP của máy chủtrên cùng mạng LAN (VD: "http://192.168.1.x:8080/")
      */
     private const val BASE_URL = BuildConfig.API_BASE_URL
 

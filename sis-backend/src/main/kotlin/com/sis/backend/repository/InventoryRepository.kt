@@ -653,7 +653,8 @@ class InventoryRepository(private val dataSource: DataSource) {
               AND product_id = ?
               AND (stock_quantity - reserved_quantity) > 0
               AND (expiry_date IS NULL OR expiry_date >= CURDATE())
-            ORDER BY expiry_date ASC, created_at ASC
+            ORDER BY CASE WHEN expiry_date IS NULL THEN 1 ELSE 0 END,
+                     expiry_date ASC, inventory_id ASC
         """.trimIndent()
 
         return dataSource.connection.use { conn ->

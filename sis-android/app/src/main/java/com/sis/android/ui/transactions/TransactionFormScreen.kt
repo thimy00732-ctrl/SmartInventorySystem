@@ -1,20 +1,20 @@
 package com.sis.android.ui.transactions
 
-import android.util.Log
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -22,490 +22,907 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sis.android.data.model.*
-import com.sis.android.data.repository.ProductRepository
-import com.sis.android.ui.components.form.AppTextField
-import com.sis.android.ui.components.form.AppDropdown
 import com.sis.android.ui.components.layout.AppHeader
-import com.sis.android.ui.theme.Dimens
 import com.sis.android.ui.theme.color.CrudColors
-import com.sis.android.ui.theme.style.CrudStyles
+import com.sis.android.ui.viewmodel.CreateExportUiState
 import com.sis.android.ui.viewmodel.InventoryViewModel
+import kotlinx.coroutines.launch
+import com.sis.android.ui.viewmodel.WarehouseUiState
 import java.math.BigDecimal
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneOffset
 
-class TransactionDetailFormItem(
-    productId: Long = 0L,
-    productSkuName: String = "",
-    batchCode: String = "",
-    manufactureDate: String = "",
-    expiryDate: String = "",
-    quantity: String = "1",
-    unitPrice: String = "0"
-) {
-    var productId by mutableStateOf(productId)
-    var productSkuName by mutableStateOf(productSkuName)
-    var batchCode by mutableStateOf(batchCode)
-    var manufactureDate by mutableStateOf(manufactureDate)
-    var expiryDate by mutableStateOf(expiryDate)
-    var quantity by mutableStateOf(quantity)
-    var unitPrice by mutableStateOf(unitPrice)
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ImportDatePickerField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    label: String,
-    modifier: Modifier = Modifier
-) {
-    var showPicker by remember { mutableStateOf(false) }
-
-    OutlinedTextField(
-        value = value,
-        onValueChange = {},
-        readOnly = true,
-        label = { Text(label) },
-        trailingIcon = {
-            IconButton(onClick = { showPicker = true }) {
-                Icon(Icons.Default.CalendarMonth, contentDescription = "Chọn $label")
-            }
-        },
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable { showPicker = true },
-        shape = CrudStyles.InputShape,
-        colors = OutlinedTextFieldDefaults.colors(
-            unfocusedContainerColor = CrudColors.SurfaceBackground,
-            focusedContainerColor = Color.White,
-            unfocusedBorderColor = CrudColors.BorderColor,
-            focusedBorderColor = CrudColors.Primary,
-            focusedLabelColor = CrudColors.Primary,
-            unfocusedLabelColor = CrudColors.TextSecondary
-        )
-    )
-
-    if (showPicker) {
-        val initialDate = value.toPickerDateMillis()
-        val pickerState = rememberDatePickerState(initialSelectedDateMillis = initialDate)
-        DatePickerDialog(
-            onDismissRequest = { showPicker = false },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        pickerState.selectedDateMillis?.let { selectedMillis ->
-                            onValueChange(
-                                Instant.ofEpochMilli(selectedMillis)
-                                    .atZone(ZoneOffset.UTC)
-                                    .toLocalDate()
-                                    .toString()
-                            )
-                        }
-                        showPicker = false
-                    },
-                    enabled = pickerState.selectedDateMillis != null
-                ) {
-                    Text("Chọn")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showPicker = false }) { Text("Hủy") }
-            }
-        ) {
-            DatePicker(state = pickerState)
-        }
-    }
-}
-
-private fun String.toPickerDateMillis(): Long? = try {
-    LocalDate.parse(this).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-} catch (_: java.time.format.DateTimeParseException) {
-    null
-}
-
+/**
+ * US-49: Màn hình tạo phiếu xuất kho DRAFT.
+ * - Chọn kho xuất, loại xuất, ghi chú
+ * - Thêm/xóa dòng sản phẩm (productId, batchCode, quantity, unitPrice)
+ * - Gọi POST /api/transactions/export
+ * - Sau khi tạo thành công → navigate tới TransactionDetailScreen
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TransactionFormScreen(
     viewModel: InventoryViewModel,
+    transactionIdToEdit: Long? = null,
     onBack: () -> Unit,
-    onSuccess: (Long) -> Unit,
-    draftTransactionId: Long? = null
+    onCreatedSuccess: (transactionId: Long) -> Unit
 ) {
-    var note by remember { mutableStateOf("") }
-    var warehouses by remember { mutableStateOf<List<WarehouseOption>>(emptyList()) }
-    var selectedWarehouse by remember { mutableStateOf<WarehouseOption?>(null) }
-
-    var suppliers by remember { mutableStateOf<List<SupplierOption>>(emptyList()) }
-    var selectedSupplier by remember { mutableStateOf<SupplierOption?>(null) }
-
-    // Strictly loaded from MySQL database via API
-    var products by remember { mutableStateOf<List<Product>>(emptyList()) }
-    val items = remember { mutableStateListOf<TransactionDetailFormItem>() }
-
-    var errorMessage by remember { mutableStateOf<String?>(null) }
-    var isLoading by remember { mutableStateOf(false) }
-    var isDataLoading by remember { mutableStateOf(true) }
-
-    // Load options and products strictly from MySQL / Backend API
+    // ─── Load warehouses khi mở màn hình ──────────────────────────────────────
     LaunchedEffect(Unit) {
-        isDataLoading = true
-        val productRepo = ProductRepository()
-
-        // 1. Load warehouses & suppliers from MySQL
-        try {
-            val filterOpts = viewModel.fetchInventoryFilterOptions()
-            if (filterOpts != null) {
-                warehouses = filterOpts.warehouses
-                suppliers = filterOpts.suppliers
-                if (warehouses.isNotEmpty()) {
-                    selectedWarehouse = warehouses.first()
-                }
-            }
-        } catch (e: Exception) {
-            Log.e("TransactionForm", "Error loading filter options from MySQL: ${e.message}", e)
-            errorMessage = "Không thể tải danh mục kho/nhà cung cấp từ MySQL: ${e.localizedMessage}"
-        }
-
-        // 2. Load products from MySQL
-        try {
-            val prodResp = productRepo.getProducts(size = 100)
-            products = prodResp.items
-        } catch (e: Exception) {
-            Log.e("TransactionForm", "Error loading products from MySQL: ${e.message}", e)
-            errorMessage = "Không thể tải danh sách sản phẩm từ MySQL: ${e.localizedMessage}"
-        }
-
-        if (draftTransactionId != null) {
-            try {
-                val draft = viewModel.fetchTransactionDetail(draftTransactionId)
-                selectedWarehouse = warehouses.find { it.warehouseId == draft.warehouseId }
-                selectedSupplier = suppliers.find { it.supplierId == draft.supplierId }
-                note = draft.note.orEmpty()
-                items.clear()
-                items.addAll(draft.details.map { detail ->
-                    TransactionDetailFormItem(
-                        productId = detail.productId,
-                        productSkuName = detail.productName,
-                        batchCode = detail.batchCode.orEmpty(),
-                        manufactureDate = detail.manufactureDate.orEmpty(),
-                        expiryDate = detail.expiryDate.orEmpty(),
-                        quantity = detail.quantity?.stripTrailingZeros()?.toPlainString().orEmpty(),
-                        unitPrice = detail.unitPrice?.toPlainString().orEmpty()
-                    )
-                })
-            } catch (e: Exception) {
-                Log.e("TransactionForm", "Error loading import draft: ${e.message}", e)
-                errorMessage = e.localizedMessage ?: "Không thể tải phiếu nhập nháp"
-            }
-        }
-        isDataLoading = false
+        viewModel.loadWarehouses()
+        viewModel.resetCreateExportState()
     }
+
+    val warehouseState by viewModel.warehouseUiState.collectAsStateWithLifecycle()
+    val createState by viewModel.createExportUiState.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+
+    // ─── Form state ───────────────────────────────────────────────────────────
+    var transactionToEdit by remember(transactionIdToEdit) {
+        mutableStateOf<TransactionDetail?>(null)
+    }
+    var isEditLoading by remember(transactionIdToEdit) {
+        mutableStateOf(transactionIdToEdit != null)
+    }
+    var selectedWarehouse by remember { mutableStateOf<WarehouseOption?>(null) }
+    var warehouseExpanded by remember { mutableStateOf(false) }
+    var selectedTargetWarehouse by remember { mutableStateOf<WarehouseOption?>(null) }
+    var targetWarehouseExpanded by remember { mutableStateOf(false) }
+    var selectedSubtype by remember { mutableStateOf("SALE") }
+    var subtypeExpanded by remember { mutableStateOf(false) }
+    var note by remember { mutableStateOf("") }
+    var items by remember { mutableStateOf(listOf(emptyExportItem())) }
+    var errorMessage by remember { mutableStateOf("") }
+    var showRejectDialog by remember { mutableStateOf(false) }
+    var rejectionReasonInput by remember { mutableStateOf("") }
+    var showCancelDialog by remember { mutableStateOf(false) }
+    var cancellationReasonInput by remember { mutableStateOf("") }
+
+    LaunchedEffect(transactionIdToEdit) {
+        if (transactionIdToEdit != null) {
+            try {
+                transactionToEdit = viewModel.fetchTransactionDetail(transactionIdToEdit)
+                if (transactionToEdit?.transactionType != "EXPORT") {
+                    errorMessage = "Phiếu cần sửa không phải phiếu xuất kho."
+                    transactionToEdit = null
+                }
+            } catch (e: Exception) {
+                errorMessage = e.localizedMessage ?: "Không thể tải phiếu xuất nháp"
+            } finally {
+                isEditLoading = false
+            }
+        }
+    }
+
+    LaunchedEffect(transactionToEdit?.transactionId, warehouseState) {
+        val detail = transactionToEdit ?: return@LaunchedEffect
+        val availableWarehouses = (warehouseState as? WarehouseUiState.Success)?.warehouses
+            ?: return@LaunchedEffect
+        selectedWarehouse = availableWarehouses.firstOrNull { it.warehouseId == detail.warehouseId }
+        selectedTargetWarehouse = availableWarehouses.firstOrNull {
+            it.warehouseId == detail.targetWarehouseId
+        }
+        selectedSubtype = detail.transactionSubtype ?: "SALE"
+        note = detail.note.orEmpty()
+        items = detail.details.map { item ->
+            ExportItemState(
+                productId = item.productId,
+                batchCode = item.batchCode.orEmpty(),
+                quantity = item.quantity ?: BigDecimal.ZERO,
+                unitPrice = item.unitPrice ?: BigDecimal.ZERO,
+                note = item.note.orEmpty()
+            )
+        }.ifEmpty { listOf(emptyExportItem()) }
+    }
+
+    val editingTransaction = transactionToEdit
+
+    val subtypeOptions = listOf(
+        "SALE" to "Bán hàng",
+        "DISPOSAL" to "Hủy hàng",
+        "INTERNAL" to "Xuất nội bộ",
+        "OTHER" to "Khác"
+    )
 
     Scaffold(
         containerColor = CrudColors.LightGreenBg,
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(padding)
+        ) {
+            // Header
             AppHeader(
-                title = if (draftTransactionId == null) "Tạo Phiếu Nhập Kho " else "Sửa Phiếu Nhập Kho #$draftTransactionId",
+                title = if (transactionIdToEdit == null) "Tạo phiếu xuất kho" else "Cập nhật phiếu xuất kho DRAFT",
+                subtitle = "Trạng thái: DRAFT",
                 actions = {
                     TextButton(onClick = onBack) {
-                        Text("Hủy", color = Color.White, fontSize = 13.sp)
+                        Text("Huỷ", color = Color.White, fontSize = 13.sp)
                     }
                 }
             )
 
-            if (isDataLoading) {
-                Box(
-                    modifier = Modifier.fillMaxSize().weight(1f),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        CircularProgressIndicator(color = CrudColors.Primary)
-                        Spacer(Modifier.height(10.dp))
-                        Text("Đang tải dữ liệu từ MySQL...", color = CrudColors.TextSecondary, fontSize = 13.sp)
-                    }
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .weight(1f)
-                        .padding(horizontal = Dimens.ScreenPadding, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(bottom = 20.dp)
-                ) {
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (isEditLoading) {
                     item {
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = Color.White),
-                            border = BorderStroke(1.dp, CrudColors.BorderColor),
-                            shape = CrudStyles.CardShape
+                        Box(
+                            Modifier.fillMaxWidth().padding(24.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Column(
-                                Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Text(
-                                    "Thông tin chung phiếu nhập",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 15.sp,
-                                    color = CrudColors.TextPrimary
-                                )
-
-                                AppDropdown(
-                                    label = "Chọn Kho nhập *",
-                                    options = warehouses,
-                                    selected = selectedWarehouse,
-                                    optionLabel = { it.warehouseName },
-                                    onSelected = { selectedWarehouse = it }
-                                )
-
-                                AppDropdown(
-                                    label = "Chọn Nhà cung cấp",
-                                    options = suppliers,
-                                    selected = selectedSupplier,
-                                    optionLabel = { it.supplierName },
-                                    onSelected = { selectedSupplier = it }
-                                )
-
-                                AppTextField(
-                                    value = note,
-                                    onValueChange = { note = it },
-                                    label = "Ghi chú phiếu nhập",
-                                    singleLine = false,
-                                    minLines = 2
-                                )
-                            }
+                            CircularProgressIndicator(color = CrudColors.Primary)
                         }
                     }
+                }
+                // ─── Card thông tin chung ──────────────────────────────────────
+                item {
+                    SectionCard(title = "Thông tin phiếu") {
 
-                    item {
-                        Row(
+                        // Chọn kho
+                        FormLabel("Kho xuất *")
+                        ExposedDropdownMenuBox(
+                            expanded = warehouseExpanded,
+                            onExpandedChange = { warehouseExpanded = !warehouseExpanded }
+                        ) {
+                            OutlinedTextField(
+                                value = selectedWarehouse?.warehouseName ?: "",
+                                onValueChange = {},
+                                readOnly = true,
+                                placeholder = { Text("Chọn kho", color = Color(0xFFB8BED0)) },
+                                trailingIcon = {
+                                    ExposedDropdownMenuDefaults.TrailingIcon(warehouseExpanded)
+                                },
+                                modifier = Modifier
+                                    .menuAnchor()
+                                    .fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = formFieldColors()
+                            )
+                            ExposedDropdownMenu(
+                                expanded = warehouseExpanded,
+                                onDismissRequest = { warehouseExpanded = false }
+                            ) {
+                                when (val ws = warehouseState) {
+                                    is WarehouseUiState.Success -> ws.warehouses.forEach { w ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Column {
+                                                    Text(w.warehouseName, fontWeight = FontWeight.Medium)
+                                                    w.location?.let {
+                                                        Text(it, fontSize = 11.sp, color = CrudColors.TextSecondary)
+                                                    }
+                                                }
+                                            },
+                                            onClick = {
+                                                selectedWarehouse = w
+                                                warehouseExpanded = false
+                                                errorMessage = ""
+                                            }
+                                        )
+                                    }
+                                    is WarehouseUiState.Loading ->
+                                        DropdownMenuItem(
+                                            text = { Text("Đang tải...") },
+                                            onClick = {}
+                                        )
+                                    is WarehouseUiState.Error ->
+                                        DropdownMenuItem(
+                                            text = { Text("Lỗi tải kho", color = CrudColors.DangerAction) },
+                                            onClick = { viewModel.loadWarehouses() }
+                                        )
+                                }
+                            }
+                        }
+
+                        Spacer(Modifier.height(12.dp))
+
+                        // Loại xuất kho
+                        FormLabel("Loại xuất *")
+                        ExposedDropdownMenuBox(
+                            expanded = subtypeExpanded,
+                            onExpandedChange = { subtypeExpanded = !subtypeExpanded }
+                        ) {
+                            OutlinedTextField(
+                                value = subtypeOptions.find { it.first == selectedSubtype }?.second ?: selectedSubtype,
+                                onValueChange = {},
+                                readOnly = true,
+                                trailingIcon = {
+                                    ExposedDropdownMenuDefaults.TrailingIcon(subtypeExpanded)
+                                },
+                                modifier = Modifier
+                                    .menuAnchor()
+                                    .fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = formFieldColors()
+                            )
+                            ExposedDropdownMenu(
+                                expanded = subtypeExpanded,
+                                onDismissRequest = { subtypeExpanded = false }
+                            ) {
+                                subtypeOptions.forEach { (value, label) ->
+                                    DropdownMenuItem(
+                                        text = { Text(label) },
+                                        onClick = {
+                                            selectedSubtype = value
+                                            subtypeExpanded = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+
+                        // Chọn kho đích (chỉ hiển thị khi xuất chuyển nội bộ INTERNAL)
+                        if (selectedSubtype == "INTERNAL") {
+                            Spacer(Modifier.height(12.dp))
+                            FormLabel("Kho đích *")
+                            ExposedDropdownMenuBox(
+                                expanded = targetWarehouseExpanded,
+                                onExpandedChange = { targetWarehouseExpanded = !targetWarehouseExpanded }
+                            ) {
+                                OutlinedTextField(
+                                    value = selectedTargetWarehouse?.warehouseName ?: "",
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    placeholder = { Text("Chọn kho đích", color = Color(0xFFB8BED0)) },
+                                    trailingIcon = {
+                                        ExposedDropdownMenuDefaults.TrailingIcon(targetWarehouseExpanded)
+                                    },
+                                    modifier = Modifier
+                                        .menuAnchor()
+                                        .fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = formFieldColors()
+                                )
+                                ExposedDropdownMenu(
+                                    expanded = targetWarehouseExpanded,
+                                    onDismissRequest = { targetWarehouseExpanded = false }
+                                ) {
+                                    when (val ws = warehouseState) {
+                                        is WarehouseUiState.Success -> ws.warehouses.forEach { w ->
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Column {
+                                                        Text(w.warehouseName, fontWeight = FontWeight.Medium)
+                                                        w.location?.let {
+                                                            Text(it, fontSize = 11.sp, color = CrudColors.TextSecondary)
+                                                        }
+                                                    }
+                                                },
+                                                onClick = {
+                                                    selectedTargetWarehouse = w
+                                                    targetWarehouseExpanded = false
+                                                    errorMessage = ""
+                                                }
+                                            )
+                                        }
+                                        is WarehouseUiState.Loading ->
+                                            DropdownMenuItem(
+                                                text = { Text("Đang tải...") },
+                                                onClick = {}
+                                            )
+                                        is WarehouseUiState.Error ->
+                                            DropdownMenuItem(
+                                                text = { Text("Lỗi tải kho", color = CrudColors.DangerAction) },
+                                                onClick = { viewModel.loadWarehouses() }
+                                            )
+                                    }
+                                }
+                            }
+                        }
+
+                        Spacer(Modifier.height(12.dp))
+
+                        // Ghi chú
+                        FormLabel(
+                            if (selectedSubtype == "DISPOSAL") "Lý do hủy / thanh lý *" else "Ghi chú"
+                        )
+                        OutlinedTextField(
+                            value = note,
+                            onValueChange = { note = it },
                             modifier = Modifier.fillMaxWidth(),
+                            placeholder = {
+                                Text(
+                                    if (selectedSubtype == "DISPOSAL") "Nhập nguyên nhân hủy/thanh lý (bắt buộc)"
+                                    else "Nhập ghi chú (tuỳ chọn)",
+                                    color = Color(0xFFB8BED0)
+                                )
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = formFieldColors(),
+                            minLines = 2,
+                            maxLines = 4
+                        )
+                    }
+                }
+
+                // ─── Thống kê tổng quan phiếu real-time (US-51) ─────────────
+                item {
+                    val totalLines = items.size
+                    val totalQuantity = items.fold(BigDecimal.ZERO) { acc, i -> acc.add(i.quantity) }
+                    val totalValue = items.fold(BigDecimal.ZERO) { acc, i -> acc.add(i.quantity.multiply(i.unitPrice)) }
+
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF4F6FA)),
+                        shape = RoundedCornerShape(14.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, CrudColors.BorderColor)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                "Danh sách sản phẩm nhập & Lô hàng",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 16.sp,
-                                color = CrudColors.TextPrimary
-                            )
-                            OutlinedButton(
-                                onClick = { items.add(TransactionDetailFormItem()) },
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = CrudColors.Primary)
-                            ) {
-                                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Thêm dòng")
+                            Column {
+                                Text("Số dòng sản phẩm", fontSize = 11.sp, color = CrudColors.TextSecondary)
+                                Text("$totalLines dòng", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = CrudColors.TextPrimary)
+                            }
+                            Column {
+                                Text("Tổng số lượng", fontSize = 11.sp, color = CrudColors.TextSecondary)
+                                Text(totalQuantity.toPlainString(), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = CrudColors.Primary)
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text("Tổng tiền ước tính", fontSize = 11.sp, color = CrudColors.TextSecondary)
+                                Text("${totalValue.toPlainString()} đ", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = CrudColors.Primary)
                             }
                         }
                     }
+                }
 
-                    itemsIndexed(items) { index, detailItem ->
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = Color.White),
-                            border = BorderStroke(1.dp, CrudColors.BorderColor),
-                            shape = CrudStyles.CardShape
+                // ─── Danh sách sản phẩm ────────────────────────────────────────
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "Danh sách sản phẩm",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp,
+                            color = CrudColors.TextPrimary
+                        )
+                        TextButton(
+                            onClick = { items = items + emptyExportItem() }
                         ) {
-                            Column(
-                                Modifier.padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        "Dòng sản phẩm #${index + 1}",
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 14.sp,
-                                        color = CrudColors.Primary
-                                    )
-                                    if (items.size > 1) {
-                                        IconButton(
-                                            onClick = { items.removeAt(index) },
-                                            modifier = Modifier.size(24.dp)
-                                        ) {
-                                            Icon(Icons.Default.Delete, contentDescription = "Xóa", tint = CrudColors.DangerAction)
+                            Icon(Icons.Default.Add, null, tint = CrudColors.Primary)
+                            Spacer(Modifier.width(4.dp))
+                            Text("Thêm dòng", color = CrudColors.Primary, fontSize = 13.sp)
+                        }
+                    }
+                }
+
+                itemsIndexed(items, key = { idx, _ -> idx }) { idx, item ->
+                    ExportItemCard(
+                        index = idx,
+                        item = item,
+                        subtype = selectedSubtype,
+                        canDelete = items.size > 1,
+                        onDelete = { items = items.toMutableList().also { it.removeAt(idx) } },
+                        onFefoClick = {
+                            val warehouseId = selectedWarehouse?.warehouseId
+                            if (warehouseId != null && item.productId > 0) {
+                                scope.launch {
+                                    val qty = if (item.quantity > BigDecimal.ZERO) item.quantity else BigDecimal("1")
+                                    try {
+                                        val res = viewModel.getFefoRecommendation(warehouseId, item.productId, qty)
+                                        val firstBatch = res.allocations.firstOrNull()?.batchCode
+                                        if (!firstBatch.isNullOrBlank()) {
+                                            items = items.toMutableList().also {
+                                                it[idx] = item.copy(batchCode = firstBatch)
+                                            }
+                                        } else {
+                                            errorMessage = res.message
                                         }
+                                    } catch (e: Exception) {
+                                        errorMessage = e.localizedMessage ?: "Không thể lấy gợi ý FEFO"
                                     }
                                 }
-
-                                // MySQL Product Dropdown
-                                AppDropdown(
-                                    label = "Sản phẩm *",
-                                    options = products,
-                                    selected = products.find { it.productId == detailItem.productId },
-                                    optionLabel = { "${it.sku} - ${it.productName}" },
-                                    onSelected = { prod ->
-                                        detailItem.productId = prod.productId
-                                        detailItem.productSkuName = prod.productName
-                                        detailItem.unitPrice = prod.costPrice.toString()
-                                    }
-                                )
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    AppTextField(
-                                        value = detailItem.quantity,
-                                        onValueChange = { detailItem.quantity = it },
-                                        label = "Số lượng *",
-                                        keyboardType = KeyboardType.Number,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    AppTextField(
-                                        value = detailItem.unitPrice,
-                                        onValueChange = { detailItem.unitPrice = it },
-                                        label = "Đơn giá",
-                                        keyboardType = KeyboardType.Number,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
-
-                                AppTextField(
-                                    value = detailItem.batchCode,
-                                    onValueChange = { detailItem.batchCode = it },
-                                    label = "Mã lô"
-                                )
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    ImportDatePickerField(
-                                        value = detailItem.manufactureDate,
-                                        onValueChange = { detailItem.manufactureDate = it },
-                                        label = "NSX",
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    ImportDatePickerField(
-                                        value = detailItem.expiryDate,
-                                        onValueChange = { detailItem.expiryDate = it },
-                                        label = "HSD",
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
                             }
+                        },
+                        onUpdate = { updated ->
+                            items = items.toMutableList().also { it[idx] = updated }
+                            errorMessage = ""
                         }
-                    }
+                    )
+                }
 
-                    if (errorMessage != null) {
-                        item {
-                            Surface(
-                                color = Color(0xFFFFEBEE),
-                                shape = RoundedCornerShape(8.dp)
-                            ) {
-                                Text(
-                                    errorMessage!!,
-                                    color = CrudColors.DangerAction,
-                                    modifier = Modifier.padding(12.dp),
-                                    fontSize = 13.sp
-                                )
-                            }
-                        }
-                    }
-
+                // ─── Error message ────────────────────────────────────────────
+                if (errorMessage.isNotBlank()) {
                     item {
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFFFFEBEE)),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text(
+                                errorMessage,
+                                modifier = Modifier.padding(12.dp),
+                                color = CrudColors.DangerAction,
+                                fontSize = 13.sp
+                            )
+                        }
+                    }
+                }
+
+                // ─── Loading state ────────────────────────────────────────────
+                if (createState is CreateExportUiState.Error) {
+                    item {
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFFFFEBEE)),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text(
+                                (createState as CreateExportUiState.Error).message,
+                                modifier = Modifier.padding(12.dp),
+                                color = CrudColors.DangerAction,
+                                fontSize = 13.sp
+                            )
+                        }
+                    }
+                }
+
+                item { Spacer(Modifier.height(80.dp)) }
+            }
+
+            // ─── Nút Hành động: Lưu nháp / Gửi duyệt ─────────────────────
+            Surface(
+                shadowElevation = 8.dp,
+                color = Color.White
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Button(
+                        onClick = {
+                            errorMessage = validate(selectedWarehouse, selectedTargetWarehouse, selectedSubtype, note, items)
+                            if (errorMessage.isBlank()) {
+                                val request = CreateExportTransactionRequest(
+                                    warehouseId = selectedWarehouse!!.warehouseId,
+                                    targetWarehouseId = if (selectedSubtype == "INTERNAL") selectedTargetWarehouse?.warehouseId else null,
+                                    subtype = selectedSubtype,
+                                    note = note.ifBlank { null },
+                                    items = items.map {
+                                        ExportTransactionItemRequest(
+                                            productId = it.productId,
+                                            batchCode = it.batchCode,
+                                            quantity = it.quantity,
+                                            unitPrice = it.unitPrice,
+                                            note = it.note.ifBlank { null }
+                                        )
+                                    }
+                                )
+                                if (editingTransaction != null) {
+                                    viewModel.updateExportDraft(editingTransaction.transactionId, request, onCreatedSuccess)
+                                } else {
+                                    viewModel.createExportDraft(request, onCreatedSuccess)
+                                }
+                            }
+                        },
+                        enabled = !isEditLoading &&
+                            (transactionIdToEdit == null || editingTransaction != null) &&
+                            createState !is CreateExportUiState.Loading,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(52.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = CrudColors.Primary,
+                            disabledContainerColor = CrudColors.Primary.copy(alpha = 0.5f)
+                        )
+                    ) {
+                        if (createState is CreateExportUiState.Loading) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(22.dp),
+                                color = Color.White,
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Text("Lưu nháp (DRAFT)", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+
+                    if (editingTransaction != null && (editingTransaction.status == "DRAFT" || editingTransaction.status.isBlank())) {
                         Button(
                             onClick = {
-                                if (selectedWarehouse == null) {
-                                    errorMessage = "Vui lòng chọn kho nhập"
-                                    return@Button
-                                }
-                                if (items.any { it.productId == 0L }) {
-                                    errorMessage = "Vui lòng chọn sản phẩm cho tất cả các dòng"
-                                    return@Button
-                                }
-                                if (items.any {
-                                        val quantity = it.quantity.toBigDecimalOrNull()
-                                        quantity == null || quantity <= BigDecimal.ZERO ||
-                                            quantity.stripTrailingZeros().scale() > 0 ||
-                                            quantity > BigDecimal.valueOf(Int.MAX_VALUE.toLong())
-                                    }
-                                ) {
-                                    errorMessage = "Số lượng mỗi dòng phải là số nguyên từ 1 đến ${Int.MAX_VALUE}"
-                                    return@Button
-                                }
-                                if (items.any {
-                                        val price = it.unitPrice.toBigDecimalOrNull()
-                                        price == null || price < BigDecimal.ZERO
-                                    }
-                                ) {
-                                    errorMessage = "Đơn giá mỗi dòng phải là số không âm"
-                                    return@Button
-                                }
-                                isLoading = true
-                                errorMessage = null
-
-                                val requestDetails = items.map { item ->
-                                    CreateTransactionDetailItem(
-                                        productId = item.productId,
-                                        batchCode = item.batchCode.takeIf { it.isNotBlank() },
-                                        manufactureDate = item.manufactureDate.takeIf { it.isNotBlank() },
-                                        expiryDate = item.expiryDate.takeIf { it.isNotBlank() },
-                                        quantity = item.quantity.toBigDecimal(),
-                                        unitPrice = item.unitPrice.toBigDecimal(),
-                                        note = null
-                                    )
-                                }
-
-                                val warehouse = selectedWarehouse ?: run {
-                                    errorMessage = "Vui lòng chọn kho nhập"
-                                    return@Button
-                                }
-                                val request = CreateTransactionRequest(
-                                    transactionType = "IMPORT",
-                                    transactionSubtype = "PURCHASE",
-                                    warehouseId = warehouse.warehouseId,
-                                    supplierId = selectedSupplier?.supplierId,
-                                    note = note.takeIf { it.isNotBlank() },
-                                    details = requestDetails
+                                viewModel.submitExportTransaction(
+                                    editingTransaction.transactionId,
+                                    onSuccess = { onCreatedSuccess(editingTransaction.transactionId) },
+                                    onError = { errorMessage = it }
                                 )
-                                val onSaved: (TransactionDetail) -> Unit = { savedDetail ->
-                                    isLoading = false
-                                    onSuccess(savedDetail.transactionId)
-                                }
-                                val onSaveError: (String) -> Unit = { err ->
-                                    isLoading = false
-                                    errorMessage = err
-                                }
-                                if (draftTransactionId == null) {
-                                    viewModel.createTransaction(request, onSaved, onSaveError)
-                                } else {
-                                    viewModel.updateTransaction(
-                                        draftTransactionId,
-                                        UpdateTransactionRequest(
-                                            warehouseId = warehouse.warehouseId,
-                                            supplierId = selectedSupplier?.supplierId,
-                                            note = request.note,
-                                            details = request.details
-                                        ),
-                                        onSaved,
-                                        onSaveError
-                                    )
-                                }
                             },
-                            modifier = Modifier.fillMaxWidth().height(50.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = CrudColors.Primary),
-                            shape = CrudStyles.ButtonShape,
-                            enabled = !isLoading
+                            enabled = createState !is CreateExportUiState.Loading,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(52.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF27844B)
+                            )
                         ) {
-                            if (isLoading) {
-                                CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp))
-                            } else {
-                                Text(if (draftTransactionId == null) "Lưu Phiếu Nhập (DRAFT)" else "Cập nhật Phiếu Nhập (DRAFT)", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                            }
+                            Text("Gửi duyệt", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+
+                    if (editingTransaction != null && editingTransaction.status == "PENDING") {
+                        Button(
+                            onClick = {
+                                viewModel.approveExportTransaction(
+                                    editingTransaction.transactionId,
+                                    onSuccess = { onCreatedSuccess(editingTransaction.transactionId) },
+                                    onError = { errorMessage = it }
+                                )
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(52.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF27844B))
+                        ) {
+                            Text("Duyệt", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        }
+
+                        Button(
+                            onClick = { showRejectDialog = true },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(52.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = CrudColors.DangerAction)
+                        ) {
+                            Text("Từ chối", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+
+                    if (editingTransaction != null && (editingTransaction.status == "DRAFT" || editingTransaction.status == "PENDING")) {
+                        OutlinedButton(
+                            onClick = { showCancelDialog = true },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(52.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, CrudColors.DangerAction)
+                        ) {
+                            Text("Hủy phiếu", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = CrudColors.DangerAction)
+                        }
+                    }
+
+                    if (editingTransaction != null && editingTransaction.status == "APPROVED") {
+                        Button(
+                            onClick = {
+                                viewModel.completeExportTransaction(
+                                    editingTransaction.transactionId,
+                                    onSuccess = { onCreatedSuccess(editingTransaction.transactionId) },
+                                    onError = { errorMessage = it }
+                                )
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(52.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF27844B))
+                        ) {
+                            Text("Hoàn tất xuất kho", fontSize = 14.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
             }
         }
     }
+
+    if (showCancelDialog && editingTransaction != null) {
+        AlertDialog(
+            onDismissRequest = { showCancelDialog = false },
+            title = { Text("Hủy phiếu xuất kho") },
+            text = {
+                Column {
+                    Text("Nhập lý do hủy phiếu (bắt buộc):", fontSize = 13.sp)
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = cancellationReasonInput,
+                        onValueChange = { cancellationReasonInput = it },
+                        placeholder = { Text("VD: Khách hàng hủy đơn, lập sai thông tin...") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        if (cancellationReasonInput.isNotBlank()) {
+                            viewModel.cancelExportTransaction(
+                                editingTransaction.transactionId,
+                                cancellationReasonInput,
+                                onSuccess = {
+                                    showCancelDialog = false
+                                    onCreatedSuccess(editingTransaction.transactionId)
+                                },
+                                onError = { errorMessage = it }
+                            )
+                        }
+                    }
+                ) {
+                    Text("Xác nhận hủy", color = CrudColors.DangerAction)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCancelDialog = false }) {
+                    Text("Đóng")
+                }
+            }
+        )
+    }
+
+    if (showRejectDialog && editingTransaction != null) {
+        AlertDialog(
+            onDismissRequest = { showRejectDialog = false },
+            title = { Text("Từ chối phiếu xuất kho") },
+            text = {
+                Column {
+                    Text("Nhập lý do từ chối (bắt buộc):", fontSize = 13.sp)
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = rejectionReasonInput,
+                        onValueChange = { rejectionReasonInput = it },
+                        placeholder = { Text("VD: Tồn kho thực tế không đủ...") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        if (rejectionReasonInput.isNotBlank()) {
+                            viewModel.rejectExportTransaction(
+                                editingTransaction.transactionId,
+                                rejectionReasonInput,
+                                onSuccess = {
+                                    showRejectDialog = false
+                                    onCreatedSuccess(editingTransaction.transactionId)
+                                },
+                                onError = { errorMessage = it }
+                            )
+                        }
+                    }
+                ) {
+                    Text("Xác nhận từ chối", color = CrudColors.DangerAction)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRejectDialog = false }) {
+                    Text("Hủy")
+                }
+            }
+        )
+    }
+}
+
+// ─── Form Item Card ────────────────────────────────────────────────────────────
+
+@Composable
+private fun ExportItemCard(
+    index: Int,
+    item: ExportItemState,
+    subtype: String,
+    canDelete: Boolean,
+    onDelete: () -> Unit,
+    onFefoClick: () -> Unit = {},
+    onUpdate: (ExportItemState) -> Unit
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(0.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, CrudColors.BorderColor),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    color = CrudColors.Primary,
+                    shape = CircleShape,
+                    modifier = Modifier.size(26.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text("${index + 1}", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(
+                        onClick = onFefoClick,
+                        contentPadding = PaddingValues(horizontal = 6.dp)
+                    ) {
+                        Text("Gợi ý FEFO", fontSize = 11.sp, color = CrudColors.Primary, fontWeight = FontWeight.Bold)
+                    }
+                    if (canDelete) {
+                        IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
+                            Icon(Icons.Default.Delete, null, tint = CrudColors.DangerAction, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+            }
+
+            // Product ID
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f)) {
+                    FormLabel("Mã SP (ID) *")
+                    OutlinedTextField(
+                        value = if (item.productId > 0) item.productId.toString() else "",
+                        onValueChange = { v ->
+                            onUpdate(item.copy(productId = v.toLongOrNull() ?: 0L))
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text("VD: 1", color = Color(0xFFB8BED0)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        shape = RoundedCornerShape(10.dp),
+                        colors = formFieldColors()
+                    )
+                }
+                Column(Modifier.weight(1f)) {
+                    FormLabel("Mã lô")
+                    OutlinedTextField(
+                        value = item.batchCode,
+                        onValueChange = { onUpdate(item.copy(batchCode = it)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text("VD: LO001", color = Color(0xFFB8BED0)) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(10.dp),
+                        colors = formFieldColors()
+                    )
+                    Text(
+                        if (subtype == "DISPOSAL") "Cho phép xuất hủy lô đã hết hạn" else "Không xuất lô hết hạn",
+                        fontSize = 10.sp,
+                        color = if (subtype == "DISPOSAL") CrudColors.Primary else CrudColors.TextSecondary,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f)) {
+                    FormLabel("Số lượng *")
+                    OutlinedTextField(
+                        value = if (item.quantity > BigDecimal.ZERO) item.quantity.toPlainString() else "",
+                        onValueChange = { v ->
+                            onUpdate(item.copy(quantity = v.toBigDecimalOrNull() ?: BigDecimal.ZERO))
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text("0", color = Color(0xFFB8BED0)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true,
+                        shape = RoundedCornerShape(10.dp),
+                        colors = formFieldColors()
+                    )
+                    Text("Kiểm tra tồn khả dụng tự động theo kho", fontSize = 10.sp, color = CrudColors.TextSecondary, modifier = Modifier.padding(top = 2.dp))
+                }
+                Column(Modifier.weight(1f)) {
+                    FormLabel("Đơn giá")
+                    OutlinedTextField(
+                        value = if (item.unitPrice > BigDecimal.ZERO) item.unitPrice.toPlainString() else "",
+                        onValueChange = { v ->
+                            onUpdate(item.copy(unitPrice = v.toBigDecimalOrNull() ?: BigDecimal.ZERO))
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text("0", color = Color(0xFFB8BED0)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true,
+                        shape = RoundedCornerShape(10.dp),
+                        colors = formFieldColors()
+                    )
+                }
+            }
+
+            // Ghi chú dòng
+            FormLabel("Ghi chú dòng")
+            OutlinedTextField(
+                value = item.note,
+                onValueChange = { onUpdate(item.copy(note = it)) },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("Ghi chú tuỳ chọn", color = Color(0xFFB8BED0)) },
+                singleLine = true,
+                shape = RoundedCornerShape(10.dp),
+                colors = formFieldColors()
+            )
+        }
+    }
+}
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+@Composable
+private fun SectionCard(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(0.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, CrudColors.BorderColor),
+        shape = RoundedCornerShape(14.dp)
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text(title, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = CrudColors.TextPrimary)
+            Spacer(Modifier.height(14.dp))
+            content()
+        }
+    }
+}
+
+@Composable
+private fun FormLabel(text: String) {
+    Text(
+        text,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = CrudColors.TextSecondary,
+        modifier = Modifier.padding(bottom = 5.dp)
+    )
+}
+
+@Composable
+private fun formFieldColors() = OutlinedTextFieldDefaults.colors(
+    unfocusedContainerColor = Color.White,
+    focusedContainerColor = Color.White,
+    unfocusedBorderColor = CrudColors.BorderColor,
+    focusedBorderColor = CrudColors.Primary
+)
+
+/** State nội bộ cho mỗi dòng sản phẩm trong form — xem data/model/ExportItemState.kt */
+
+private data class ExportItemState(
+    val productId: Long = 0,
+    val batchCode: String = "",
+    val quantity: BigDecimal = BigDecimal.ZERO,
+    val unitPrice: BigDecimal = BigDecimal.ZERO,
+    val note: String = ""
+)
+
+private fun emptyExportItem() = ExportItemState()
+
+private fun validate(
+    warehouse: WarehouseOption?,
+    targetWarehouse: WarehouseOption?,
+    subtype: String,
+    note: String,
+    items: List<ExportItemState>
+): String {
+    if (warehouse == null) return "Vui lòng chọn kho xuất nguồn."
+
+    if (subtype == "INTERNAL") {
+        if (targetWarehouse == null) return "Xuất chuyển nội bộ (INTERNAL) yêu cầu chọn Kho đích."
+        if (targetWarehouse.warehouseId == warehouse.warehouseId) return "Kho đích không được trùng với Kho xuất nguồn."
+    }
+
+    if (subtype == "DISPOSAL" && note.isBlank()) {
+        return "Xuất hủy / thanh lý (DISPOSAL) yêu cầu nhập ghi chú nguyên nhân."
+    }
+
+    val seenPairs = mutableSetOf<Pair<Long, String>>()
+    for ((idx, item) in items.withIndex()) {
+        val lineNo = idx + 1
+        if (item.productId <= 0) return "Dòng $lineNo: Mã sản phẩm không hợp lệ."
+        if (item.quantity <= BigDecimal.ZERO) return "Dòng $lineNo: Số lượng phải lớn hơn 0."
+        if (
+            item.quantity.stripTrailingZeros().scale() > 0 ||
+            item.quantity > BigDecimal.valueOf(Int.MAX_VALUE.toLong())
+        ) {
+            return "Dòng $lineNo: Số lượng phải là số nguyên không vượt quá ${Int.MAX_VALUE}."
+        }
+        if (item.unitPrice < BigDecimal.ZERO) return "Dòng $lineNo: Đơn giá không được âm."
+
+        val key = Pair(item.productId, item.batchCode.trim().uppercase())
+        if (key in seenPairs) {
+            return "Dòng $lineNo: Sản phẩm ID ${item.productId} với mã lô '${item.batchCode}' bị trùng lặp với dòng trước."
+        }
+        seenPairs.add(key)
+    }
+    return ""
 }
