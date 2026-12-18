@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tune
@@ -36,7 +37,8 @@ fun ProductListScreen(
     onProductClick: (Product) -> Unit,
     onAddClick: () -> Unit,
     onScanClick: () -> Unit,
-    onMenuClick: (() -> Unit)? = null
+    onMenuClick: (() -> Unit)? = null,
+    onReportClick: (() -> Unit)? = null
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
@@ -69,6 +71,14 @@ fun ProductListScreen(
                 subtitle = if (selectedWarehouseName != null) "Xem sản phẩm theo kho" else "Danh sách sản phẩm trong kho",
                 onMenu = onMenuClick,
                 actions = {
+                    if (onReportClick != null) {
+                        IconButton(
+                            onClick = onReportClick,
+                            modifier = Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.18f))
+                        ) {
+                            Icon(Icons.Default.Assessment, contentDescription = "Báo cáo", tint = Color.White)
+                        }
+                    }
                     // UC08: Thêm sản phẩm - CHỈ ADMIN
                     if (isAdmin) {
                         IconButton(

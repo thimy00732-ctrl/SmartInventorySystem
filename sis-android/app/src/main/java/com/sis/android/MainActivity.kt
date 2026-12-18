@@ -43,6 +43,7 @@ import com.sis.android.ui.staffmanagement.StaffManagementDetailScreen
 import com.sis.android.ui.staffmanagement.StaffManagementFormScreen
 import com.sis.android.ui.staffmanagement.StaffManagementListScreen
 import com.sis.android.ui.staffmanagement.StaffManagementViewModel
+import com.sis.android.ui.reports.ReportScreen
 import com.sis.android.ui.theme.SISTheme
 import com.sis.android.ui.viewmodel.ProductViewModel
 import com.sis.android.ui.viewmodel.CategoryViewModel
@@ -366,21 +367,15 @@ fun MainScreen(
                     }
                     
                     currentScreen.startsWith("reports/") -> {
-                        com.sis.android.ui.components.PlaceholderScreen(
-                            title = when (currentScreen) {
-                                "reports/inventory" -> "Báo cáo tồn kho"
-                                "reports/movements" -> "Báo cáo xuất nhập"
-                                "reports/expiry" -> "Báo cáo hàng cận hạn"
-                                "reports/stocktake" -> "Báo cáo kiểm kê"
-                                "reports/value" -> "Báo cáo giá trị tồn kho"
-                                else -> "Báo cáo & Thống kê"
+                        ReportScreen(
+                            onBackClick = { currentScreen = "LIST" },
+                            initialReportType = when (currentScreen) {
+                                "reports/movements" -> "inventory-movements"
+                                "reports/expiry" -> "expiring-inventory"
+                                "reports/stocktake" -> "stocktake-discrepancies"
+                                else -> "inventory-summary"
                             },
-                            description = "Chức năng đang được phát triển. Backend API đang xây dựng.",
-                            onMenuClick = {
-                                scope.launch {
-                                    if (drawerState.isClosed) drawerState.open() else drawerState.close()
-                                }
-                            }
+                            isAdmin = currentUser.role == "ADMIN"
                         )
                     }
                     
@@ -558,6 +553,9 @@ fun AppContent(
                 },
                 onScanClick = {
                     onScreenChange("SCANNER")
+                },
+                onReportClick = {
+                    onScreenChange("reports/inventory")
                 },
                 onMenuClick = onMenuClick
             )

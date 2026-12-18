@@ -10,3 +10,7 @@
 .env
 .env.*
 !.env.example
+
+# Kotlin / Gradle generated files
+sis-backend/.kotlin/
+sis-backend/bin/

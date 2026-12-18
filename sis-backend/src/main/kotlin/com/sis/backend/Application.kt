@@ -29,6 +29,7 @@ import com.sis.backend.routes.authRoutes
 import com.sis.backend.routes.categoryRoutes
 import com.sis.backend.routes.inventoryRoutes
 import com.sis.backend.routes.productRoutes
+import com.sis.backend.routes.reportRoutes
 import com.sis.backend.routes.stockLedgerRoutes
 import com.sis.backend.routes.supplierRoutes
 import com.sis.backend.routes.stocktakeRoutes
@@ -40,6 +41,9 @@ import com.sis.backend.service.AlertService
 import com.sis.backend.service.CategoryService
 import com.sis.backend.service.InventoryService
 import com.sis.backend.service.ProductService
+import com.sis.backend.repository.ReportRepository
+import com.sis.backend.service.ReportExportService
+import com.sis.backend.service.ReportService
 import com.sis.backend.service.StockLedgerService
 import com.sis.backend.service.SupplierService
 import com.sis.backend.service.StocktakeService
@@ -224,6 +228,11 @@ fun Application.module() {
         )
 
         warehouseRoutes(dataSource)
+
+        reportRoutes(
+            ReportService(ReportRepository(dataSource)),
+            ReportExportService()
+        )
     }
 }
 

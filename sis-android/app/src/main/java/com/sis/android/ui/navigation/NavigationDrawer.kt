@@ -774,11 +774,13 @@ private fun buildNavigationItems(currentUser: User?): List<NavigationItem> {
                 ))
                 
                 // UC103: Báo cáo chênh lệch kiểm kê - Cả hai role
-                add(NavigationChild(
-                    id = "reports_stocktake",
-                    title = "Báo cáo kiểm kê",
-                    route = "reports/stocktake"
-                ))
+                if (isAdmin) {
+                    add(NavigationChild(
+                        id = "reports_stocktake",
+                        title = "Báo cáo kiểm kê",
+                        route = "reports/stocktake"
+                    ))
+                }
                 
                 // UC91: Báo cáo giá trị tồn kho (giá vốn) - CHỈ ADMIN
                 if (isAdmin) {
