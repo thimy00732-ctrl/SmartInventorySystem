@@ -64,6 +64,13 @@ fun Route.inventoryRoutes(
                 inventoryController.updateReservedQuantity(call)
             }
         }
+
+        // US-77 / UC77: Cảnh báo hàng cận hạn sử dụng
+        requireRole(*RolePolicy.INVENTORY_EXPIRY_ALERTS.toTypedArray()) {
+            get("/expiry-alerts") {
+                inventoryController.getExpiryAlerts(call)
+            }
+        }
         
         /**
          * Dropdown options cho filter; chỉ role được xem tồn kho mới được truy cập.
@@ -93,6 +100,12 @@ fun Route.inventoryRoutes(
                         mapOf("error" to "Lỗi khi lấy filter options: ${exception.message}")
                     )
                 }
+            }
+        }
+        // US-80 / UC80: Đề xuất chọn lô xuất kho theo quy tắc FEFO
+        requireRole(*RolePolicy.INVENTORY_FEFO.toTypedArray()) {
+            get("/recommend-fefo") {
+                inventoryController.recommendFefoBatches(call)
             }
         }
     }

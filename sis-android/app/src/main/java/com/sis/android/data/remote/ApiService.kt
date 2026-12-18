@@ -533,4 +533,63 @@ interface ApiService {
     suspend fun cancelTransaction(
         @Path("id") transactionId: Long
     ): TransactionDetail
+
+    @POST("api/transactions/export")
+    suspend fun createExportTransaction(
+        @Body request: com.sis.android.data.model.CreateExportTransactionRequest
+    ): com.sis.android.data.model.CreateExportTransactionResponse
+
+    @PUT("api/transactions/export/{id}")
+    suspend fun updateExportTransaction(
+        @Path("id") transactionId: Long,
+        @Body request: com.sis.android.data.model.CreateExportTransactionRequest
+    ): com.sis.android.data.model.CreateExportTransactionResponse
+
+    @POST("api/transactions/export/{id}/submit")
+    suspend fun submitExportTransaction(
+        @Path("id") transactionId: Long
+    ): com.sis.android.data.model.SubmitExportTransactionResponse
+
+    @POST("api/transactions/export/{id}/approve")
+    suspend fun approveExportTransaction(
+        @Path("id") transactionId: Long
+    ): com.sis.android.data.model.ApproveExportTransactionResponse
+
+    @POST("api/transactions/export/{id}/reject")
+    suspend fun rejectExportTransaction(
+        @Path("id") transactionId: Long,
+        @Body request: com.sis.android.data.model.RejectExportTransactionRequest
+    ): com.sis.android.data.model.RejectExportTransactionResponse
+
+    @POST("api/transactions/export/{id}/complete")
+    suspend fun completeExportTransaction(
+        @Path("id") transactionId: Long
+    ): com.sis.android.data.model.CompleteExportTransactionResponse
+
+    @POST("api/transactions/export/{id}/cancel")
+    suspend fun cancelExportTransaction(
+        @Path("id") transactionId: Long,
+        @Body request: com.sis.android.data.model.CancelExportTransactionRequest
+    ): com.sis.android.data.model.CancelExportTransactionResponse
+
+    @GET("api/inventory/recommend-fefo")
+    suspend fun getFefoRecommendation(
+        @Query("warehouseId") warehouseId: Long,
+        @Query("productId") productId: Long,
+        @Query("requestedQuantity") requestedQuantity: java.math.BigDecimal
+    ): com.sis.android.data.model.FefoRecommendationResponse
+
+    @GET("api/inventory/expiry-alerts")
+    suspend fun getExpiryAlerts(
+        @Query("warehouseId") warehouseId: Long? = null,
+        @Query("daysThreshold") daysThreshold: Int = 30,
+        @Query("categoryId") categoryId: Long? = null,
+        @Query("supplierId") supplierId: Long? = null,
+        @Query("keyword") keyword: String? = null,
+        @Query("page") page: Int = 1,
+        @Query("size") size: Int = 10
+    ): com.sis.android.data.model.InventoryExpiryAlertPageResponse
+
+    @GET("api/warehouses")
+    suspend fun getWarehouses(): List<com.sis.android.data.model.WarehouseOption>
 }

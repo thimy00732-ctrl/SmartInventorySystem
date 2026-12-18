@@ -641,6 +641,12 @@ private fun buildNavigationItems(currentUser: User?): List<NavigationItem> {
                     route = "inventory/alerts",
                     badge = BadgeInfo(count = 12, color = CrudColors.WarnText)
                 ))
+
+                add(NavigationChild(
+                    id = "inventory_expiry_alerts",
+                    title = "Cảnh báo hàng cận hạn",
+                    route = "inventory/expiry-alerts"
+                ))
                 
                 // UC36: Sổ ghi nhận tồn kho - Cả hai role
                 add(NavigationChild(

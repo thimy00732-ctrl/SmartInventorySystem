@@ -87,4 +87,30 @@ class TransactionController(
 
     suspend fun getPrintData(transactionId: Long) =
         transactionService.getPrintData(transactionId)
+
+    suspend fun createExportDraft(
+        userId: Long,
+        request: com.sis.backend.dto.CreateExportTransactionRequest
+    ) = transactionService.createExportDraft(userId, request)
+
+    suspend fun updateExportDraft(
+        transactionId: Long,
+        userId: Long,
+        request: com.sis.backend.dto.UpdateExportTransactionRequest
+    ) = transactionService.updateExportDraft(transactionId, userId, request)
+
+    suspend fun submitExportForApproval(transactionId: Long, userId: Long) =
+        transactionService.submitExportForApproval(transactionId, userId)
+
+    suspend fun approveExport(transactionId: Long, userId: Long) =
+        transactionService.approveExport(transactionId, userId)
+
+    suspend fun rejectExport(transactionId: Long, userId: Long, rejectionReason: String) =
+        transactionService.rejectExport(transactionId, userId, rejectionReason)
+
+    suspend fun completeExport(transactionId: Long, userId: Long) =
+        transactionService.completeExport(transactionId, userId)
+
+    suspend fun cancelExport(transactionId: Long, userId: Long, cancellationReason: String) =
+        transactionService.cancelExport(transactionId, userId, cancellationReason)
 }

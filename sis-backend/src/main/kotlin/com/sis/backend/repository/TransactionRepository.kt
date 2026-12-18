@@ -829,7 +829,855 @@ class TransactionRepository(
             )
         }
     }
-    
+
+    /**
+     * US-52 / UC52: Lấy số lượng tồn kho khả dụng (stock_quantity - reserved_quantity)
+     * của sản phẩm/lô tại kho xuất nguồn.
+     */
+    fun getAvailableQuantity(
+        warehouseId: Long,
+        productId: Long,
+        batchCode: String
+    ): BigDecimal {
+        val query = """
+            SELECT (stock_quantity - reserved_quantity) AS available_qty
+            FROM inventory
+            WHERE warehouse_id = ?
+              AND product_id = ?
+              AND batch_code = ?
+        """.trimIndent()
+
+        return dataSource.connection.use { conn ->
+            conn.prepareStatement(query).use { stmt ->
+                stmt.setLong(1, warehouseId)
+                stmt.setLong(2, productId)
+                stmt.setString(3, batchCode.trim())
+                stmt.executeQuery().use { rs ->
+                    if (rs.next()) {
+                        rs.getBigDecimal("available_qty") ?: BigDecimal.ZERO
+                    } else {
+                        BigDecimal.ZERO
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * US-78 / UC78: Lấy ngày hết hạn (expiry_date) của lô hàng từ bảng inventory.
+     */
+    fun getBatchExpiryDate(
+        warehouseId: Long,
+        productId: Long,
+        batchCode: String
+    ): LocalDate? {
+        val query = """
+            SELECT expiry_date
+            FROM inventory
+            WHERE warehouse_id = ? AND product_id = ? AND batch_code = ?
+        """.trimIndent()
+
+        return dataSource.connection.use { conn ->
+            conn.prepareStatement(query).use { stmt ->
+                stmt.setLong(1, warehouseId)
+                stmt.setLong(2, productId)
+                stmt.setString(3, batchCode.trim())
+                stmt.executeQuery().use { rs ->
+                    if (rs.next()) {
+                        rs.getDate("expiry_date")?.toLocalDate()
+                    } else {
+                        null
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * US-49 / UC49: Tạo phiếu xuất kho ở trạng thái DRAFT.
+     * Sử dụng JDBC transaction để insert vào `transactions` và `transaction_details`.
+     */
+    fun createExportDraftTransaction(
+        userId: Long,
+        request: CreateExportTransactionRequest
+    ): CreateExportTransactionResponse {
+        val insertTxSql = """
+            INSERT INTO transactions (
+                warehouse_id, target_warehouse_id, user_id, transaction_type, transaction_subtype, status, note, created_at
+            ) VALUES (?, ?, ?, 'EXPORT', ?, 'DRAFT', ?, NOW())
+        """.trimIndent()
+
+        val insertDetailSql = """
+            INSERT INTO transaction_details (
+                transaction_id, product_id, batch_code, quantity, unit_price, note
+            ) VALUES (?, ?, ?, ?, ?, ?)
+        """.trimIndent()
+
+        val selectWarehouseSql = "SELECT warehouse_name FROM warehouses WHERE warehouse_id = ?"
+        val selectUserSql = "SELECT full_name FROM users WHERE user_id = ?"
+
+        var transactionId: Long = -1
+        var warehouseName = ""
+        var targetWarehouseName: String? = null
+        var userName: String? = null
+
+        dataSource.connection.use { conn ->
+            conn.autoCommit = false
+            try {
+                // Fetch warehouse_name
+                conn.prepareStatement(selectWarehouseSql).use { stmt ->
+                    stmt.setLong(1, request.warehouseId)
+                    stmt.executeQuery().use { rs ->
+                        if (rs.next()) {
+                            warehouseName = rs.getString("warehouse_name") ?: ""
+                        }
+                    }
+                }
+
+                // Fetch target_warehouse_name if targetWarehouseId != null
+                request.targetWarehouseId?.let { targetId ->
+                    conn.prepareStatement(selectWarehouseSql).use { stmt ->
+                        stmt.setLong(1, targetId)
+                        stmt.executeQuery().use { rs ->
+                            if (rs.next()) {
+                                targetWarehouseName = rs.getString("warehouse_name")
+                            }
+                        }
+                    }
+                }
+
+                // Fetch user full_name
+                conn.prepareStatement(selectUserSql).use { stmt ->
+                    stmt.setLong(1, userId)
+                    stmt.executeQuery().use { rs ->
+                        if (rs.next()) {
+                            userName = rs.getString("full_name")
+                        }
+                    }
+                }
+
+                // Insert into transactions
+                conn.prepareStatement(insertTxSql, java.sql.Statement.RETURN_GENERATED_KEYS).use { stmt ->
+                    stmt.setLong(1, request.warehouseId)
+                    if (request.targetWarehouseId != null) {
+                        stmt.setLong(2, request.targetWarehouseId)
+                    } else {
+                        stmt.setNull(2, java.sql.Types.BIGINT)
+                    }
+                    stmt.setLong(3, userId)
+                    stmt.setString(4, request.subtype)
+                    stmt.setString(5, request.note)
+                    stmt.executeUpdate()
+
+                    stmt.generatedKeys.use { keys ->
+                        if (keys.next()) {
+                            transactionId = keys.getLong(1)
+                        } else {
+                            throw java.sql.SQLException("Tạo phiếu xuất kho thất bại, không lấy được ID")
+                        }
+                    }
+                }
+
+                // Insert details
+                conn.prepareStatement(insertDetailSql).use { stmt ->
+                    for (item in request.items) {
+                        stmt.setLong(1, transactionId)
+                        stmt.setLong(2, item.productId)
+                        stmt.setString(3, item.batchCode)
+                        stmt.setBigDecimal(4, item.quantity)
+                        stmt.setBigDecimal(5, item.unitPrice)
+                        stmt.setString(6, item.note)
+                        stmt.addBatch()
+                    }
+                    stmt.executeBatch()
+                }
+
+                conn.commit()
+            } catch (e: Exception) {
+                conn.rollback()
+                throw e
+            } finally {
+                conn.autoCommit = true
+            }
+        }
+
+        val totalLines = request.items.size
+        val totalQuantity = request.items.fold(BigDecimal.ZERO) { acc, item -> acc.add(item.quantity) }
+        val totalValue = request.items.fold(BigDecimal.ZERO) { acc, item -> acc.add(item.quantity.multiply(item.unitPrice)) }
+
+        return CreateExportTransactionResponse(
+            transactionId = transactionId,
+            transactionType = "EXPORT",
+            transactionSubtype = request.subtype,
+            status = "DRAFT",
+            warehouseId = request.warehouseId,
+            warehouseName = warehouseName,
+            targetWarehouseId = request.targetWarehouseId,
+            targetWarehouseName = targetWarehouseName,
+            createdById = userId,
+            createdByName = userName,
+            note = request.note,
+            createdAt = LocalDate.now().toString(),
+            totalLines = totalLines,
+            totalQuantity = totalQuantity,
+            totalValue = totalValue
+        )
+    }
+
+    /**
+     * US-53 / UC53: Cập nhật phiếu xuất kho DRAFT.
+     * Sử dụng JDBC transaction để update `transactions` và thay thế chi tiết trong `transaction_details`.
+     */
+    fun updateExportDraftTransaction(
+        transactionId: Long,
+        userId: Long,
+        request: UpdateExportTransactionRequest
+    ): CreateExportTransactionResponse {
+        val updateTxSql = """
+            UPDATE transactions
+            SET warehouse_id = ?, target_warehouse_id = ?, transaction_subtype = ?, note = ?, updated_at = NOW()
+            WHERE transaction_id = ? AND status = 'DRAFT'
+        """.trimIndent()
+
+        val deleteDetailsSql = "DELETE FROM transaction_details WHERE transaction_id = ?"
+
+        val insertDetailSql = """
+            INSERT INTO transaction_details (
+                transaction_id, product_id, batch_code, quantity, unit_price, note
+            ) VALUES (?, ?, ?, ?, ?, ?)
+        """.trimIndent()
+
+        val selectWarehouseSql = "SELECT warehouse_name FROM warehouses WHERE warehouse_id = ?"
+        val selectUserSql = "SELECT full_name FROM users WHERE user_id = ?"
+
+        var warehouseName = ""
+        var targetWarehouseName: String? = null
+        var userName: String? = null
+
+        dataSource.connection.use { conn ->
+            conn.autoCommit = false
+            try {
+                // Fetch warehouse_name
+                conn.prepareStatement(selectWarehouseSql).use { stmt ->
+                    stmt.setLong(1, request.warehouseId)
+                    stmt.executeQuery().use { rs ->
+                        if (rs.next()) {
+                            warehouseName = rs.getString("warehouse_name") ?: ""
+                        }
+                    }
+                }
+
+                // Fetch target_warehouse_name if targetWarehouseId != null
+                request.targetWarehouseId?.let { targetId ->
+                    conn.prepareStatement(selectWarehouseSql).use { stmt ->
+                        stmt.setLong(1, targetId)
+                        stmt.executeQuery().use { rs ->
+                            if (rs.next()) {
+                                targetWarehouseName = rs.getString("warehouse_name")
+                            }
+                        }
+                    }
+                }
+
+                // Fetch user full_name
+                conn.prepareStatement(selectUserSql).use { stmt ->
+                    stmt.setLong(1, userId)
+                    stmt.executeQuery().use { rs ->
+                        if (rs.next()) {
+                            userName = rs.getString("full_name")
+                        }
+                    }
+                }
+
+                // Update transactions table
+                conn.prepareStatement(updateTxSql).use { stmt ->
+                    stmt.setLong(1, request.warehouseId)
+                    if (request.targetWarehouseId != null) {
+                        stmt.setLong(2, request.targetWarehouseId)
+                    } else {
+                        stmt.setNull(2, java.sql.Types.BIGINT)
+                    }
+                    stmt.setString(3, request.subtype)
+                    stmt.setString(4, request.note)
+                    stmt.setLong(5, transactionId)
+                    val rows = stmt.executeUpdate()
+                    if (rows == 0) {
+                        throw java.sql.SQLException("Cập nhật thất bại: Phiếu không tồn tại hoặc không ở trạng thái DRAFT")
+                    }
+                }
+
+                // Delete old details
+                conn.prepareStatement(deleteDetailsSql).use { stmt ->
+                    stmt.setLong(1, transactionId)
+                    stmt.executeUpdate()
+                }
+
+                // Insert new details
+                conn.prepareStatement(insertDetailSql).use { stmt ->
+                    for (item in request.items) {
+                        stmt.setLong(1, transactionId)
+                        stmt.setLong(2, item.productId)
+                        stmt.setString(3, item.batchCode)
+                        stmt.setBigDecimal(4, item.quantity)
+                        stmt.setBigDecimal(5, item.unitPrice)
+                        stmt.setString(6, item.note)
+                        stmt.addBatch()
+                    }
+                    stmt.executeBatch()
+                }
+
+                conn.commit()
+            } catch (e: Exception) {
+                conn.rollback()
+                throw e
+            } finally {
+                conn.autoCommit = true
+            }
+        }
+
+        val totalLines = request.items.size
+        val totalQuantity = request.items.fold(BigDecimal.ZERO) { acc, item -> acc.add(item.quantity) }
+        val totalValue = request.items.fold(BigDecimal.ZERO) { acc, item -> acc.add(item.quantity.multiply(item.unitPrice)) }
+
+        return CreateExportTransactionResponse(
+            transactionId = transactionId,
+            transactionType = "EXPORT",
+            transactionSubtype = request.subtype,
+            status = "DRAFT",
+            warehouseId = request.warehouseId,
+            warehouseName = warehouseName,
+            targetWarehouseId = request.targetWarehouseId,
+            targetWarehouseName = targetWarehouseName,
+            createdById = userId,
+            createdByName = userName,
+            note = request.note,
+            createdAt = LocalDate.now().toString(),
+            totalLines = totalLines,
+            totalQuantity = totalQuantity,
+            totalValue = totalValue
+        )
+    }
+
+    /**
+     * US-54 / UC54: Gửi duyệt phiếu xuất kho DRAFT và TĂNG reserved_quantity trong inventory.
+     * Sử dụng JDBC transaction atomic để cập nhật `status = 'PENDING'`, `submitted_at = NOW()`
+     * và tăng `reserved_quantity = reserved_quantity + quantity` trong bảng `inventory`.
+     */
+    fun submitExportTransactionForApproval(
+        transactionId: Long,
+        userId: Long
+    ): SubmitExportTransactionResponse {
+        val updateTxSql = """
+            UPDATE transactions
+            SET status = 'PENDING', submitted_at = NOW(), updated_at = NOW()
+            WHERE transaction_id = ? AND status = 'DRAFT'
+        """.trimIndent()
+
+        val selectDetailsSql = """
+            SELECT product_id, batch_code, quantity
+            FROM transaction_details
+            WHERE transaction_id = ?
+        """.trimIndent()
+
+        val selectWarehouseSql = "SELECT warehouse_id FROM transactions WHERE transaction_id = ?"
+
+        val updateReservedQtySql = """
+            UPDATE inventory
+            SET reserved_quantity = reserved_quantity + ?, updated_at = NOW()
+            WHERE warehouse_id = ? AND product_id = ? AND batch_code = ?
+        """.trimIndent()
+
+        var warehouseId: Long = -1
+
+        dataSource.connection.use { conn ->
+            conn.autoCommit = false
+            try {
+                // Fetch warehouse_id
+                conn.prepareStatement(selectWarehouseSql).use { stmt ->
+                    stmt.setLong(1, transactionId)
+                    stmt.executeQuery().use { rs ->
+                        if (rs.next()) {
+                            warehouseId = rs.getLong("warehouse_id")
+                        } else {
+                            throw java.sql.SQLException("Không tìm thấy phiếu xuất kho")
+                        }
+                    }
+                }
+
+                // Update status = PENDING
+                conn.prepareStatement(updateTxSql).use { stmt ->
+                    stmt.setLong(1, transactionId)
+                    val rows = stmt.executeUpdate()
+                    if (rows == 0) {
+                        throw java.sql.SQLException("Gửi duyệt thất bại: Phiếu không ở trạng thái DRAFT")
+                    }
+                }
+
+                // Fetch details and update reserved_quantity
+                val items = mutableListOf<Triple<Long, String, BigDecimal>>()
+                conn.prepareStatement(selectDetailsSql).use { stmt ->
+                    stmt.setLong(1, transactionId)
+                    stmt.executeQuery().use { rs ->
+                        while (rs.next()) {
+                            items.add(
+                                Triple(
+                                    rs.getLong("product_id"),
+                                    rs.getString("batch_code") ?: "",
+                                    rs.getBigDecimal("quantity")
+                                )
+                            )
+                        }
+                    }
+                }
+
+                conn.prepareStatement(updateReservedQtySql).use { stmt ->
+                    for ((productId, batchCode, qty) in items) {
+                        stmt.setBigDecimal(1, qty)
+                        stmt.setLong(2, warehouseId)
+                        stmt.setLong(3, productId)
+                        stmt.setString(4, batchCode.trim())
+                        stmt.addBatch()
+                    }
+                    stmt.executeBatch()
+                }
+
+                conn.commit()
+            } catch (e: Exception) {
+                conn.rollback()
+                throw e
+            } finally {
+                conn.autoCommit = true
+            }
+        }
+
+        return SubmitExportTransactionResponse(
+            transactionId = transactionId,
+            transactionType = "EXPORT",
+            status = "PENDING",
+            submittedAt = LocalDate.now().toString()
+        )
+    }
+
+    /**
+     * US-55 / UC55: Phê duyệt phiếu xuất kho PENDING.
+     * Trừ stock_quantity, giảm reserved_quantity trong inventory và đổi status = 'APPROVED'.
+     */
+    fun approveExportTransaction(
+        transactionId: Long,
+        userId: Long
+    ): ApproveExportTransactionResponse {
+        val updateTxSql = """
+            UPDATE transactions
+            SET status = 'APPROVED', approved_by_id = ?, approved_at = NOW(), updated_at = NOW()
+            WHERE transaction_id = ? AND status = 'PENDING'
+        """.trimIndent()
+
+        val selectDetailsSql = """
+            SELECT product_id, batch_code, quantity
+            FROM transaction_details
+            WHERE transaction_id = ?
+        """.trimIndent()
+
+        val selectWarehouseSql = "SELECT warehouse_id FROM transactions WHERE transaction_id = ?"
+
+        val updateInventorySql = """
+            UPDATE inventory
+            SET stock_quantity = stock_quantity - ?,
+                reserved_quantity = reserved_quantity - ?,
+                updated_at = NOW()
+            WHERE warehouse_id = ? AND product_id = ? AND batch_code = ?
+        """.trimIndent()
+
+        var warehouseId: Long = -1
+
+        dataSource.connection.use { conn ->
+            conn.autoCommit = false
+            try {
+                conn.prepareStatement(selectWarehouseSql).use { stmt ->
+                    stmt.setLong(1, transactionId)
+                    stmt.executeQuery().use { rs ->
+                        if (rs.next()) {
+                            warehouseId = rs.getLong("warehouse_id")
+                        } else {
+                            throw java.sql.SQLException("Không tìm thấy phiếu xuất kho")
+                        }
+                    }
+                }
+
+                conn.prepareStatement(updateTxSql).use { stmt ->
+                    stmt.setLong(1, userId)
+                    stmt.setLong(2, transactionId)
+                    val rows = stmt.executeUpdate()
+                    if (rows == 0) {
+                        throw java.sql.SQLException("Phê duyệt thất bại: Phiếu không ở trạng thái PENDING")
+                    }
+                }
+
+                val items = mutableListOf<Triple<Long, String, BigDecimal>>()
+                conn.prepareStatement(selectDetailsSql).use { stmt ->
+                    stmt.setLong(1, transactionId)
+                    stmt.executeQuery().use { rs ->
+                        while (rs.next()) {
+                            items.add(
+                                Triple(
+                                    rs.getLong("product_id"),
+                                    rs.getString("batch_code") ?: "",
+                                    rs.getBigDecimal("quantity")
+                                )
+                            )
+                        }
+                    }
+                }
+
+                conn.prepareStatement(updateInventorySql).use { stmt ->
+                    for ((productId, batchCode, qty) in items) {
+                        stmt.setBigDecimal(1, qty)
+                        stmt.setBigDecimal(2, qty)
+                        stmt.setLong(3, warehouseId)
+                        stmt.setLong(4, productId)
+                        stmt.setString(5, batchCode.trim())
+                        stmt.addBatch()
+                    }
+                    stmt.executeBatch()
+                }
+
+                conn.commit()
+            } catch (e: Exception) {
+                conn.rollback()
+                throw e
+            } finally {
+                conn.autoCommit = true
+            }
+        }
+
+        return ApproveExportTransactionResponse(
+            transactionId = transactionId,
+            approvedById = userId,
+            approvedAt = LocalDate.now().toString()
+        )
+    }
+
+    /**
+     * US-55 / UC55: Từ chối phiếu xuất kho PENDING.
+     * Giảm reserved_quantity trong inventory, đổi status = 'REJECTED' và lưu rejection_reason.
+     */
+    fun rejectExportTransaction(
+        transactionId: Long,
+        userId: Long,
+        rejectionReason: String
+    ): RejectExportTransactionResponse {
+        val updateTxSql = """
+            UPDATE transactions
+            SET status = 'REJECTED', rejection_reason = ?, approved_by_id = ?, updated_at = NOW()
+            WHERE transaction_id = ? AND status = 'PENDING'
+        """.trimIndent()
+
+        val selectDetailsSql = """
+            SELECT product_id, batch_code, quantity
+            FROM transaction_details
+            WHERE transaction_id = ?
+        """.trimIndent()
+
+        val selectWarehouseSql = "SELECT warehouse_id FROM transactions WHERE transaction_id = ?"
+
+        val releaseReservedQtySql = """
+            UPDATE inventory
+            SET reserved_quantity = reserved_quantity - ?, updated_at = NOW()
+            WHERE warehouse_id = ? AND product_id = ? AND batch_code = ?
+        """.trimIndent()
+
+        var warehouseId: Long = -1
+
+        dataSource.connection.use { conn ->
+            conn.autoCommit = false
+            try {
+                conn.prepareStatement(selectWarehouseSql).use { stmt ->
+                    stmt.setLong(1, transactionId)
+                    stmt.executeQuery().use { rs ->
+                        if (rs.next()) {
+                            warehouseId = rs.getLong("warehouse_id")
+                        } else {
+                            throw java.sql.SQLException("Không tìm thấy phiếu xuất kho")
+                        }
+                    }
+                }
+
+                conn.prepareStatement(updateTxSql).use { stmt ->
+                    stmt.setString(1, rejectionReason)
+                    stmt.setLong(2, userId)
+                    stmt.setLong(3, transactionId)
+                    val rows = stmt.executeUpdate()
+                    if (rows == 0) {
+                        throw java.sql.SQLException("Từ chối thất bại: Phiếu không ở trạng thái PENDING")
+                    }
+                }
+
+                val items = mutableListOf<Triple<Long, String, BigDecimal>>()
+                conn.prepareStatement(selectDetailsSql).use { stmt ->
+                    stmt.setLong(1, transactionId)
+                    stmt.executeQuery().use { rs ->
+                        while (rs.next()) {
+                            items.add(
+                                Triple(
+                                    rs.getLong("product_id"),
+                                    rs.getString("batch_code") ?: "",
+                                    rs.getBigDecimal("quantity")
+                                )
+                            )
+                        }
+                    }
+                }
+
+                conn.prepareStatement(releaseReservedQtySql).use { stmt ->
+                    for ((productId, batchCode, qty) in items) {
+                        stmt.setBigDecimal(1, qty)
+                        stmt.setLong(2, warehouseId)
+                        stmt.setLong(3, productId)
+                        stmt.setString(4, batchCode.trim())
+                        stmt.addBatch()
+                    }
+                    stmt.executeBatch()
+                }
+
+                conn.commit()
+            } catch (e: Exception) {
+                conn.rollback()
+                throw e
+            } finally {
+                conn.autoCommit = true
+            }
+        }
+
+        return RejectExportTransactionResponse(
+            transactionId = transactionId,
+            rejectionReason = rejectionReason,
+            approvedById = userId
+        )
+    }
+
+    /**
+     * US-56 / UC56: Xác nhận xuất kho COMPLETED.
+     * Cập nhật status = 'COMPLETED', completed_at = NOW(), trừ tồn kho thực tế kho nguồn
+     * và cộng tồn kho kho đích nếu là xuất chuyển nội bộ (INTERNAL).
+     */
+    fun completeExportTransaction(
+        transactionId: Long,
+        userId: Long
+    ): CompleteExportTransactionResponse {
+        val updateTxSql = """
+            UPDATE transactions
+            SET status = 'COMPLETED', completed_at = NOW(), updated_at = NOW()
+            WHERE transaction_id = ? AND status IN ('APPROVED', 'PENDING', 'DRAFT')
+        """.trimIndent()
+
+        val selectTxInfoSql = "SELECT warehouse_id, target_warehouse_id, transaction_subtype, status FROM transactions WHERE transaction_id = ?"
+
+        val selectDetailsSql = """
+            SELECT product_id, batch_code, quantity
+            FROM transaction_details
+            WHERE transaction_id = ?
+        """.trimIndent()
+
+        val updateSourceInventorySql = """
+            UPDATE inventory
+            SET stock_quantity = stock_quantity - ?, updated_at = NOW()
+            WHERE warehouse_id = ? AND product_id = ? AND batch_code = ?
+        """.trimIndent()
+
+        val upsertTargetInventorySql = """
+            INSERT INTO inventory (warehouse_id, product_id, batch_code, stock_quantity, reserved_quantity, min_stock, max_stock, created_at, updated_at)
+            VALUES (?, ?, ?, ?, 0, 0, 1000, NOW(), NOW())
+            ON DUPLICATE KEY UPDATE stock_quantity = stock_quantity + VALUES(stock_quantity), updated_at = NOW()
+        """.trimIndent()
+
+        var sourceWarehouseId: Long = -1
+        var targetWarehouseId: Long? = null
+        var subtype = ""
+        var prevStatus = ""
+
+        dataSource.connection.use { conn ->
+            conn.autoCommit = false
+            try {
+                conn.prepareStatement(selectTxInfoSql).use { stmt ->
+                    stmt.setLong(1, transactionId)
+                    stmt.executeQuery().use { rs ->
+                        if (rs.next()) {
+                            sourceWarehouseId = rs.getLong("warehouse_id")
+                            targetWarehouseId = rs.getLong("target_warehouse_id").takeIf { !rs.wasNull() }
+                            subtype = rs.getString("transaction_subtype") ?: "SALE"
+                            prevStatus = rs.getString("status") ?: ""
+                        } else {
+                            throw java.sql.SQLException("Không tìm thấy phiếu xuất kho")
+                        }
+                    }
+                }
+
+                conn.prepareStatement(updateTxSql).use { stmt ->
+                    stmt.setLong(1, transactionId)
+                    val rows = stmt.executeUpdate()
+                    if (rows == 0) {
+                        throw java.sql.SQLException("Xác nhận hoàn tất thất bại: Phiếu không ở trạng thái hợp lệ để hoàn tất")
+                    }
+                }
+
+                val items = mutableListOf<Triple<Long, String, BigDecimal>>()
+                conn.prepareStatement(selectDetailsSql).use { stmt ->
+                    stmt.setLong(1, transactionId)
+                    stmt.executeQuery().use { rs ->
+                        while (rs.next()) {
+                            items.add(
+                                Triple(
+                                    rs.getLong("product_id"),
+                                    rs.getString("batch_code") ?: "",
+                                    rs.getBigDecimal("quantity")
+                                )
+                            )
+                        }
+                    }
+                }
+
+                if (prevStatus != "APPROVED") {
+                    conn.prepareStatement(updateSourceInventorySql).use { stmt ->
+                        for ((productId, batchCode, qty) in items) {
+                            stmt.setBigDecimal(1, qty)
+                            stmt.setLong(2, sourceWarehouseId)
+                            stmt.setLong(3, productId)
+                            stmt.setString(4, batchCode.trim())
+                            stmt.addBatch()
+                        }
+                        stmt.executeBatch()
+                    }
+                }
+
+                if (subtype == "INTERNAL" && targetWarehouseId != null && targetWarehouseId!! > 0) {
+                    conn.prepareStatement(upsertTargetInventorySql).use { stmt ->
+                        for ((productId, batchCode, qty) in items) {
+                            stmt.setLong(1, targetWarehouseId!!)
+                            stmt.setLong(2, productId)
+                            stmt.setString(3, batchCode.trim())
+                            stmt.setBigDecimal(4, qty)
+                            stmt.addBatch()
+                        }
+                        stmt.executeBatch()
+                    }
+                }
+
+                conn.commit()
+            } catch (e: Exception) {
+                conn.rollback()
+                throw e
+            } finally {
+                conn.autoCommit = true
+            }
+        }
+
+        return CompleteExportTransactionResponse(
+            transactionId = transactionId,
+            completedAt = LocalDate.now().toString()
+        )
+    }
+
+    /**
+     * US-57 / UC57: Hủy phiếu xuất kho DRAFT/PENDING và GIẢI PHÓNG reserved_quantity (nếu PENDING).
+     */
+    fun cancelExportTransaction(
+        transactionId: Long,
+        userId: Long,
+        cancellationReason: String
+    ): CancelExportTransactionResponse {
+        val updateTxSql = """
+            UPDATE transactions
+            SET status = 'CANCELLED', rejection_reason = ?, cancelled_at = NOW(), updated_at = NOW()
+            WHERE transaction_id = ? AND status IN ('DRAFT', 'PENDING')
+        """.trimIndent()
+
+        val selectTxInfoSql = "SELECT warehouse_id, status FROM transactions WHERE transaction_id = ?"
+
+        val selectDetailsSql = """
+            SELECT product_id, batch_code, quantity
+            FROM transaction_details
+            WHERE transaction_id = ?
+        """.trimIndent()
+
+        val releaseReservedQtySql = """
+            UPDATE inventory
+            SET reserved_quantity = reserved_quantity - ?, updated_at = NOW()
+            WHERE warehouse_id = ? AND product_id = ? AND batch_code = ?
+        """.trimIndent()
+
+        var warehouseId: Long = -1
+        var prevStatus = ""
+
+        dataSource.connection.use { conn ->
+            conn.autoCommit = false
+            try {
+                conn.prepareStatement(selectTxInfoSql).use { stmt ->
+                    stmt.setLong(1, transactionId)
+                    stmt.executeQuery().use { rs ->
+                        if (rs.next()) {
+                            warehouseId = rs.getLong("warehouse_id")
+                            prevStatus = rs.getString("status") ?: ""
+                        } else {
+                            throw java.sql.SQLException("Không tìm thấy phiếu xuất kho")
+                        }
+                    }
+                }
+
+                conn.prepareStatement(updateTxSql).use { stmt ->
+                    stmt.setString(1, cancellationReason)
+                    stmt.setLong(2, transactionId)
+                    val rows = stmt.executeUpdate()
+                    if (rows == 0) {
+                        throw java.sql.SQLException("Hủy phiếu thất bại: Phiếu không ở trạng thái DRAFT hoặc PENDING")
+                    }
+                }
+
+                // Nếu trạng thái trước đó là PENDING (đã bị giữ chỗ), giải phóng số lượng giữ chỗ
+                if (prevStatus == "PENDING") {
+                    val items = mutableListOf<Triple<Long, String, BigDecimal>>()
+                    conn.prepareStatement(selectDetailsSql).use { stmt ->
+                        stmt.setLong(1, transactionId)
+                        stmt.executeQuery().use { rs ->
+                            while (rs.next()) {
+                                items.add(
+                                    Triple(
+                                        rs.getLong("product_id"),
+                                        rs.getString("batch_code") ?: "",
+                                        rs.getBigDecimal("quantity")
+                                    )
+                                )
+                            }
+                        }
+                    }
+
+                    conn.prepareStatement(releaseReservedQtySql).use { stmt ->
+                        for ((productId, batchCode, qty) in items) {
+                            stmt.setBigDecimal(1, qty)
+                            stmt.setLong(2, warehouseId)
+                            stmt.setLong(3, productId)
+                            stmt.setString(4, batchCode.trim())
+                            stmt.addBatch()
+                        }
+                        stmt.executeBatch()
+                    }
+                }
+
+                conn.commit()
+            } catch (e: Exception) {
+                conn.rollback()
+                throw e
+            } finally {
+                conn.autoCommit = true
+            }
+        }
+
+        return CancelExportTransactionResponse(
+            transactionId = transactionId,
+            cancellationReason = cancellationReason,
+            cancelledAt = LocalDate.now().toString()
+        )
+    }
+
     private fun bindParameters(stmt: java.sql.PreparedStatement, params: List<Any>) {
         params.forEachIndexed { index, value ->
             when (value) {

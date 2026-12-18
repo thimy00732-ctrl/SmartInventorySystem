@@ -40,6 +40,10 @@ fun TransactionDetailScreen(
     onPrint: (Long) -> Unit
 ) {
     val state by viewModel.transactionDetailUiState.collectAsState()
+    var showCancelDialog by remember(transactionId) { mutableStateOf(false) }
+    var cancelReason by remember(transactionId) { mutableStateOf("") }
+    var isActionLoading by remember(transactionId) { mutableStateOf(false) }
+    var actionError by remember(transactionId) { mutableStateOf<String?>(null) }
     val canPrint = (state as? TransactionDetailUiState.Success)
         ?.detail
         ?.transactionType
@@ -123,6 +127,77 @@ fun TransactionDetailScreen(
                         onActionCompleted = { viewModel.loadTransactionDetail(transactionId) },
                         onEditDraft = onEditDraft
                     )
+                    if (current.detail.transactionType == "EXPORT" &&
+                        current.detail.status in setOf("DRAFT", "PENDING")
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                actionError = null
+                                showCancelDialog = true
+                            },
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                        ) {
+                            Text("Hủy phiếu xuất")
+                        }
+                    }
+                    actionError?.let { error ->
+                        Text(
+                            text = error,
+                            color = CrudColors.DangerAction,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                        )
+                    }
+                    if (showCancelDialog) {
+                        AlertDialog(
+                            onDismissRequest = {
+                                if (!isActionLoading) showCancelDialog = false
+                            },
+                            title = { Text("Hủy phiếu xuất kho") },
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedTextField(
+                                        value = cancelReason,
+                                        onValueChange = { cancelReason = it },
+                                        label = { Text("Lý do hủy *") },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        enabled = !isActionLoading
+                                    )
+                                    actionError?.let { Text(it, color = CrudColors.DangerAction) }
+                                }
+                            },
+                            confirmButton = {
+                                TextButton(
+                                    enabled = cancelReason.isNotBlank() && !isActionLoading,
+                                    onClick = {
+                                        isActionLoading = true
+                                        actionError = null
+                                        viewModel.cancelExportTransaction(
+                                            current.detail.transactionId,
+                                            cancelReason,
+                                            onSuccess = {
+                                                isActionLoading = false
+                                                showCancelDialog = false
+                                                cancelReason = ""
+                                                viewModel.loadTransactionDetail(transactionId)
+                                            },
+                                            onError = {
+                                                isActionLoading = false
+                                                actionError = it
+                                            }
+                                        )
+                                    }
+                                ) {
+                                    Text("Xác nhận hủy", color = CrudColors.DangerAction)
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(
+                                    enabled = !isActionLoading,
+                                    onClick = { showCancelDialog = false }
+                                ) { Text("Đóng") }
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -513,6 +588,8 @@ private fun TransactionActionButtons(
 ) {
     var showRejectDialog by remember { mutableStateOf(false) }
     var rejectReason by remember { mutableStateOf("") }
+    var showCancelDialog by remember { mutableStateOf(false) }
+    var cancelReason by remember { mutableStateOf("") }
     var actionError by remember { mutableStateOf<String?>(null) }
     var isActionLoading by remember { mutableStateOf(false) }
 
@@ -528,7 +605,7 @@ private fun TransactionActionButtons(
             }
         }
 
-        if (detail.status == "DRAFT" && detail.transactionType == "IMPORT") {
+        if (detail.status == "DRAFT" && detail.transactionType in setOf("IMPORT", "EXPORT")) {
             OutlinedButton(onClick = onEditDraft, modifier = Modifier.fillMaxWidth()) {
                 Text("Sửa phiếu nháp")
             }
@@ -543,17 +620,31 @@ private fun TransactionActionButtons(
                     Button(
                         onClick = {
                             isActionLoading = true
-                            viewModel.submitTransaction(
-                                transactionId = detail.transactionId,
-                                onSuccess = {
-                                    isActionLoading = false
-                                    onActionCompleted()
-                                },
-                                onError = {
-                                    isActionLoading = false
-                                    actionError = it
-                                }
-                            )
+                            if (detail.transactionType == "EXPORT") {
+                                viewModel.submitExportTransaction(
+                                    detail.transactionId,
+                                    onSuccess = {
+                                        isActionLoading = false
+                                        onActionCompleted()
+                                    },
+                                    onError = {
+                                        isActionLoading = false
+                                        actionError = it
+                                    }
+                                )
+                            } else {
+                                viewModel.submitTransaction(
+                                    transactionId = detail.transactionId,
+                                    onSuccess = {
+                                        isActionLoading = false
+                                        onActionCompleted()
+                                    },
+                                    onError = {
+                                        isActionLoading = false
+                                        actionError = it
+                                    }
+                                )
+                            }
                         },
                         modifier = Modifier.fillMaxWidth().height(48.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = CrudColors.Primary),
@@ -566,17 +657,31 @@ private fun TransactionActionButtons(
                     Button(
                         onClick = {
                             isActionLoading = true
-                            viewModel.approveTransaction(
-                                transactionId = detail.transactionId,
-                                onSuccess = {
-                                    isActionLoading = false
-                                    onActionCompleted()
-                                },
-                                onError = {
-                                    isActionLoading = false
-                                    actionError = it
-                                }
-                            )
+                            if (detail.transactionType == "EXPORT") {
+                                viewModel.approveExportTransaction(
+                                    detail.transactionId,
+                                    onSuccess = {
+                                        isActionLoading = false
+                                        onActionCompleted()
+                                    },
+                                    onError = {
+                                        isActionLoading = false
+                                        actionError = it
+                                    }
+                                )
+                            } else {
+                                viewModel.approveTransaction(
+                                    transactionId = detail.transactionId,
+                                    onSuccess = {
+                                        isActionLoading = false
+                                        onActionCompleted()
+                                    },
+                                    onError = {
+                                        isActionLoading = false
+                                        actionError = it
+                                    }
+                                )
+                            }
                         },
                         modifier = Modifier.weight(1f).height(48.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = CrudColors.OkText),
@@ -604,23 +709,37 @@ private fun TransactionActionButtons(
                     Button(
                         onClick = {
                             isActionLoading = true
-                            viewModel.confirmTransaction(
-                                transactionId = detail.transactionId,
-                                onSuccess = {
-                                    isActionLoading = false
-                                    onActionCompleted()
-                                },
-                                onError = {
-                                    isActionLoading = false
-                                    actionError = it
-                                }
-                            )
+                            if (detail.transactionType == "EXPORT") {
+                                viewModel.completeExportTransaction(
+                                    detail.transactionId,
+                                    onSuccess = {
+                                        isActionLoading = false
+                                        onActionCompleted()
+                                    },
+                                    onError = {
+                                        isActionLoading = false
+                                        actionError = it
+                                    }
+                                )
+                            } else {
+                                viewModel.confirmTransaction(
+                                    transactionId = detail.transactionId,
+                                    onSuccess = {
+                                        isActionLoading = false
+                                        onActionCompleted()
+                                    },
+                                    onError = {
+                                        isActionLoading = false
+                                        actionError = it
+                                    }
+                                )
+                            }
                         },
                         modifier = Modifier.fillMaxWidth().height(48.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = CrudColors.Primary),
                         enabled = !isActionLoading
                     ) {
-                        Text("Xác nhận nhập kho")
+                        Text(if (detail.transactionType == "EXPORT") "Hoàn tất xuất kho" else "Xác nhận nhập kho")
                     }
                 }
                 else -> {
@@ -648,18 +767,33 @@ private fun TransactionActionButtons(
                         if (rejectReason.isBlank()) return@TextButton
                         isActionLoading = true
                         showRejectDialog = false
-                        viewModel.rejectTransaction(
-                            transactionId = detail.transactionId,
-                            reason = rejectReason,
-                            onSuccess = {
-                                isActionLoading = false
-                                onActionCompleted()
-                            },
-                            onError = {
-                                isActionLoading = false
-                                actionError = it
-                            }
-                        )
+                        if (detail.transactionType == "EXPORT") {
+                            viewModel.rejectExportTransaction(
+                                detail.transactionId,
+                                rejectReason,
+                                onSuccess = {
+                                    isActionLoading = false
+                                    onActionCompleted()
+                                },
+                                onError = {
+                                    isActionLoading = false
+                                    actionError = it
+                                }
+                            )
+                        } else {
+                            viewModel.rejectTransaction(
+                                transactionId = detail.transactionId,
+                                reason = rejectReason,
+                                onSuccess = {
+                                    isActionLoading = false
+                                    onActionCompleted()
+                                },
+                                onError = {
+                                    isActionLoading = false
+                                    actionError = it
+                                }
+                            )
+                        }
                     }
                 ) {
                     Text("Xác nhận từ chối", color = CrudColors.DangerAction)

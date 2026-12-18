@@ -45,4 +45,15 @@ object AppModule {
             ).also { staffRepository = it }
         }
     }
+
+    @Volatile
+    private var inventoryRepository: com.sis.android.data.repository.InventoryRepository? = null
+
+    fun provideInventoryRepository(): com.sis.android.data.repository.InventoryRepository {
+        return inventoryRepository ?: synchronized(this) {
+            inventoryRepository ?: com.sis.android.data.repository.InventoryRepository(
+                apiService = RetrofitClient.apiService
+            ).also { inventoryRepository = it }
+        }
+    }
 }

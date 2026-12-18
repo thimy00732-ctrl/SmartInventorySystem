@@ -8,6 +8,8 @@ import com.sis.backend.dto.UpdateImportDraftRequest
 import com.sis.backend.dto.TransactionDetailResponse
 import com.sis.backend.dto.TransactionMovementResponse
 import com.sis.backend.dto.TransactionPrintResponse
+import com.sis.backend.dto.CreateExportTransactionRequest
+import com.sis.backend.dto.UpdateExportTransactionRequest
 import com.sis.backend.exception.ForbiddenException
 import com.sis.backend.exception.ResourceNotFoundException
 import com.sis.backend.exception.ValidationException
@@ -284,5 +286,302 @@ class TransactionService(
                 detail.details
             }
         )
+    }
+
+    /**
+     * US-49 & US-50 / UC49, UC50: Tạo phiếu xuất kho ở trạng thái DRAFT.
+     */
+    suspend fun createExportDraft(
+        userId: Long,
+        request: CreateExportTransactionRequest
+    ) = withContext(Dispatchers.IO) {
+        if (request.warehouseId <= 0) {
+            throw ValidationException("warehouseId phải lớn hơn 0")
+        }
+
+        val validSubtypes = setOf("SALE", "DISPOSAL", "INTERNAL", "OTHER")
+        if (request.subtype !in validSubtypes) {
+            throw ValidationException("subtype phải là một trong: ${validSubtypes.joinToString(", ")}")
+        }
+
+        if (request.subtype == "INTERNAL") {
+            if (request.targetWarehouseId == null || request.targetWarehouseId <= 0) {
+                throw ValidationException("Xuất kho chuyển nội bộ (INTERNAL) yêu cầu chọn Kho đích hợp lệ (targetWarehouseId)")
+            }
+            if (request.targetWarehouseId == request.warehouseId) {
+                throw ValidationException("Kho đích không được trùng với Kho xuất nguồn")
+            }
+        }
+
+        if (request.subtype == "DISPOSAL" && request.note.isNullOrBlank()) {
+            throw ValidationException("Xuất hủy / thanh lý (DISPOSAL) yêu cầu nhập ghi chú nguyên nhân")
+        }
+
+        if (request.items.isEmpty()) {
+            throw ValidationException("Danh sách sản phẩm xuất kho không được rỗng")
+        }
+
+        val seenProductBatches = mutableSetOf<Pair<Long, String>>()
+        for (item in request.items) {
+            if (item.productId <= 0) {
+                throw ValidationException("productId phải lớn hơn 0")
+            }
+            if (item.quantity <= java.math.BigDecimal.ZERO) {
+                throw ValidationException("Số lượng xuất phải lớn hơn 0")
+            }
+            if (
+                item.quantity.stripTrailingZeros().scale() > 0 ||
+                item.quantity > java.math.BigDecimal.valueOf(Int.MAX_VALUE.toLong())
+            ) {
+                throw ValidationException("Số lượng xuất phải là số nguyên không vượt quá ${Int.MAX_VALUE}")
+            }
+            if (item.unitPrice < java.math.BigDecimal.ZERO) {
+                throw ValidationException("Đơn giá xuất không được âm")
+            }
+
+            val key = Pair(item.productId, item.batchCode.trim().uppercase())
+            if (key in seenProductBatches) {
+                throw ValidationException("Sản phẩm ID ${item.productId} với mã lô '${item.batchCode}' bị trùng lặp trong phiếu xuất kho")
+            }
+            seenProductBatches.add(key)
+
+            // US-52 / UC52: Kiểm tra số lượng tồn kho khả dụng
+            val availableQty = transactionRepository.getAvailableQuantity(
+                warehouseId = request.warehouseId,
+                productId = item.productId,
+                batchCode = item.batchCode
+            )
+            if (item.quantity > availableQty) {
+                val batchInfo = if (item.batchCode.isNotBlank()) " (Lô '${item.batchCode}')" else ""
+                throw ValidationException(
+                    "Sản phẩm ID ${item.productId}$batchInfo chỉ còn ${availableQty.toPlainString()} khả dụng trong kho, không đủ xuất ${item.quantity.toPlainString()}"
+                )
+            }
+
+            // US-78 / UC78: Cảnh báo và chặn xuất hàng hết hạn sử dụng (trừ loại DISPOSAL)
+            if (request.subtype != "DISPOSAL" && item.batchCode.isNotBlank()) {
+                val expiryDate = transactionRepository.getBatchExpiryDate(
+                    warehouseId = request.warehouseId,
+                    productId = item.productId,
+                    batchCode = item.batchCode
+                )
+                if (expiryDate != null && expiryDate.isBefore(java.time.LocalDate.now())) {
+                    throw ValidationException(
+                        "Lô '${item.batchCode}' của sản phẩm ID ${item.productId} đã hết hạn sử dụng vào ngày $expiryDate. Không được phép xuất kho (trừ loại xuất hủy DISPOSAL)"
+                    )
+                }
+            }
+        }
+
+        transactionRepository.createExportDraftTransaction(userId, request)
+    }
+
+    /**
+     * US-53 / UC53: Cập nhật phiếu xuất kho khi phiếu ở trạng thái DRAFT.
+     */
+    suspend fun updateExportDraft(
+        transactionId: Long,
+        userId: Long,
+        request: UpdateExportTransactionRequest
+    ) = withContext(Dispatchers.IO) {
+        val existing = transactionRepository.getTransactionDetail(transactionId)
+            ?: throw ResourceNotFoundException("Transaction", transactionId)
+
+        if (existing.status != "DRAFT") {
+            throw ValidationException("Chỉ cho phép cập nhật phiếu ở trạng thái DRAFT. Trạng thái hiện tại: ${existing.status}")
+        }
+
+        if (request.warehouseId <= 0) {
+            throw ValidationException("warehouseId phải lớn hơn 0")
+        }
+
+        val validSubtypes = setOf("SALE", "DISPOSAL", "INTERNAL", "OTHER")
+        if (request.subtype !in validSubtypes) {
+            throw ValidationException("subtype phải là một trong: ${validSubtypes.joinToString(", ")}")
+        }
+
+        if (request.subtype == "INTERNAL") {
+            if (request.targetWarehouseId == null || request.targetWarehouseId <= 0) {
+                throw ValidationException("Xuất kho chuyển nội bộ (INTERNAL) yêu cầu chọn Kho đích hợp lệ (targetWarehouseId)")
+            }
+            if (request.targetWarehouseId == request.warehouseId) {
+                throw ValidationException("Kho đích không được trùng với Kho xuất nguồn")
+            }
+        }
+
+        if (request.subtype == "DISPOSAL" && request.note.isNullOrBlank()) {
+            throw ValidationException("Xuất hủy / thanh lý (DISPOSAL) yêu cầu nhập ghi chú nguyên nhân")
+        }
+
+        if (request.items.isEmpty()) {
+            throw ValidationException("Danh sách sản phẩm xuất kho không được rỗng")
+        }
+
+        val seenProductBatches = mutableSetOf<Pair<Long, String>>()
+        for (item in request.items) {
+            if (item.productId <= 0) {
+                throw ValidationException("productId phải lớn hơn 0")
+            }
+            if (item.quantity <= java.math.BigDecimal.ZERO) {
+                throw ValidationException("Số lượng xuất phải lớn hơn 0")
+            }
+            if (
+                item.quantity.stripTrailingZeros().scale() > 0 ||
+                item.quantity > java.math.BigDecimal.valueOf(Int.MAX_VALUE.toLong())
+            ) {
+                throw ValidationException("Số lượng xuất phải là số nguyên không vượt quá ${Int.MAX_VALUE}")
+            }
+            if (item.unitPrice < java.math.BigDecimal.ZERO) {
+                throw ValidationException("Đơn giá xuất không được âm")
+            }
+
+            val key = Pair(item.productId, item.batchCode.trim().uppercase())
+            if (key in seenProductBatches) {
+                throw ValidationException("Sản phẩm ID ${item.productId} với mã lô '${item.batchCode}' bị trùng lặp trong phiếu xuất kho")
+            }
+            seenProductBatches.add(key)
+
+            // US-52 / UC52: Kiểm tra số lượng tồn kho khả dụng
+            val availableQty = transactionRepository.getAvailableQuantity(
+                warehouseId = request.warehouseId,
+                productId = item.productId,
+                batchCode = item.batchCode
+            )
+            if (item.quantity > availableQty) {
+                val batchInfo = if (item.batchCode.isNotBlank()) " (Lô '${item.batchCode}')" else ""
+                throw ValidationException(
+                    "Sản phẩm ID ${item.productId}$batchInfo chỉ còn ${availableQty.toPlainString()} khả dụng trong kho, không đủ xuất ${item.quantity.toPlainString()}"
+                )
+            }
+
+            // US-78 / UC78: Cảnh báo và chặn xuất hàng hết hạn sử dụng (trừ loại DISPOSAL)
+            if (request.subtype != "DISPOSAL" && item.batchCode.isNotBlank()) {
+                val expiryDate = transactionRepository.getBatchExpiryDate(
+                    warehouseId = request.warehouseId,
+                    productId = item.productId,
+                    batchCode = item.batchCode
+                )
+                if (expiryDate != null && expiryDate.isBefore(java.time.LocalDate.now())) {
+                    throw ValidationException(
+                        "Lô '${item.batchCode}' của sản phẩm ID ${item.productId} đã hết hạn sử dụng vào ngày $expiryDate. Không được phép xuất kho (trừ loại xuất hủy DISPOSAL)"
+                    )
+                }
+            }
+        }
+
+        transactionRepository.updateExportDraftTransaction(transactionId, userId, request)
+    }
+
+    /**
+     * US-54 / UC54: Gửi duyệt phiếu xuất kho DRAFT và TĂNG reserved_quantity trong inventory.
+     */
+    suspend fun submitExportForApproval(
+        transactionId: Long,
+        userId: Long
+    ): com.sis.backend.dto.SubmitExportTransactionResponse = withContext(Dispatchers.IO) {
+        val existing = transactionRepository.getTransactionDetail(transactionId)
+            ?: throw ResourceNotFoundException("Transaction", transactionId)
+
+        if (existing.status != "DRAFT") {
+            throw ValidationException("Chỉ cho phép gửi duyệt phiếu ở trạng thái DRAFT. Trạng thái hiện tại: ${existing.status}")
+        }
+
+        // Re-verify available quantity for all details
+        for (item in existing.details) {
+            val qty = item.quantity ?: java.math.BigDecimal.ZERO
+            val availableQty = transactionRepository.getAvailableQuantity(
+                warehouseId = existing.warehouseId,
+                productId = item.productId,
+                batchCode = item.batchCode ?: ""
+            )
+            if (qty > availableQty) {
+                val batchInfo = if (!item.batchCode.isNullOrBlank()) " (Lô '${item.batchCode}')" else ""
+                throw ValidationException(
+                    "Sản phẩm ${item.productName}$batchInfo chỉ còn ${availableQty.toPlainString()} khả dụng trong kho, không đủ gửi duyệt số lượng xuất ${qty.toPlainString()}"
+                )
+            }
+        }
+
+        transactionRepository.submitExportTransactionForApproval(transactionId, userId)
+    }
+
+    /**
+     * US-55 / UC55: Phê duyệt phiếu xuất kho PENDING.
+     */
+    suspend fun approveExport(
+        transactionId: Long,
+        userId: Long
+    ): com.sis.backend.dto.ApproveExportTransactionResponse = withContext(Dispatchers.IO) {
+        val existing = transactionRepository.getTransactionDetail(transactionId)
+            ?: throw ResourceNotFoundException("Transaction", transactionId)
+
+        if (existing.status != "PENDING") {
+            throw ValidationException("Chỉ cho phép phê duyệt phiếu ở trạng thái PENDING. Trạng thái hiện tại: ${existing.status}")
+        }
+
+        transactionRepository.approveExportTransaction(transactionId, userId)
+    }
+
+    /**
+     * US-55 / UC55: Từ chối phiếu xuất kho PENDING.
+     */
+    suspend fun rejectExport(
+        transactionId: Long,
+        userId: Long,
+        rejectionReason: String
+    ): com.sis.backend.dto.RejectExportTransactionResponse = withContext(Dispatchers.IO) {
+        if (rejectionReason.isBlank()) {
+            throw ValidationException("Lý do từ chối không được để trống")
+        }
+
+        val existing = transactionRepository.getTransactionDetail(transactionId)
+            ?: throw ResourceNotFoundException("Transaction", transactionId)
+
+        if (existing.status != "PENDING") {
+            throw ValidationException("Chỉ cho phép từ chối phiếu ở trạng thái PENDING. Trạng thái hiện tại: ${existing.status}")
+        }
+
+        transactionRepository.rejectExportTransaction(transactionId, userId, rejectionReason)
+    }
+
+    /**
+     * US-56 / UC56: Xác nhận xuất kho hoàn tất COMPLETED.
+     */
+    suspend fun completeExport(
+        transactionId: Long,
+        userId: Long
+    ): com.sis.backend.dto.CompleteExportTransactionResponse = withContext(Dispatchers.IO) {
+        val existing = transactionRepository.getTransactionDetail(transactionId)
+            ?: throw ResourceNotFoundException("Transaction", transactionId)
+
+        val validStatus = setOf("APPROVED", "PENDING", "DRAFT")
+        if (existing.status !in validStatus) {
+            throw ValidationException("Không thể hoàn tất phiếu xuất ở trạng thái ${existing.status}")
+        }
+
+        transactionRepository.completeExportTransaction(transactionId, userId)
+    }
+
+    /**
+     * US-57 / UC57: Hủy phiếu xuất kho DRAFT hoặc PENDING và giải phóng reserved_quantity (nếu PENDING).
+     */
+    suspend fun cancelExport(
+        transactionId: Long,
+        userId: Long,
+        cancellationReason: String
+    ): com.sis.backend.dto.CancelExportTransactionResponse = withContext(Dispatchers.IO) {
+        if (cancellationReason.isBlank()) {
+            throw ValidationException("Lý do hủy phiếu không được để trống")
+        }
+
+        val existing = transactionRepository.getTransactionDetail(transactionId)
+            ?: throw ResourceNotFoundException("Transaction", transactionId)
+
+        val validStatus = setOf("DRAFT", "PENDING")
+        if (existing.status !in validStatus) {
+            throw ValidationException("Chỉ cho phép hủy phiếu ở trạng thái DRAFT hoặc PENDING. Trạng thái hiện tại: ${existing.status}")
+        }
+
+        transactionRepository.cancelExportTransaction(transactionId, userId, cancellationReason)
     }
 }

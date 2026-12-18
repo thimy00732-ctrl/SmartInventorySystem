@@ -5,6 +5,7 @@ import com.google.gson.JsonParser
 import com.sis.android.data.model.*
 import com.sis.android.data.remote.ApiService
 import java.io.IOException
+import java.math.BigDecimal
 import retrofit2.HttpException
 
 /**
@@ -231,6 +232,53 @@ class InventoryRepository(
 
     suspend fun cancelTransaction(transactionId: Long): TransactionDetail =
         apiService.cancelTransaction(transactionId)
+
+    suspend fun createExportTransaction(request: CreateExportTransactionRequest) =
+        apiService.createExportTransaction(request)
+
+    suspend fun updateExportTransaction(transactionId: Long, request: CreateExportTransactionRequest) =
+        apiService.updateExportTransaction(transactionId, request)
+
+    suspend fun submitExportTransaction(transactionId: Long) =
+        apiService.submitExportTransaction(transactionId)
+
+    suspend fun approveExportTransaction(transactionId: Long) =
+        apiService.approveExportTransaction(transactionId)
+
+    suspend fun rejectExportTransaction(transactionId: Long, reason: String) =
+        apiService.rejectExportTransaction(
+            transactionId,
+            RejectExportTransactionRequest(reason)
+        )
+
+    suspend fun completeExportTransaction(transactionId: Long) =
+        apiService.completeExportTransaction(transactionId)
+
+    suspend fun cancelExportTransaction(transactionId: Long, reason: String) =
+        apiService.cancelExportTransaction(
+            transactionId,
+            CancelExportTransactionRequest(reason)
+        )
+
+    suspend fun getFefoRecommendation(
+        warehouseId: Long,
+        productId: Long,
+        requestedQuantity: BigDecimal
+    ) = apiService.getFefoRecommendation(warehouseId, productId, requestedQuantity)
+
+    suspend fun getExpiryAlerts(
+        warehouseId: Long? = null,
+        daysThreshold: Int = 30,
+        categoryId: Long? = null,
+        supplierId: Long? = null,
+        keyword: String? = null,
+        page: Int = 1,
+        size: Int = 10
+    ) = apiService.getExpiryAlerts(
+        warehouseId, daysThreshold, categoryId, supplierId, keyword, page, size
+    )
+
+    suspend fun getWarehouses() = apiService.getWarehouses()
     
     /**
      * Get filter options for inventory screens

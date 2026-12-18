@@ -33,6 +33,7 @@ import com.sis.backend.routes.stockLedgerRoutes
 import com.sis.backend.routes.supplierRoutes
 import com.sis.backend.routes.stocktakeRoutes
 import com.sis.backend.routes.transactionRoutes
+import com.sis.backend.routes.warehouseRoutes
 import com.sis.backend.routes.valuationRoutes
 import com.sis.backend.security.configureAuthentication
 import com.sis.backend.service.AlertService
@@ -221,6 +222,8 @@ fun Application.module() {
                 )
             )
         )
+
+        warehouseRoutes(dataSource)
     }
 }
 

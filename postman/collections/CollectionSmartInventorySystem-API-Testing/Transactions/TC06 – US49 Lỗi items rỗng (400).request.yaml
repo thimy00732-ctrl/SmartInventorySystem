@@ -1,0 +1,16 @@
+$kind: http-request
+url: http://localhost:8080/api/transactions/export
+method: POST
+headers:
+  - name: Authorization
+    value: Bearer <access_token>
+  - name: Content-Type
+    value: application/json
+body:
+  type: json
+  content: "{\r
+    \  \"warehouseId\": 1,\r
+    \  \"subtype\": \"SALE\",\r
+    \  \"items\": []\r
+    }"
+order: 6000

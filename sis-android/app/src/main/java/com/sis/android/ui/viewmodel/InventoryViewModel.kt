@@ -138,11 +138,193 @@ sealed interface TransactionDetailUiState {
     data class Error(val message: String) : TransactionDetailUiState
 }
 
+sealed interface CreateExportUiState {
+    object Idle : CreateExportUiState
+    object Loading : CreateExportUiState
+    data class Success(val response: CreateExportTransactionResponse) : CreateExportUiState
+    data class Error(val message: String) : CreateExportUiState
+}
+
+sealed interface WarehouseUiState {
+    object Loading : WarehouseUiState
+    data class Success(val warehouses: List<WarehouseOption>) : WarehouseUiState
+    data class Error(val message: String) : WarehouseUiState
+}
+
+sealed interface ExpiryAlertsUiState {
+    object Loading : ExpiryAlertsUiState
+    data class Success(val response: InventoryExpiryAlertPageResponse) : ExpiryAlertsUiState
+    data class Error(val message: String) : ExpiryAlertsUiState
+}
+
 // ==================== ViewModel ====================
 
 class InventoryViewModel(
     private val repository: InventoryRepository
 ) : ViewModel() {
+
+    private val _createExportUiState = MutableStateFlow<CreateExportUiState>(CreateExportUiState.Idle)
+    val createExportUiState: StateFlow<CreateExportUiState> = _createExportUiState.asStateFlow()
+
+    private val _warehouseUiState = MutableStateFlow<WarehouseUiState>(WarehouseUiState.Loading)
+    val warehouseUiState: StateFlow<WarehouseUiState> = _warehouseUiState.asStateFlow()
+
+    private val _expiryAlertsUiState = MutableStateFlow<ExpiryAlertsUiState>(ExpiryAlertsUiState.Loading)
+    val expiryAlertsUiState: StateFlow<ExpiryAlertsUiState> = _expiryAlertsUiState.asStateFlow()
+
+    fun loadWarehouses() {
+        viewModelScope.launch {
+            _warehouseUiState.value = WarehouseUiState.Loading
+            try {
+                _warehouseUiState.value = WarehouseUiState.Success(repository.getWarehouses())
+            } catch (e: Exception) {
+                android.util.Log.e("InventoryVM", "Error loading warehouses", e)
+                _warehouseUiState.value =
+                    WarehouseUiState.Error(e.localizedMessage ?: "Không thể tải danh sách kho")
+            }
+        }
+    }
+
+    fun loadExpiryAlerts(
+        warehouseId: Long? = null,
+        daysThreshold: Int = 30,
+        categoryId: Long? = null,
+        supplierId: Long? = null,
+        keyword: String? = null,
+        page: Int = 1,
+        size: Int = 10
+    ) {
+        viewModelScope.launch {
+            _expiryAlertsUiState.value = ExpiryAlertsUiState.Loading
+            try {
+                val response = repository.getExpiryAlerts(
+                    warehouseId, daysThreshold, categoryId, supplierId, keyword, page, size
+                )
+                _expiryAlertsUiState.value = ExpiryAlertsUiState.Success(response)
+            } catch (e: Exception) {
+                android.util.Log.e("InventoryVM", "Error loading expiry alerts", e)
+                _expiryAlertsUiState.value = ExpiryAlertsUiState.Error(
+                    e.localizedMessage ?: "Không thể tải danh sách cảnh báo cận hạn"
+                )
+            }
+        }
+    }
+
+    suspend fun getFefoRecommendation(
+        warehouseId: Long,
+        productId: Long,
+        requestedQuantity: BigDecimal
+    ): FefoRecommendationResponse =
+        repository.getFefoRecommendation(warehouseId, productId, requestedQuantity)
+
+    fun createExportDraft(request: CreateExportTransactionRequest, onSuccess: (Long) -> Unit) {
+        viewModelScope.launch {
+            _createExportUiState.value = CreateExportUiState.Loading
+            try {
+                val response = repository.createExportTransaction(request)
+                _createExportUiState.value = CreateExportUiState.Success(response)
+                loadTransactionMovements()
+                onSuccess(response.transactionId)
+            } catch (e: Exception) {
+                android.util.Log.e("InventoryVM", "Error creating export draft", e)
+                _createExportUiState.value = CreateExportUiState.Error(
+                    e.localizedMessage ?: "Không thể tạo phiếu xuất"
+                )
+            }
+        }
+    }
+
+    fun updateExportDraft(
+        transactionId: Long,
+        request: CreateExportTransactionRequest,
+        onSuccess: (Long) -> Unit
+    ) {
+        viewModelScope.launch {
+            _createExportUiState.value = CreateExportUiState.Loading
+            try {
+                val response = repository.updateExportTransaction(transactionId, request)
+                _createExportUiState.value = CreateExportUiState.Success(response)
+                loadTransactionMovements()
+                onSuccess(response.transactionId)
+            } catch (e: Exception) {
+                android.util.Log.e("InventoryVM", "Error updating export draft", e)
+                _createExportUiState.value = CreateExportUiState.Error(
+                    e.localizedMessage ?: "Không thể cập nhật phiếu xuất"
+                )
+            }
+        }
+    }
+
+    fun resetCreateExportState() {
+        _createExportUiState.value = CreateExportUiState.Idle
+    }
+
+    fun submitExportTransaction(transactionId: Long, onSuccess: () -> Unit, onError: (String) -> Unit) {
+        runExportAction(
+            action = { repository.submitExportTransaction(transactionId) },
+            onSuccess = onSuccess,
+            onError = onError
+        )
+    }
+
+    fun approveExportTransaction(transactionId: Long, onSuccess: () -> Unit, onError: (String) -> Unit) {
+        runExportAction(
+            action = { repository.approveExportTransaction(transactionId) },
+            onSuccess = onSuccess,
+            onError = onError
+        )
+    }
+
+    fun rejectExportTransaction(
+        transactionId: Long,
+        reason: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        runExportAction(
+            action = { repository.rejectExportTransaction(transactionId, reason) },
+            onSuccess = onSuccess,
+            onError = onError
+        )
+    }
+
+    fun completeExportTransaction(transactionId: Long, onSuccess: () -> Unit, onError: (String) -> Unit) {
+        runExportAction(
+            action = { repository.completeExportTransaction(transactionId) },
+            onSuccess = onSuccess,
+            onError = onError
+        )
+    }
+
+    fun cancelExportTransaction(
+        transactionId: Long,
+        reason: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        runExportAction(
+            action = { repository.cancelExportTransaction(transactionId, reason) },
+            onSuccess = onSuccess,
+            onError = onError
+        )
+    }
+
+    private fun runExportAction(
+        action: suspend () -> Any,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            try {
+                action()
+                loadTransactionMovements()
+                onSuccess()
+            } catch (e: Exception) {
+                android.util.Log.e("InventoryVM", "Export transaction action failed", e)
+                onError(e.localizedMessage ?: "Không thể cập nhật phiếu xuất")
+            }
+        }
+    }
 
     // ==================== Inventory State ====================
     

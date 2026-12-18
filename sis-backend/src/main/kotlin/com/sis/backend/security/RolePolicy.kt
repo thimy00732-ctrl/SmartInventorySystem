@@ -36,6 +36,8 @@ object RolePolicy {
     // ===== UC30: Chi tiết tồn kho =====
     val INVENTORY_DETAIL = setOf(UserRole.ADMIN, UserRole.WAREHOUSE_STAFF)
     val INVENTORY_BY_PRODUCT = setOf(UserRole.ADMIN, UserRole.WAREHOUSE_STAFF)
+    val INVENTORY_EXPIRY_ALERTS = setOf(UserRole.ADMIN, UserRole.WAREHOUSE_STAFF)
+    val INVENTORY_FEFO = setOf(UserRole.ADMIN, UserRole.WAREHOUSE_STAFF)
     
     // ===== UC31: Giữ chỗ =====
     val INVENTORY_UPDATE_RESERVED = setOf(UserRole.ADMIN, UserRole.WAREHOUSE_STAFF)
@@ -72,7 +74,12 @@ object RolePolicy {
     val STOCKTAKE_OPERATIONS = setOf(UserRole.ADMIN, UserRole.WAREHOUSE_STAFF)
     val STOCKTAKE_APPROVE = setOf(UserRole.ADMIN)
     val STOCKTAKE_APPLY = setOf(UserRole.ADMIN)
-    
+
+    // ===== UC49: Tạo phiếu xuất kho =====
+    val EXPORT_TRANSACTION_CREATE = setOf(UserRole.ADMIN, UserRole.WAREHOUSE_STAFF)
+    val EXPORT_TRANSACTION_APPROVE = setOf(UserRole.ADMIN)
+    val EXPORT_TRANSACTION_COMPLETE = setOf(UserRole.ADMIN, UserRole.WAREHOUSE_STAFF)
+
     // ===== UC39: Giá trị tồn kho =====
     val INVENTORY_VALUATION = setOf(UserRole.ADMIN) // CHỈ ADMIN
     val INVENTORY_VALUATION_SUMMARY = setOf(UserRole.ADMIN) // CHỈ ADMIN

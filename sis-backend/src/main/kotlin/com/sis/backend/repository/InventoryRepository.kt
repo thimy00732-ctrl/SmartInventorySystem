@@ -517,6 +517,178 @@ class InventoryRepository(private val dataSource: DataSource) {
         .replace("_", "\\_")
 
     /**
+     * US-77 / UC77: Truy vấn danh sách các lô hàng cận hạn sử dụng.
+     */
+    fun getExpiryAlerts(
+        warehouseId: Long? = null,
+        daysThreshold: Int = 30,
+        categoryId: Long? = null,
+        supplierId: Long? = null,
+        keyword: String? = null,
+        page: Int = 1,
+        size: Int = 10
+    ): Pair<List<com.sis.backend.dto.InventoryExpiryAlertItem>, Long> {
+        val conditions = mutableListOf<String>()
+        val parameters = mutableListOf<Any>()
+
+        conditions.add("i.expiry_date IS NOT NULL")
+        conditions.add("i.stock_quantity > 0")
+        conditions.add("i.expiry_date <= DATE_ADD(CURDATE(), INTERVAL ? DAY)")
+        parameters.add(daysThreshold)
+
+        warehouseId?.let {
+            if (it > 0) {
+                conditions.add("i.warehouse_id = ?")
+                parameters.add(it)
+            }
+        }
+
+        categoryId?.let {
+            if (it > 0) {
+                conditions.add("p.category_id = ?")
+                parameters.add(it)
+            }
+        }
+
+        supplierId?.let {
+            if (it > 0) {
+                conditions.add("p.supplier_id = ?")
+                parameters.add(it)
+            }
+        }
+
+        keyword?.trim()?.takeIf { it.isNotBlank() }?.let {
+            conditions.add("(p.sku LIKE ? OR p.product_name LIKE ? OR i.batch_code LIKE ?)")
+            parameters.add("%$it%")
+            parameters.add("%$it%")
+            parameters.add("%$it%")
+        }
+
+        val whereClause = "WHERE " + conditions.joinToString(" AND ")
+
+        val countSql = """
+            SELECT COUNT(*)
+            FROM inventory i
+            JOIN products p ON i.product_id = p.product_id
+            $whereClause
+        """.trimIndent()
+
+        val dataSql = """
+            SELECT i.inventory_id, i.product_id, p.sku, p.product_name, c.category_name,
+                   i.warehouse_id, w.warehouse_name, i.batch_code, i.expiry_date, i.stock_quantity, p.unit
+            FROM inventory i
+            JOIN products p ON i.product_id = p.product_id
+            JOIN warehouses w ON i.warehouse_id = w.warehouse_id
+            LEFT JOIN categories c ON p.category_id = c.category_id
+            $whereClause
+            ORDER BY i.expiry_date ASC, i.stock_quantity DESC
+            LIMIT ? OFFSET ?
+        """.trimIndent()
+
+        val offset = (page - 1) * size
+
+        return dataSource.connection.use { conn ->
+            val totalItems = conn.prepareStatement(countSql).use { stmt ->
+                parameters.forEachIndexed { idx, value -> stmt.setObject(idx + 1, value) }
+                stmt.executeQuery().use { rs -> if (rs.next()) rs.getLong(1) else 0L }
+            }
+
+            val items = conn.prepareStatement(dataSql).use { stmt ->
+                parameters.forEachIndexed { idx, value -> stmt.setObject(idx + 1, value) }
+                stmt.setInt(parameters.size + 1, size)
+                stmt.setInt(parameters.size + 2, offset)
+
+                val list = mutableListOf<com.sis.backend.dto.InventoryExpiryAlertItem>()
+                stmt.executeQuery().use { rs ->
+                    val today = java.time.LocalDate.now()
+                    while (rs.next()) {
+                        val expDateSql = rs.getDate("expiry_date")
+                        val expLocalDate = expDateSql?.toLocalDate() ?: today
+                        val daysRemaining = java.time.temporal.ChronoUnit.DAYS.between(today, expLocalDate)
+
+                        val level = when {
+                            daysRemaining <= 7 -> "CRITICAL"
+                            daysRemaining <= 30 -> "WARNING"
+                            else -> "INFO"
+                        }
+
+                        list.add(
+                            com.sis.backend.dto.InventoryExpiryAlertItem(
+                                inventoryId = rs.getLong("inventory_id"),
+                                productId = rs.getLong("product_id"),
+                                sku = rs.getString("sku"),
+                                productName = rs.getString("product_name"),
+                                categoryName = rs.getString("category_name"),
+                                warehouseId = rs.getLong("warehouse_id"),
+                                warehouseName = rs.getString("warehouse_name"),
+                                batchCode = rs.getString("batch_code") ?: "",
+                                expiryDate = expLocalDate.toString(),
+                                daysRemaining = daysRemaining,
+                                alertLevel = level,
+                                stockQuantity = rs.getBigDecimal("stock_quantity") ?: java.math.BigDecimal.ZERO,
+                                unit = rs.getString("unit") ?: "Cái"
+                            )
+                        )
+                    }
+                }
+                list
+            }
+
+            Pair(items, totalItems)
+        }
+    }
+
+    /**
+     * US-80 / UC80: Lấy danh sách các lô hàng chưa hết hạn có tồn khả dụng > 0
+     * của sản phẩm tại kho, sắp xếp ưu tiên FEFO (expiry_date ASC, created_at ASC).
+     */
+    fun getFefoBatchesForProduct(
+        warehouseId: Long,
+        productId: Long
+    ): List<com.sis.backend.dto.FefoRecommendationItem> {
+        val query = """
+            SELECT inventory_id, product_id, warehouse_id, batch_code, expiry_date, (stock_quantity - reserved_quantity) AS available_qty
+            FROM inventory
+            WHERE warehouse_id = ?
+              AND product_id = ?
+              AND (stock_quantity - reserved_quantity) > 0
+              AND (expiry_date IS NULL OR expiry_date >= CURDATE())
+            ORDER BY expiry_date ASC, created_at ASC
+        """.trimIndent()
+
+        return dataSource.connection.use { conn ->
+            conn.prepareStatement(query).use { stmt ->
+                stmt.setLong(1, warehouseId)
+                stmt.setLong(2, productId)
+
+                val list = mutableListOf<com.sis.backend.dto.FefoRecommendationItem>()
+                stmt.executeQuery().use { rs ->
+                    val today = java.time.LocalDate.now()
+                    while (rs.next()) {
+                        val expDateSql = rs.getDate("expiry_date")
+                        val expLocalDate = expDateSql?.toLocalDate() ?: today.plusYears(10)
+                        val daysRemaining = java.time.temporal.ChronoUnit.DAYS.between(today, expLocalDate)
+
+                        list.add(
+                            com.sis.backend.dto.FefoRecommendationItem(
+                                inventoryId = rs.getLong("inventory_id"),
+                                productId = rs.getLong("product_id"),
+                                warehouseId = rs.getLong("warehouse_id"),
+                                batchCode = rs.getString("batch_code") ?: "",
+                                expiryDate = expLocalDate.toString(),
+                                daysRemaining = daysRemaining,
+                                availableQuantity = rs.getBigDecimal("available_qty") ?: java.math.BigDecimal.ZERO,
+                                allocatedQuantity = java.math.BigDecimal.ZERO
+                            )
+                        )
+                    }
+                }
+                list
+            }
+        }
+    }
+
+    /**
      * Bind parameters vào PreparedStatement theo kiểu dữ liệu.
      *
      * @param statement PreparedStatement cần bind.

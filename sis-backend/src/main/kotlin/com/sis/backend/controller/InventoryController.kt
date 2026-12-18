@@ -103,4 +103,47 @@ class InventoryController(
         val result = inventoryService.updateReservedQuantity(id, request.reservedQuantity)
         call.respond(HttpStatusCode.OK, result)
     }
+
+    /**
+     * US-77 / UC77: GET /api/inventory/expiry-alerts
+     * Cảnh báo hàng cận hạn sử dụng.
+     */
+    suspend fun getExpiryAlerts(call: ApplicationCall) {
+        val query = call.request.queryParameters
+        val warehouseId = query["warehouseId"]?.toLongOrNull()
+        val daysThreshold = query["daysThreshold"]?.toIntOrNull() ?: 30
+        val categoryId = query["categoryId"]?.toLongOrNull()
+        val supplierId = query["supplierId"]?.toLongOrNull()
+        val keyword = query["keyword"]
+        val page = query["page"]?.toIntOrNull() ?: 1
+        val size = query["size"]?.toIntOrNull() ?: 10
+
+        val result = inventoryService.getExpiryAlerts(
+            warehouseId = warehouseId,
+            daysThreshold = daysThreshold,
+            categoryId = categoryId,
+            supplierId = supplierId,
+            keyword = keyword,
+            page = page,
+            size = size
+        )
+        call.respond(HttpStatusCode.OK, result)
+    }
+
+    /**
+     * US-80 / UC80: GET /api/inventory/recommend-fefo
+     * Đề xuất phân bổ lô xuất kho theo FEFO.
+     */
+    suspend fun recommendFefoBatches(call: ApplicationCall) {
+        val query = call.request.queryParameters
+        val warehouseId = query["warehouseId"]?.toLongOrNull()
+            ?: throw ValidationException("warehouseId không hợp lệ")
+        val productId = query["productId"]?.toLongOrNull()
+            ?: throw ValidationException("productId không hợp lệ")
+        val requestedQuantity = query["requestedQuantity"]?.toBigDecimalOrNull()
+            ?: throw ValidationException("requestedQuantity không hợp lệ")
+
+        val result = inventoryService.recommendFefoBatches(warehouseId, productId, requestedQuantity)
+        call.respond(HttpStatusCode.OK, result)
+    }
 }

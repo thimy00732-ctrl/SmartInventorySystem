@@ -7,6 +7,7 @@
         <domain includeSubdomains="true">127.0.0.1</domain>
         <domain includeSubdomains="true">192.168.1.1</domain>
         <domain includeSubdomains="true">192.168.1.165</domain>
+        <domain includeSubdomains="true">192.168.1.224</domain>
     </domain-config>
     
     <!-- For production, use HTTPS only -->

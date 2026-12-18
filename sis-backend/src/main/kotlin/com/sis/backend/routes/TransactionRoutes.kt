@@ -6,6 +6,7 @@ import com.sis.backend.dto.RejectTransactionRequest
 import com.sis.backend.dto.UpdateImportDraftRequest
 import com.sis.backend.security.RolePolicy
 import com.sis.backend.security.getPrincipal
+import com.sis.backend.security.getUserId
 import com.sis.backend.security.requireRole
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.request.receive
@@ -178,6 +179,77 @@ fun Route.transactionRoutes(
                 val result = transactionController.getTransactionDetail(transactionId)
                 
                 call.respond(HttpStatusCode.OK, result)
+            }
+        }
+
+        requireRole(*RolePolicy.EXPORT_TRANSACTION_CREATE.toTypedArray()) {
+            post("/export") {
+                val request = call.receive<com.sis.backend.dto.CreateExportTransactionRequest>()
+                call.respond(
+                    HttpStatusCode.Created,
+                    transactionController.createExportDraft(call.getUserId(), request)
+                )
+            }
+
+            put("/export/{id}") {
+                val id = call.parameters["id"]?.toLongOrNull()
+                    ?: throw IllegalArgumentException("Transaction ID không hợp lệ")
+                val request = call.receive<com.sis.backend.dto.UpdateExportTransactionRequest>()
+                call.respond(
+                    HttpStatusCode.OK,
+                    transactionController.updateExportDraft(id, call.getUserId(), request)
+                )
+            }
+
+            post("/export/{id}/submit") {
+                val id = call.parameters["id"]?.toLongOrNull()
+                    ?: throw IllegalArgumentException("Transaction ID không hợp lệ")
+                call.respond(
+                    HttpStatusCode.OK,
+                    transactionController.submitExportForApproval(id, call.getUserId())
+                )
+            }
+
+            post("/export/{id}/cancel") {
+                val id = call.parameters["id"]?.toLongOrNull()
+                    ?: throw IllegalArgumentException("Transaction ID không hợp lệ")
+                val request = call.receive<com.sis.backend.dto.CancelExportTransactionRequest>()
+                call.respond(
+                    HttpStatusCode.OK,
+                    transactionController.cancelExport(id, call.getUserId(), request.cancellationReason)
+                )
+            }
+        }
+
+        requireRole(*RolePolicy.EXPORT_TRANSACTION_APPROVE.toTypedArray()) {
+            post("/export/{id}/approve") {
+                val id = call.parameters["id"]?.toLongOrNull()
+                    ?: throw IllegalArgumentException("Transaction ID không hợp lệ")
+                call.respond(
+                    HttpStatusCode.OK,
+                    transactionController.approveExport(id, call.getUserId())
+                )
+            }
+
+            post("/export/{id}/reject") {
+                val id = call.parameters["id"]?.toLongOrNull()
+                    ?: throw IllegalArgumentException("Transaction ID không hợp lệ")
+                val request = call.receive<com.sis.backend.dto.RejectExportTransactionRequest>()
+                call.respond(
+                    HttpStatusCode.OK,
+                    transactionController.rejectExport(id, call.getUserId(), request.rejectionReason)
+                )
+            }
+        }
+
+        requireRole(*RolePolicy.EXPORT_TRANSACTION_COMPLETE.toTypedArray()) {
+            post("/export/{id}/complete") {
+                val id = call.parameters["id"]?.toLongOrNull()
+                    ?: throw IllegalArgumentException("Transaction ID không hợp lệ")
+                call.respond(
+                    HttpStatusCode.OK,
+                    transactionController.completeExport(id, call.getUserId())
+                )
             }
         }
     }

@@ -18,6 +18,7 @@ import com.sis.android.ui.transactions.TransactionPrintScreen
 import com.sis.android.ui.transactions.TransactionListScreen
 import com.sis.android.ui.transactions.TransactionFormScreen
 import com.sis.android.ui.transactions.ReceiptsDashboardScreen
+import com.sis.android.ui.transactions.ExportTransactionFormScreen
 
 /**
  * Điều phối navigation cho Inventory Module
@@ -48,6 +49,7 @@ fun InventoryModuleHost(
     var selectedPrintTransactionId by remember { mutableStateOf<Long?>(null) }
     var editingTransactionId by remember { mutableStateOf<Long?>(null) }
     var transactionListOrigin by remember { mutableStateOf(InventoryModuleScreen.TRANSACTIONS) }
+    var editingExportTransactionId by remember { mutableStateOf<Long?>(null) }
     val returnToInventoryList = {
         currentScreen = InventoryModuleScreen.LIST
         onReturnToInventoryList()
@@ -70,6 +72,10 @@ fun InventoryModuleHost(
                 currentScreen = transactionListOrigin
             InventoryModuleScreen.TRANSACTION_FORM ->
                 returnFromTransactionForm()
+            InventoryModuleScreen.EXPORT_FORM -> {
+                editingExportTransactionId = null
+                currentScreen = InventoryModuleScreen.TRANSACTIONS
+            }
             InventoryModuleScreen.LIST -> Unit
             InventoryModuleScreen.VALUATION -> {
                 viewModel.resetValuationFilters()
@@ -84,6 +90,7 @@ fun InventoryModuleHost(
         val targetScreen = when (initialScreen) {
             "list" -> InventoryModuleScreen.LIST
             "alerts" -> InventoryModuleScreen.ALERTS
+            "expiry-alerts" -> InventoryModuleScreen.ALERTS
             "ledger" -> InventoryModuleScreen.STOCK_LEDGER
             "transactions", "movements" -> InventoryModuleScreen.MOVEMENTS
             "import", "export", "history" -> InventoryModuleScreen.TRANSACTIONS
@@ -122,6 +129,7 @@ fun InventoryModuleHost(
             viewModel = viewModel,
             canManageThresholds = canViewThresholds,
             onMenuClick = onMenuClick,
+            initialTab = if (initialScreen == "expiry-alerts") 2 else 0,
             onGoToThresholds = {
                 if (canManageThresholds) currentScreen = InventoryModuleScreen.THRESHOLDS
             }
@@ -185,7 +193,27 @@ fun InventoryModuleHost(
             onOpenCreate = {
                 editingTransactionId = null
                 transactionListOrigin = InventoryModuleScreen.TRANSACTIONS
-                currentScreen = InventoryModuleScreen.TRANSACTION_FORM
+                currentScreen = if (receiptTab == "EXPORT") {
+                    editingExportTransactionId = null
+                    InventoryModuleScreen.EXPORT_FORM
+                } else {
+                    InventoryModuleScreen.TRANSACTION_FORM
+                }
+            }
+        )
+
+        InventoryModuleScreen.EXPORT_FORM -> ExportTransactionFormScreen(
+            viewModel = viewModel,
+            transactionIdToEdit = editingExportTransactionId,
+            onBack = {
+                editingExportTransactionId = null
+                currentScreen = InventoryModuleScreen.TRANSACTIONS
+            },
+            onSuccess = { transactionId ->
+                editingExportTransactionId = null
+                selectedTransactionId = transactionId
+                transactionListOrigin = InventoryModuleScreen.TRANSACTIONS
+                currentScreen = InventoryModuleScreen.TRANSACTION_DETAIL
             }
         )
 
@@ -207,8 +235,14 @@ fun InventoryModuleHost(
                 userRole = userRole,
                 onBack = { currentScreen = transactionListOrigin },
                 onEditDraft = {
-                    editingTransactionId = transactionId
-                    currentScreen = InventoryModuleScreen.TRANSACTION_FORM
+                    val detail = (viewModel.transactionDetailUiState.value as? com.sis.android.ui.viewmodel.TransactionDetailUiState.Success)?.detail
+                    if (detail?.transactionType == "EXPORT") {
+                        editingExportTransactionId = transactionId
+                        currentScreen = InventoryModuleScreen.EXPORT_FORM
+                    } else {
+                        editingTransactionId = transactionId
+                        currentScreen = InventoryModuleScreen.TRANSACTION_FORM
+                    }
                 },
                 onMenuClick = onMenuClick,
                 onPrint = {
@@ -242,6 +276,7 @@ private enum class InventoryModuleScreen {
     MOVEMENTS,
     TRANSACTION_DETAIL,
     TRANSACTION_FORM,
+    EXPORT_FORM,
     TRANSACTION_PRINT
 }
 
