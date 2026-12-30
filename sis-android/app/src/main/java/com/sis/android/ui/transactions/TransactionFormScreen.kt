@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sis.android.data.model.*
+import com.sis.android.data.repository.ProductRepository
 import com.sis.android.ui.components.layout.AppHeader
 import com.sis.android.ui.components.display.AppCard
 import com.sis.android.ui.theme.color.CrudColors
@@ -57,6 +58,7 @@ fun TransactionFormScreen(
     val warehouseState by viewModel.warehouseUiState.collectAsStateWithLifecycle()
     val createState by viewModel.createExportUiState.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    val productRepository = remember { ProductRepository() }
 
     // ─── Form state ───────────────────────────────────────────────────────────
     var transactionToEdit by remember(transactionIdToEdit) {
@@ -486,25 +488,36 @@ fun TransactionFormScreen(
                         onClick = {
                             errorMessage = validate(selectedWarehouse, selectedTargetWarehouse, selectedSubtype, note, items)
                             if (errorMessage.isBlank()) {
-                                val request = CreateExportTransactionRequest(
-                                    warehouseId = selectedWarehouse!!.warehouseId,
-                                    targetWarehouseId = if (selectedSubtype == "INTERNAL") selectedTargetWarehouse?.warehouseId else null,
-                                    subtype = selectedSubtype,
-                                    note = note.ifBlank { null },
-                                    items = items.map {
-                                        ExportTransactionItemRequest(
-                                            productId = it.productId,
-                                            batchCode = it.batchCode,
-                                            quantity = it.quantity,
-                                            unitPrice = it.unitPrice,
-                                            note = it.note.ifBlank { null }
-                                        )
+                                scope.launch {
+                                    val inactiveItem = items.firstOrNull { item ->
+                                        val product = productRepository.getProductById(item.productId)
+                                        product != null && !product.isActive
                                     }
-                                )
-                                if (editingTransaction != null) {
-                                    viewModel.updateExportDraft(editingTransaction.transactionId, request, onCreatedSuccess)
-                                } else {
-                                    viewModel.createExportDraft(request, onCreatedSuccess)
+                                    if (inactiveItem != null) {
+                                        errorMessage =
+                                            "Sản phẩm ID ${inactiveItem.productId} đã ngừng kinh doanh, không thể thêm vào phiếu xuất."
+                                        return@launch
+                                    }
+                                    val request = CreateExportTransactionRequest(
+                                        warehouseId = selectedWarehouse!!.warehouseId,
+                                        targetWarehouseId = if (selectedSubtype == "INTERNAL") selectedTargetWarehouse?.warehouseId else null,
+                                        subtype = selectedSubtype,
+                                        note = note.ifBlank { null },
+                                        items = items.map {
+                                            ExportTransactionItemRequest(
+                                                productId = it.productId,
+                                                batchCode = it.batchCode,
+                                                quantity = it.quantity,
+                                                unitPrice = it.unitPrice,
+                                                note = it.note.ifBlank { null }
+                                            )
+                                        }
+                                    )
+                                    if (editingTransaction != null) {
+                                        viewModel.updateExportDraft(editingTransaction.transactionId, request, onCreatedSuccess)
+                                    } else {
+                                        viewModel.createExportDraft(request, onCreatedSuccess)
+                                    }
                                 }
                             }
                         },

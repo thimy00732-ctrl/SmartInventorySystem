@@ -123,6 +123,12 @@ class MainActivity : ComponentActivity() {
             )
         }
 
+        LaunchedEffect(Unit) {
+            RetrofitClient.sessionExpiredEvents.collect {
+                currentUser = null
+            }
+        }
+
         if (currentUser == null) {
             // Chưa đăng nhập → hiện màn hình Login
             LoginScreen(

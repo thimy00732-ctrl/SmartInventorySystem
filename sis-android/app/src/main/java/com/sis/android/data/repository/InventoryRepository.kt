@@ -233,11 +233,28 @@ class InventoryRepository(
     suspend fun cancelTransaction(transactionId: Long): TransactionDetail =
         apiService.cancelTransaction(transactionId)
 
-    suspend fun createExportTransaction(request: CreateExportTransactionRequest) =
-        apiService.createExportTransaction(request)
+    suspend fun createExportTransaction(
+        request: CreateExportTransactionRequest
+    ): CreateExportTransactionResponse =
+        try {
+            apiService.createExportTransaction(request)
+        } catch (e: HttpException) {
+            val message = e.response()?.errorBody()?.string()?.let(::parseApiErrorMessage)
+            if (message.isNullOrBlank()) throw e
+            throw IOException(message, e)
+        }
 
-    suspend fun updateExportTransaction(transactionId: Long, request: CreateExportTransactionRequest) =
-        apiService.updateExportTransaction(transactionId, request)
+    suspend fun updateExportTransaction(
+        transactionId: Long,
+        request: CreateExportTransactionRequest
+    ): CreateExportTransactionResponse =
+        try {
+            apiService.updateExportTransaction(transactionId, request)
+        } catch (e: HttpException) {
+            val message = e.response()?.errorBody()?.string()?.let(::parseApiErrorMessage)
+            if (message.isNullOrBlank()) throw e
+            throw IOException(message, e)
+        }
 
     suspend fun submitExportTransaction(transactionId: Long) =
         apiService.submitExportTransaction(transactionId)
@@ -302,7 +319,10 @@ class InventoryRepository(
         JsonParser.parseString(body)
             .takeIf { it.isJsonObject }
             ?.asJsonObject
-            ?.get("message")
+            ?.let {
+                it.asJsonObject.get("message")
+                    ?: it.asJsonObject.get("error")
+            }
             ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }
             ?.asString
     } catch (_: JsonParseException) {

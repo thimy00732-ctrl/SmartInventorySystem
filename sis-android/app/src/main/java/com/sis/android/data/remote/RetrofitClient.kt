@@ -10,9 +10,13 @@ import com.google.gson.JsonPrimitive
 import com.google.gson.JsonSerializationContext
 import com.google.gson.JsonSerializer
 import com.sis.android.BuildConfig
+import com.sis.android.data.session.SessionManager
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import java.util.concurrent.TimeUnit
@@ -20,6 +24,15 @@ import java.lang.reflect.Type
 import java.math.BigDecimal
 
 object RetrofitClient {
+    private val _sessionExpiredEvents = MutableSharedFlow<Unit>(
+        extraBufferCapacity = 1
+    )
+    val sessionExpiredEvents: SharedFlow<Unit> =
+        _sessionExpiredEvents.asSharedFlow()
+
+    fun emitSessionExpired() {
+        _sessionExpiredEvents.tryEmit(Unit)
+    }
 
     /**
      * Base URL của backend Ktor.
@@ -84,11 +97,8 @@ object RetrofitClient {
         // Tự động xử lý khi gặp 401 Unauthorized
         if (response.code == 401 && !isPublicEndpoint) {
             Log.e("RetrofitAuth", "❌ 401 Unauthorized! Clearing session token...")
-            appContext?.getSharedPreferences("sis_session", Context.MODE_PRIVATE)
-                ?.edit()
-                ?.remove("token")
-                ?.remove("role")
-                ?.apply()
+            appContext?.let { SessionManager(it).clearSession() }
+            emitSessionExpired()
         }
 
         response

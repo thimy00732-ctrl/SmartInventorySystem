@@ -71,6 +71,7 @@ class TokenAuthenticator : Authenticator {
         val context = RetrofitClient.getAppContext() ?: return null
         val sessionManager = SessionManager(context)
         sessionManager.clearSession()
+        RetrofitClient.emitSessionExpired()
         return null
     }
 }
