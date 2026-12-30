@@ -74,13 +74,17 @@ import java.util.Locale
 @Composable
 fun AssistantScreen(
     apiService: ApiService,
+    accountKey: String,
     onMenuClick: () -> Unit,
     isAdmin: Boolean = false,
     onManageDocuments: () -> Unit = {},
     refreshKey: Int = 0
 ) {
     val assistantViewModel: AssistantViewModel = viewModel(
-        factory = remember(apiService) { AssistantViewModel.Factory(apiService) }
+        key = "assistant_$accountKey",
+        factory = remember(apiService, accountKey) {
+            AssistantViewModel.Factory(apiService)
+        }
     )
     val uiState by assistantViewModel.uiState.collectAsStateWithLifecycle()
     var question by rememberSaveable { mutableStateOf("") }
@@ -88,6 +92,10 @@ fun AssistantScreen(
     var showDeleteAllDialog by remember { mutableStateOf(false) }
     var sessionToDelete by remember { mutableStateOf<RagChatSession?>(null) }
     var sessionToRename by remember { mutableStateOf<RagChatSession?>(null) }
+
+    LaunchedEffect(accountKey) {
+        assistantViewModel.resetForAccountChange()
+    }
     var renameTitle by rememberSaveable { mutableStateOf("") }
     val listState = rememberLazyListState()
 
