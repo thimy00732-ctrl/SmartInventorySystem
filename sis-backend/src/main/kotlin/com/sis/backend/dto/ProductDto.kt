@@ -64,6 +64,11 @@ data class UpdateProductRequest(
     val maxStock: Int
 )
 
+@Serializable
+data class DeactivateProductRequest(
+    val confirm_deactivate: Boolean = false
+)
+
 /**
  * Thông tin sản phẩm trả về cho danh sách và kết quả tìm kiếm.
  */

@@ -328,13 +328,14 @@ class ProductViewModel(
     /** Ngừng kinh doanh / Kích hoạt lại sản phẩm */
     fun toggleProductActive(
         product: Product,
+        confirmed: Boolean = false,
         onSuccess: () -> Unit,
         onError: (String) -> Unit
     ) {
         viewModelScope.launch {
             try {
                 val success = if (product.isActive) {
-                    repository.deactivateProduct(product.productId)
+                    repository.deactivateProduct(product.productId, confirmed)
                 } else {
                     repository.reactivateProduct(product.productId)
                 }

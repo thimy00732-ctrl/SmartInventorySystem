@@ -4,13 +4,16 @@ import com.sis.backend.controller.ProductController
 import com.sis.backend.controller.ThresholdController
 import com.sis.backend.dto.*
 import com.sis.backend.dto.product.CreateProductRequest
+import com.sis.backend.dto.product.DeactivateProductRequest
 import com.sis.backend.dto.product.UpdateProductRequest
 import com.sis.backend.entity.UserRole
 import com.sis.backend.repository.CategoryRepository
 import com.sis.backend.repository.SupplierRepository
 import com.sis.backend.security.RolePolicy
 import com.sis.backend.security.requireRole
+import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
+import io.ktor.server.request.contentType
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
@@ -205,7 +208,17 @@ fun Route.productRoutes(
                 val productId = call.parameters["id"]?.toLongOrNull()
                     ?: throw IllegalArgumentException("Mã sản phẩm không hợp lệ.")
 
-                productController.deactivateProduct(productId)
+                val request = if (
+                    call.request.contentType().match(ContentType.Application.Json)
+                ) {
+                    call.receive<DeactivateProductRequest>()
+                } else {
+                    null
+                }
+                productController.deactivateProduct(
+                    productId,
+                    request?.confirm_deactivate ?: false
+                )
 
                 call.respond(
                     HttpStatusCode.OK,
