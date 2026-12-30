@@ -264,6 +264,9 @@ interface ApiService {
         @QueryMap filters: Map<String, @JvmSuppressWildcards Any?>
     ): Response<ResponseBody>
 
+    @GET("api/reports/filter-options")
+    suspend fun getReportFilterOptions(): Response<List<String>>
+
     // ========== PRODUCTS ==========
     
     @GET("api/products")

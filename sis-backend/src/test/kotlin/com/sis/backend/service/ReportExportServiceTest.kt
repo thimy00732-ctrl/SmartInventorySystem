@@ -35,17 +35,17 @@ class ReportExportServiceTest {
                     lineTotal = BigDecimal("625000.00")
                 )
             ),
-            ReportFilter(fromDate = "2026-12-01", toDate = "2026-12-12")
+            "Từ ngày: 2026-12-01, Đến ngày: 2026-12-12",
+            "Nguyễn Văn B"
         )
 
         assertTrue(bytes.size > 100)
         assertTrue(bytes.copyOfRange(0, 2).contentEquals(byteArrayOf(0x50, 0x4B)))
         XSSFWorkbook(ByteArrayInputStream(bytes)).use { workbook ->
             val sheet = workbook.getSheetAt(0)
-            assertEquals("ID NCC", sheet.getRow(0).getCell(3).stringCellValue)
-            assertEquals("Kho chính", sheet.getRow(1).getCell(2).stringCellValue)
-            assertEquals(1.0, sheet.getRow(1).getCell(0).numericCellValue)
-            assertEquals("Sản phẩm thử", sheet.getRow(1).getCell(8).stringCellValue)
+            assertEquals("Tên NCC", sheet.getRow(6).getCell(2).stringCellValue)
+            assertEquals("Kho chính", sheet.getRow(7).getCell(1).stringCellValue)
+            assertEquals("Sản phẩm thử", sheet.getRow(7).getCell(6).stringCellValue)
         }
     }
 
@@ -55,7 +55,8 @@ class ReportExportServiceTest {
             "expiring-inventory",
             "Báo cáo hàng cận hạn",
             emptyList<Any>(),
-            ReportFilter(expiringDays = 30)
+            "Số ngày cận hạn: 30",
+            "Nguyễn Văn B"
         )
 
         assertTrue(bytes.size > 100)

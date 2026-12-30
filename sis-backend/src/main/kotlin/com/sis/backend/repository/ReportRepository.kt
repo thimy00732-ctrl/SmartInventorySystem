@@ -13,6 +13,43 @@ import javax.sql.DataSource
 
 class ReportRepository(private val dataSource: DataSource) {
 
+    fun batchCodes(): List<String> = dataSource.connection.use { connection ->
+        connection.prepareStatement(
+            """
+            SELECT batch_code FROM inventory WHERE batch_code IS NOT NULL AND TRIM(batch_code) <> ''
+            UNION
+            SELECT batch_code FROM transaction_details WHERE batch_code IS NOT NULL AND TRIM(batch_code) <> ''
+            ORDER BY batch_code
+            """.trimIndent()
+        ).use { statement ->
+            statement.executeQuery().use { rs ->
+                buildList {
+                    while (rs.next()) add(rs.getString("batch_code"))
+                }
+            }
+        }
+    }
+
+    fun resolveFilterName(kind: String, id: Long): String? =
+        dataSource.connection.use { connection ->
+            val sql = when (kind) {
+                "warehouse" -> "SELECT warehouse_name FROM warehouses WHERE warehouse_id=?"
+                "product" -> "SELECT CONCAT(product_name,' (',sku,')') FROM products WHERE product_id=?"
+                "category" -> "SELECT category_name FROM categories WHERE category_id=?"
+                "supplier" -> "SELECT supplier_name FROM suppliers WHERE supplier_id=?"
+                "user" -> "SELECT full_name FROM users WHERE user_id=?"
+                else -> return@use null
+            }
+            connection.prepareStatement(sql).use { statement ->
+                statement.setLong(1, id)
+                statement.executeQuery().use { rs ->
+                    if (rs.next()) rs.getString(1) else null
+                }
+            }
+        }
+
+    fun resolveUserName(userId: Long): String? = resolveFilterName("user", userId)
+
     fun inventorySummary(filter: ReportFilter, page: Int, size: Int): PageResult<InventorySummaryRow> =
         pagedPage(page, size,
             buildInventorySummaryCountSql(filter),

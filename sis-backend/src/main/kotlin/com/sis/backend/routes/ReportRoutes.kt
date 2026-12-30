@@ -16,11 +16,15 @@ import io.ktor.server.routing.route
 import io.ktor.server.auth.authenticate
 import com.sis.backend.security.AuthContract
 import com.sis.backend.security.getUserRole
+import com.sis.backend.security.getUserId
 import com.sis.backend.entity.UserRole
 
 fun Route.reportRoutes(reportService: ReportService, exportService: ReportExportService) {
     authenticate(AuthContract.PROVIDER) {
         route("/api/reports") {
+        get("/filter-options") {
+            call.respond(reportService.batchCodes())
+        }
         get("/inventory-summary") {
             val filter = parseReportFilter(call)
             val page = parsePaginationParameter(call.request.queryParameters["page"], "page", 1)
@@ -77,7 +81,9 @@ fun Route.reportRoutes(reportService: ReportService, exportService: ReportExport
             val filter = parseReportFilter(call)
             val title = reportTitles[reportType].orEmpty()
             val rows = allRows(reportService, reportType, filter)
-            val bytes = exportService.excel(reportType, title, rows, filter)
+            val filterDescription = reportService.filterDescription(filter)
+            val exporterName = reportService.exporterName(call.getUserId())
+            val bytes = exportService.excel(reportType, title, rows, filterDescription, exporterName)
             val fileName = "$reportType-${System.currentTimeMillis()}.xlsx"
             call.response.header(HttpHeaders.ContentDisposition, "attachment; filename=\"$fileName\"")
             call.respondBytes(bytes, ContentType.parse("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
@@ -97,7 +103,9 @@ fun Route.reportRoutes(reportService: ReportService, exportService: ReportExport
             val filter = parseReportFilter(call)
             val title = reportTitles[reportType].orEmpty()
             val rows = allRows(reportService, reportType, filter)
-            val bytes = exportService.pdf(reportType, title, rows, filter)
+            val filterDescription = reportService.filterDescription(filter)
+            val exporterName = reportService.exporterName(call.getUserId())
+            val bytes = exportService.pdf(reportType, title, rows, filterDescription, exporterName)
             val fileName = "$reportType-${System.currentTimeMillis()}.pdf"
             call.response.header(HttpHeaders.ContentDisposition, "attachment; filename=\"$fileName\"")
             call.respondBytes(bytes, ContentType.Application.Pdf)

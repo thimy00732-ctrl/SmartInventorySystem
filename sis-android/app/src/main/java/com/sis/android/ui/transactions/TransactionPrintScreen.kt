@@ -70,7 +70,7 @@ fun TransactionPrintScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             AppHeader(
-                title = "In phiếu #$transactionId",
+                title = "In phiếu kho",
                 subtitle = "Xem trước và in hoặc lưu thành PDF",
                 onMenu = onMenuClick
             )
@@ -167,10 +167,10 @@ private fun requestSystemPrint(
     return try {
         val printManager = context.getSystemService(Context.PRINT_SERVICE) as? PrintManager
             ?: return "Thiết bị không hỗ trợ dịch vụ in."
-        val adapter = webView?.createPrintDocumentAdapter("Phieu-$transactionId")
+        val adapter = webView?.createPrintDocumentAdapter("Phieu-kho")
             ?: return "Không tìm thấy bản xem trước để in."
         printManager.print(
-            "Phieu-$transactionId",
+            "Phieu-kho",
             adapter,
             PrintAttributes.Builder()
                 .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
@@ -203,6 +203,10 @@ internal fun transactionPrintHtml(data: TransactionPrintData): String = buildStr
             th, td { border: 1px solid #dfe5dc; padding: 7px 5px; vertical-align: top; overflow-wrap: anywhere; }
             .number { text-align: right; white-space: nowrap; }
             .note { margin-top: 14px; white-space: pre-wrap; }
+            .signatures { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 34px; text-align: center; }
+            .signature { min-height: 92px; }
+            .signature strong { display: block; margin-bottom: 58px; }
+            .signature span { display: block; border-top: 1px solid #667064; padding-top: 5px; }
             @media screen and (max-width: 640px) {
               body { padding: 10px; }
               .paper { padding: 16px 12px; border-radius: 12px; }
@@ -239,7 +243,7 @@ internal fun transactionPrintHtml(data: TransactionPrintData): String = buildStr
         """.trimIndent()
     )
     append("<h1>${data.transactionType.toVietnamesePrintType()} ${data.transactionSubtype?.let { "· ${it.toVietnamesePrintSubtype()}" }.orEmpty()}</h1>")
-    append("<div class=\"sub\">Phiếu #${data.transactionId} · ${data.status.toVietnamesePrintStatus()}</div>")
+    append("<div class=\"sub\">Phiếu kho · ${data.status.toVietnamesePrintStatus()}</div>")
     append("<section class=\"meta\">")
     appendMeta("Kho", data.warehouseName)
     data.supplierName?.let { appendMeta("Nhà cung cấp", it) }
@@ -266,8 +270,23 @@ internal fun transactionPrintHtml(data: TransactionPrintData): String = buildStr
     data.note?.takeIf(String::isNotBlank)?.let {
         append("<div class=\"note\"><strong>Ghi chú:</strong> ${it.htmlEscape()}</div>")
     }
+    appendPrintSignatures(data.transactionType)
     append("</main>")
     append("</body></html>")
+}
+
+private fun StringBuilder.appendPrintSignatures(transactionType: String) {
+    val thirdLabel = when (transactionType) {
+        "IMPORT" -> "Người nhận hàng"
+        "EXPORT" -> "Người giao hàng"
+        "STOCKTAKE" -> "Người kiểm kê"
+        else -> "Người liên quan"
+    }
+    append("<section class=\"signatures\">")
+    append("<div class=\"signature\"><strong>Người lập phiếu</strong><span>Ký, ghi rõ họ tên</span></div>")
+    append("<div class=\"signature\"><strong>Người duyệt</strong><span>Ký, ghi rõ họ tên</span></div>")
+    append("<div class=\"signature\"><strong>$thirdLabel</strong><span>Ký, ghi rõ họ tên</span></div>")
+    append("</section>")
 }
 
 private fun StringBuilder.appendMeta(label: String, value: String) {

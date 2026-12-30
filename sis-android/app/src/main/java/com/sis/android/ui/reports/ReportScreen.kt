@@ -5,13 +5,17 @@ import android.content.Context
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Assessment
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.TableView
@@ -26,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sis.android.data.model.report.*
 import com.sis.android.data.remote.RetrofitClient
+import com.sis.android.data.session.SessionManager
 import com.sis.android.ui.components.layout.AppHeader
 import com.sis.android.ui.theme.Dimens
 import com.sis.android.ui.theme.color.CrudColors
@@ -35,9 +40,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeParseException
 import java.time.format.DateTimeFormatter
 
 private data class ReportTypeOption(val key: String, val title: String)
+private data class NamedOption(val id: Long, val label: String)
+private data class NamedStringOption(val value: String, val label: String)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -61,7 +71,6 @@ fun ReportScreen(
     var selectedType by remember(initialReportType, isAdmin) {
         mutableStateOf(reportTypes.find { it.key == initialReportType } ?: reportTypes.first())
     }
-    var typeExpanded by remember { mutableStateOf(false) }
     var page by remember { mutableStateOf(1) }
     var pageSize by remember { mutableIntStateOf(10) }
     var totalItems by remember { mutableLongStateOf(0) }
@@ -74,16 +83,31 @@ fun ReportScreen(
     var categoryId by remember { mutableStateOf("") }
     var supplierId by remember { mutableStateOf("") }
     var userId by remember { mutableStateOf("") }
-    var transactionId by remember { mutableStateOf("") }
     var fromDate by remember { mutableStateOf("") }
     var toDate by remember { mutableStateOf("") }
     var batchCode by remember { mutableStateOf("") }
     var transactionType by remember { mutableStateOf("") }
+    var transactionSubtype by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
     var expiryFrom by remember { mutableStateOf("") }
     var expiryTo by remember { mutableStateOf("") }
     var expiringDays by remember { mutableStateOf("") }
     var showFilters by remember { mutableStateOf(true) }
+    var warehouseOptions by remember { mutableStateOf<List<NamedOption>>(emptyList()) }
+    var productOptions by remember { mutableStateOf<List<NamedOption>>(emptyList()) }
+    var categoryOptions by remember { mutableStateOf<List<NamedOption>>(emptyList()) }
+    var supplierOptions by remember { mutableStateOf<List<NamedOption>>(emptyList()) }
+    var warehouseExpanded by remember { mutableStateOf(false) }
+    var productExpanded by remember { mutableStateOf(false) }
+    var categoryExpanded by remember { mutableStateOf(false) }
+    var supplierExpanded by remember { mutableStateOf(false) }
+    var userExpanded by remember { mutableStateOf(false) }
+    var batchExpanded by remember { mutableStateOf(false) }
+    var statusExpanded by remember { mutableStateOf(false) }
+    var transactionTypeExpanded by remember { mutableStateOf(false) }
+    var transactionSubtypeExpanded by remember { mutableStateOf(false) }
+    var userOptions by remember { mutableStateOf<List<NamedOption>>(emptyList()) }
+    var batchOptions by remember { mutableStateOf<List<NamedStringOption>>(emptyList()) }
 
     fun buildFilters(): Map<String, Any?> = buildMap {
         if (warehouseId.isNotBlank()) put("warehouseId", warehouseId.trim())
@@ -91,11 +115,11 @@ fun ReportScreen(
         if (categoryId.isNotBlank()) put("categoryId", categoryId.trim())
         if (supplierId.isNotBlank()) put("supplierId", supplierId.trim())
         if (userId.isNotBlank()) put("userId", userId.trim())
-        if (transactionId.isNotBlank()) put("transactionId", transactionId.trim())
         if (fromDate.isNotBlank()) put("fromDate", fromDate.trim())
         if (toDate.isNotBlank()) put("toDate", toDate.trim())
         if (batchCode.isNotBlank()) put("batchCode", batchCode.trim())
         if (transactionType.isNotBlank()) put("transactionType", transactionType.trim())
+        if (transactionSubtype.isNotBlank()) put("transactionSubtype", transactionSubtype.trim())
         if (status.isNotBlank()) put("status", status.trim())
         if (expiryFrom.isNotBlank()) put("expiryFrom", expiryFrom.trim())
         if (expiryTo.isNotBlank()) put("expiryTo", expiryTo.trim())
@@ -155,6 +179,57 @@ fun ReportScreen(
 
     LaunchedEffect(refreshKey) {
         if (refreshKey > 0) loadData()
+    }
+
+    LaunchedEffect(Unit) {
+        try {
+            val filterResponse = api.getInventoryFilterOptions()
+            if (filterResponse.isSuccessful) {
+                filterResponse.body()?.let { options ->
+                    warehouseOptions = options.warehouses.map {
+                        NamedOption(it.warehouseId, it.warehouseName)
+                    }
+                    categoryOptions = options.categories.map {
+                        NamedOption(it.categoryId, it.categoryName)
+                    }
+                    supplierOptions = options.suppliers.map {
+                        NamedOption(it.supplierId, it.supplierName)
+                    }
+                }
+            }
+            val allProducts = mutableListOf<NamedOption>()
+            var productPage = 1
+            var productTotalPages = 1
+            do {
+                val productResponse = api.getProducts(page = productPage, size = 100)
+                allProducts += productResponse.items.map {
+                    NamedOption(it.productId, "${it.productName} (${it.sku})")
+                }
+                productTotalPages = productResponse.totalPages
+                productPage++
+            } while (productPage <= productTotalPages)
+            productOptions = allProducts
+            val batchResponse = api.getReportFilterOptions()
+            if (batchResponse.isSuccessful) {
+                batchOptions = batchResponse.body().orEmpty().map {
+                    NamedStringOption(it, it)
+                }
+            }
+            val token = SessionManager(context).getAccessToken()
+            if (!token.isNullOrBlank()) {
+                val userResponse = api.getUsers("Bearer $token", limit = 1000, offset = 0)
+                if (userResponse.isSuccessful) {
+                    userOptions = userResponse.body()?.staff.orEmpty()
+                        .mapNotNull { user ->
+                            user.fullName?.takeIf { it.isNotBlank() }?.let {
+                                NamedOption(user.userId.toLong(), it)
+                            }
+                        }
+                }
+            }
+        } catch (_: Exception) {
+            message = "Không thể tải danh sách lựa chọn bộ lọc."
+        }
     }
 
     fun export(format: String) {
@@ -223,28 +298,27 @@ fun ReportScreen(
                         modifier = Modifier.padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        ExposedDropdownMenuBox(expanded = typeExpanded, onExpandedChange = { typeExpanded = it }) {
-                            OutlinedTextField(
-                                value = selectedType.title,
-                                onValueChange = {},
-                                readOnly = true,
-                                label = { Text("Loại báo cáo") },
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = typeExpanded) },
-                                modifier = Modifier.fillMaxWidth().menuAnchor(),
-                                shape = CrudStyles.InputShape
-                            )
-                            ExposedDropdownMenu(expanded = typeExpanded, onDismissRequest = { typeExpanded = false }) {
-                                reportTypes.forEach { option ->
-                                    DropdownMenuItem(
-                                        text = { Text(option.title) },
-                                        onClick = {
-                                            selectedType = option
-                                            typeExpanded = false
-                                            page = 1
-                                            rows = emptyList()
-                                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            reportTypes.forEach { option ->
+                                val selected = selectedType.key == option.key
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = {
+                                        selectedType = option
+                                        page = 1
+                                        rows = emptyList()
+                                    },
+                                    label = { Text(option.title, fontSize = 12.sp) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = CrudColors.Primary,
+                                        selectedLabelColor = Color.White,
+                                        containerColor = CrudColors.SurfaceBackground,
+                                        labelColor = CrudColors.TextPrimary
                                     )
-                                }
+                                )
                             }
                         }
 
@@ -254,33 +328,141 @@ fun ReportScreen(
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 FilterRow(
-                                    left = { ReportTextField("Kho ID", warehouseId) { warehouseId = it } },
-                                    right = { ReportTextField("Sản phẩm ID", productId) { productId = it } }
+                                    left = {
+                                        NamedDropdown(
+                                            label = "Kho",
+                                            selectedId = warehouseId,
+                                            options = warehouseOptions,
+                                            expanded = warehouseExpanded,
+                                            onExpandedChange = { warehouseExpanded = it },
+                                            onSelect = { warehouseId = it }
+                                        )
+                                    },
+                                    right = {
+                                        NamedDropdown(
+                                            label = "Sản phẩm",
+                                            selectedId = productId,
+                                            options = productOptions,
+                                            expanded = productExpanded,
+                                            onExpandedChange = { productExpanded = it },
+                                            onSelect = { productId = it }
+                                        )
+                                    }
                                 )
                                 FilterRow(
-                                    left = { ReportTextField("Danh mục ID", categoryId) { categoryId = it } },
-                                    right = { ReportTextField("Nhà cung cấp ID", supplierId) { supplierId = it } }
+                                    left = {
+                                        NamedDropdown(
+                                            label = "Danh mục",
+                                            selectedId = categoryId,
+                                            options = categoryOptions,
+                                            expanded = categoryExpanded,
+                                            onExpandedChange = { categoryExpanded = it },
+                                            onSelect = { categoryId = it }
+                                        )
+                                    },
+                                    right = {
+                                        NamedDropdown(
+                                            label = "Nhà cung cấp",
+                                            selectedId = supplierId,
+                                            options = supplierOptions,
+                                            expanded = supplierExpanded,
+                                            onExpandedChange = { supplierExpanded = it },
+                                            onSelect = { supplierId = it }
+                                        )
+                                    }
                                 )
                                 FilterRow(
-                                    left = { ReportTextField("Người dùng ID", userId) { userId = it } },
-                                    right = { ReportTextField("Giao dịch ID", transactionId) { transactionId = it } }
+                                    left = { ReportDatePickerField("Từ ngày", fromDate) { fromDate = it } },
+                                    right = { ReportDatePickerField("Đến ngày", toDate) { toDate = it } }
+                                )
+                                NamedDropdown(
+                                    label = "Người dùng",
+                                    selectedId = userId,
+                                    options = userOptions,
+                                    expanded = userExpanded,
+                                    onExpandedChange = { userExpanded = it },
+                                    onSelect = { userId = it },
+                                    enabled = selectedType.key in setOf(
+                                        "imports", "exports", "inventory-movements", "stocktake-discrepancies"
+                                    )
+                                )
+                                Text(
+                                    "Người dùng chỉ áp dụng cho nhập/xuất/biến động/kiểm kê; lọc theo người tạo phiếu.",
+                                    color = CrudColors.TextSecondary,
+                                    fontSize = 11.sp
                                 )
                                 FilterRow(
-                                    left = { ReportTextField("Từ ngày (YYYY-MM-DD)", fromDate) { fromDate = it } },
-                                    right = { ReportTextField("Đến ngày (YYYY-MM-DD)", toDate) { toDate = it } }
+                                    left = {
+                                        StringDropdown(
+                                            label = "Mã lô",
+                                            selectedValue = batchCode,
+                                            options = batchOptions,
+                                            expanded = batchExpanded,
+                                            onExpandedChange = { batchExpanded = it },
+                                            onSelect = { batchCode = it }
+                                        )
+                                    },
+                                    right = {
+                                        StringDropdown(
+                                            label = "Trạng thái",
+                                            selectedValue = status,
+                                            options = listOf(
+                                                NamedStringOption("COMPLETED", "Hoàn tất"),
+                                                NamedStringOption("APPROVED", "Đã duyệt"),
+                                                NamedStringOption("PENDING", "Chờ duyệt"),
+                                                NamedStringOption("DRAFT", "Nháp"),
+                                                NamedStringOption("REJECTED", "Từ chối"),
+                                                NamedStringOption("CANCELLED", "Đã hủy")
+                                            ),
+                                            expanded = statusExpanded,
+                                            onExpandedChange = { statusExpanded = it },
+                                            onSelect = { status = it }
+                                        )
+                                    }
                                 )
                                 FilterRow(
-                                    left = { ReportTextField("Mã lô", batchCode) { batchCode = it } },
-                                    right = { ReportTextField("Trạng thái", status) { status = it } }
+                                    left = {
+                                        StringDropdown(
+                                            label = "Loại giao dịch",
+                                            selectedValue = transactionType,
+                                            options = listOf(
+                                                NamedStringOption("IMPORT", "Nhập kho"),
+                                                NamedStringOption("EXPORT", "Xuất kho"),
+                                                NamedStringOption("TRANSFER", "Chuyển kho"),
+                                                NamedStringOption("STOCKTAKE", "Kiểm kê"),
+                                                NamedStringOption("ADJUSTMENT", "Điều chỉnh")
+                                            ),
+                                            expanded = transactionTypeExpanded,
+                                            onExpandedChange = { transactionTypeExpanded = it },
+                                            onSelect = { transactionType = it }
+                                        )
+                                    },
+                                    right = {
+                                        StringDropdown(
+                                            label = "Loại chi tiết",
+                                            selectedValue = transactionSubtype,
+                                            options = listOf(
+                                                NamedStringOption("PURCHASE", "Mua hàng"),
+                                                NamedStringOption("SALE", "Bán hàng"),
+                                                NamedStringOption("DISPOSAL", "Hủy hàng"),
+                                                NamedStringOption("INTERNAL", "Xuất nội bộ"),
+                                                NamedStringOption("COUNT", "Kiểm đếm"),
+                                                NamedStringOption("SURPLUS", "Thừa kho"),
+                                                NamedStringOption("SHORTAGE", "Thiếu kho"),
+                                                NamedStringOption("DAMAGE", "Hàng hỏng"),
+                                                NamedStringOption("OTHER", "Khác")
+                                            ),
+                                            expanded = transactionSubtypeExpanded,
+                                            onExpandedChange = { transactionSubtypeExpanded = it },
+                                            onSelect = { transactionSubtype = it }
+                                        )
+                                    }
                                 )
                                 FilterRow(
-                                    left = { ReportTextField("Loại giao dịch", transactionType) { transactionType = it } },
-                                    right = { ReportTextField("Số ngày cận hạn", expiringDays) { expiringDays = it } }
+                                    left = { ReportDatePickerField("Hạn từ", expiryFrom) { expiryFrom = it } },
+                                    right = { ReportDatePickerField("Hạn đến", expiryTo) { expiryTo = it } }
                                 )
-                                FilterRow(
-                                    left = { ReportTextField("Hạn từ (YYYY-MM-DD)", expiryFrom) { expiryFrom = it } },
-                                    right = { ReportTextField("Hạn đến (YYYY-MM-DD)", expiryTo) { expiryTo = it } }
-                                )
+                                ReportTextField("Số ngày cận hạn", expiringDays) { expiringDays = it }
                             }
                         }
 
@@ -378,6 +560,168 @@ private fun ReportTextField(label: String, value: String, onValueChange: (String
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun NamedDropdown(
+    label: String,
+    selectedId: String,
+    options: List<NamedOption>,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    onSelect: (String) -> Unit,
+    enabled: Boolean = true
+) {
+    val selectedLabel = options.firstOrNull { it.id.toString() == selectedId }?.label ?: "Tất cả"
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = { if (enabled) onExpandedChange(it) }
+    ) {
+        OutlinedTextField(
+            value = selectedLabel,
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(label, fontSize = 12.sp) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            modifier = Modifier.fillMaxWidth().menuAnchor(),
+            enabled = enabled,
+            shape = CrudStyles.InputShape,
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = CrudColors.Primary,
+                focusedLabelColor = CrudColors.Primary
+            )
+        )
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { onExpandedChange(false) }) {
+            DropdownMenuItem(
+                text = { Text("Tất cả") },
+                onClick = { onSelect(""); onExpandedChange(false) }
+            )
+            options.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option.label) },
+                    onClick = { onSelect(option.id.toString()); onExpandedChange(false) }
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun StringDropdown(
+    label: String,
+    selectedValue: String,
+    options: List<NamedStringOption>,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    onSelect: (String) -> Unit
+) {
+    val selectedLabel = options.firstOrNull { it.value == selectedValue }?.label ?: "Tất cả"
+    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = onExpandedChange) {
+        OutlinedTextField(
+            value = selectedLabel,
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(label, fontSize = 12.sp) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            modifier = Modifier.fillMaxWidth().menuAnchor(),
+            shape = CrudStyles.InputShape,
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = CrudColors.Primary,
+                focusedLabelColor = CrudColors.Primary
+            )
+        )
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { onExpandedChange(false) }) {
+            DropdownMenuItem(
+                text = { Text("Tất cả") },
+                onClick = { onSelect(""); onExpandedChange(false) }
+            )
+            options.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option.label) },
+                    onClick = { onSelect(option.value); onExpandedChange(false) }
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ReportDatePickerField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit
+) {
+    var showPicker by remember { mutableStateOf(false) }
+    OutlinedTextField(
+        value = value.toReportDateDisplay(),
+        onValueChange = {},
+        readOnly = true,
+        label = { Text(label, fontSize = 12.sp) },
+        trailingIcon = {
+            if (value.isBlank()) {
+                IconButton(onClick = { showPicker = true }) {
+                    Icon(Icons.Default.CalendarMonth, contentDescription = "Chọn $label")
+                }
+            } else {
+                IconButton(onClick = { onValueChange("") }) {
+                    Icon(Icons.Default.Close, contentDescription = "Xóa $label")
+                }
+            }
+        },
+        modifier = Modifier.fillMaxWidth().clickable { showPicker = true },
+        singleLine = true,
+        shape = CrudStyles.InputShape,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = CrudColors.Primary,
+            unfocusedBorderColor = CrudColors.BorderColor,
+            focusedContainerColor = Color.White,
+            unfocusedContainerColor = Color.White
+        )
+    )
+    if (showPicker) {
+        val pickerState = rememberDatePickerState(
+            initialSelectedDateMillis = value.toReportDatePickerMillis()
+        )
+        DatePickerDialog(
+            onDismissRequest = { showPicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pickerState.selectedDateMillis?.let { millis ->
+                            onValueChange(
+                                Instant.ofEpochMilli(millis)
+                                    .atZone(ZoneOffset.UTC)
+                                    .toLocalDate()
+                                    .toString()
+                            )
+                        }
+                        showPicker = false
+                    },
+                    enabled = pickerState.selectedDateMillis != null
+                ) { Text("Chọn") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPicker = false }) { Text("Hủy") }
+            }
+        ) {
+            DatePicker(state = pickerState)
+        }
+    }
+}
+
+private fun String.toReportDatePickerMillis(): Long? = try {
+    LocalDate.parse(this).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+} catch (_: DateTimeParseException) {
+    null
+}
+
+private fun String.toReportDateDisplay(): String = try {
+    LocalDate.parse(this).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+} catch (_: DateTimeParseException) {
+    this
+}
+
 @Composable
 private fun ReportRow(row: Any) {
     val fields = when (row) {
@@ -387,20 +731,24 @@ private fun ReportRow(row: Any) {
             "Xuất" to row.totalExport, "Tồn cuối" to row.closingStock, "Giá trị tồn" to row.inventoryValue
         )
         is ImportReportRow -> listOf(
-            "Phiếu" to row.transactionId, "Ngày" to row.completedAt, "Kho" to row.warehouseName,
+            "Ngày" to row.completedAt, "Kho" to row.warehouseName,
             "NCC" to row.supplierName, "Sản phẩm" to row.productName, "Lô" to row.batchCode,
-            "Số lượng" to row.quantity, "Thành tiền" to row.lineTotal
+            "Số lượng" to row.quantity, "Thành tiền" to row.lineTotal,
+            "Người thực hiện" to row.performerName, "Người duyệt" to row.approverName
         )
         is ExportReportRow -> listOf(
-            "Phiếu" to row.transactionId, "Ngày" to row.completedAt, "Kho" to row.warehouseName,
-            "Loại" to row.exportType, "Sản phẩm" to row.productName, "Lô" to row.batchCode,
-            "Số lượng" to row.quantity, "Thành tiền" to row.lineTotal
+            "Ngày" to row.completedAt, "Kho" to row.warehouseName,
+            "Loại" to row.exportType?.toVietnameseReportEnum(), "Sản phẩm" to row.productName, "Lô" to row.batchCode,
+            "Số lượng" to row.quantity, "Thành tiền" to row.lineTotal,
+            "Người thực hiện" to row.performerName, "Người duyệt" to row.approverName
         )
         is InventoryMovementRow -> listOf(
-            "Phiếu" to row.transactionId, "Loại" to row.transactionType, "Chi tiết" to row.transactionSubtype,
+            "Loại" to row.transactionType?.toVietnameseReportEnum(),
+            "Chi tiết" to row.transactionSubtype?.toVietnameseReportEnum(),
             "Ngày" to row.completedAt, "Kho" to row.warehouseName, "Sản phẩm" to row.productName,
             "Lô" to row.batchCode, "Tăng" to row.quantityIn, "Giảm" to row.quantityOut,
-            "Biến động" to row.netChange
+            "Biến động" to row.netChange, "Người thực hiện" to row.performerName,
+            "Người duyệt" to row.approverName
         )
         is ExpiringInventoryRow -> listOf(
             "Kho" to row.warehouseName, "SKU" to row.sku, "Sản phẩm" to row.productName,
@@ -409,13 +757,16 @@ private fun ReportRow(row: Any) {
             "Còn lại" to "${row.daysRemaining} ngày"
         )
         is StocktakeDiscrepancyRow -> listOf(
-            "Phiếu" to row.transactionId, "Ngày" to row.checkedAt, "Kho" to row.warehouseName,
+            "Ngày" to row.checkedAt, "Kho" to row.warehouseName,
             "Sản phẩm" to row.productName, "Lô" to row.batchCode,
             "Hệ thống" to row.systemQuantity, "Thực tế" to row.actualQuantity,
-            "Chênh lệch" to row.differenceQuantity, "Trạng thái" to row.status
+            "Chênh lệch" to row.differenceQuantity,
+            "Trạng thái" to row.status?.toVietnameseReportEnum(),
+            "Người thực hiện" to row.performerName, "Người duyệt" to row.approverName
         )
         else -> listOf("Dữ liệu" to row.toString())
     }
+
     Surface(
         shape = CrudStyles.ItemCardShape,
         color = CrudColors.SurfaceBackground,
@@ -428,10 +779,36 @@ private fun ReportRow(row: Any) {
                         Text("$label:", Modifier.width(90.dp), color = CrudColors.TextSecondary, fontSize = 12.sp)
                         Text(value.toString(), Modifier.weight(1f), color = CrudColors.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                     }
+
                 }
+
             }
         }
     }
+}
+
+private fun String.toVietnameseReportEnum(): String = when (this) {
+    "IMPORT" -> "Nhập kho"
+    "EXPORT" -> "Xuất kho"
+    "TRANSFER" -> "Chuyển kho"
+    "STOCKTAKE" -> "Kiểm kê"
+    "ADJUSTMENT" -> "Điều chỉnh"
+    "PURCHASE" -> "Mua hàng"
+    "SALE" -> "Bán hàng"
+    "DISPOSAL" -> "Hủy hàng"
+    "INTERNAL" -> "Xuất nội bộ"
+    "COUNT" -> "Kiểm đếm"
+    "SURPLUS" -> "Thừa kho"
+    "SHORTAGE" -> "Thiếu kho"
+    "DAMAGE" -> "Hàng hỏng"
+    "OTHER" -> "Khác"
+    "COMPLETED" -> "Hoàn tất"
+    "APPROVED" -> "Đã duyệt"
+    "PENDING" -> "Chờ duyệt"
+    "DRAFT" -> "Nháp"
+    "REJECTED" -> "Từ chối"
+    "CANCELLED" -> "Đã hủy"
+    else -> this
 }
 
 @Composable

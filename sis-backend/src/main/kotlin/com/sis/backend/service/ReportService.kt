@@ -7,12 +7,36 @@ import java.time.format.DateTimeParseException
 
 class ReportService(private val repository: ReportRepository) {
 
+    fun batchCodes(): List<String> = repository.batchCodes()
+
+    fun filterDescription(filter: ReportFilter): String =
+        listOfNotNull(
+            filter.warehouseId?.let { "Kho: ${repository.resolveFilterName("warehouse", it) ?: "Không xác định"}" },
+            filter.productId?.let { "Sản phẩm: ${repository.resolveFilterName("product", it) ?: "Không xác định"}" },
+            filter.categoryId?.let { "Danh mục: ${repository.resolveFilterName("category", it) ?: "Không xác định"}" },
+            filter.supplierId?.let { "Nhà cung cấp: ${repository.resolveFilterName("supplier", it) ?: "Không xác định"}" },
+            filter.userId?.let { "Người dùng: ${repository.resolveFilterName("user", it) ?: "Không xác định"}" },
+            filter.fromDate?.let { "Từ ngày: $it" },
+            filter.toDate?.let { "Đến ngày: $it" },
+            filter.transactionType?.let { "Loại giao dịch: ${it.toVietnameseEnum()}" },
+            filter.transactionSubtype?.let { "Loại chi tiết: ${it.toVietnameseEnum()}" },
+            filter.status?.let { "Trạng thái: ${it.toVietnameseEnum()}" },
+            filter.batchCode?.let { "Mã lô: $it" },
+            filter.expiryFrom?.let { "Hạn từ: $it" },
+            filter.expiryTo?.let { "Hạn đến: $it" },
+            filter.expiringDays?.let { "Số ngày cận hạn: $it" }
+        ).joinToString(", ").ifBlank { "Tất cả" }
+
+    fun exporterName(userId: Long): String =
+        repository.resolveUserName(userId)?.takeIf { it.isNotBlank() } ?: "Không xác định"
+
     fun validateAndNormalize(filter: ReportFilter): ReportFilter {
         val from = parseDate(filter.fromDate, "fromDate")
         val to = parseDate(filter.toDate, "toDate")
         if (from != null && to != null && from.isAfter(to)) {
             throw IllegalArgumentException("fromDate không được lớn hơn toDate.")
         }
+
         parseDate(filter.expiryFrom, "expiryFrom")
         parseDate(filter.expiryTo, "expiryTo")
         val expiryFrom = parseDate(filter.expiryFrom, "expiryFrom")
@@ -20,6 +44,7 @@ class ReportService(private val repository: ReportRepository) {
         if (expiryFrom != null && expiryTo != null && expiryFrom.isAfter(expiryTo)) {
             throw IllegalArgumentException("expiryFrom không được lớn hơn expiryTo.")
         }
+
         val expiringDays = filter.expiringDays?.also {
             if (it < 1 || it > 3650) throw IllegalArgumentException("expiringDays phải nằm trong khoảng 1 đến 3650.")
         } ?: System.getenv("EXPIRING_DAYS")?.toIntOrNull()?.coerceIn(1, 3650)
@@ -31,6 +56,30 @@ class ReportService(private val repository: ReportRepository) {
             expiryTo = expiryTo?.toString(),
             expiringDays = expiringDays
         )
+    }
+
+    private fun String.toVietnameseEnum(): String = when (this) {
+        "IMPORT" -> "Nhập kho"
+        "EXPORT" -> "Xuất kho"
+        "TRANSFER" -> "Chuyển kho"
+        "STOCKTAKE" -> "Kiểm kê"
+        "ADJUSTMENT" -> "Điều chỉnh"
+        "PURCHASE" -> "Mua hàng"
+        "SALE" -> "Bán hàng"
+        "DISPOSAL" -> "Hủy hàng"
+        "INTERNAL" -> "Xuất nội bộ"
+        "COUNT" -> "Kiểm đếm"
+        "SURPLUS" -> "Thừa kho"
+        "SHORTAGE" -> "Thiếu kho"
+        "DAMAGE" -> "Hàng hỏng"
+        "OTHER" -> "Khác"
+        "COMPLETED" -> "Hoàn tất"
+        "APPROVED" -> "Đã duyệt"
+        "PENDING" -> "Chờ duyệt"
+        "DRAFT" -> "Nháp"
+        "REJECTED" -> "Từ chối"
+        "CANCELLED" -> "Đã hủy"
+        else -> this
     }
 
     private fun parseDate(value: String?, field: String): LocalDate? {
