@@ -877,14 +877,30 @@ fun AppContent(
                     },
                     onToggleActiveClick = { toggleCat ->
                         if (toggleCat.isActive) {
-                            categoryViewModel.deactivateCategory(toggleCat.categoryId ?: 0L)
+                            categoryViewModel.deactivateCategory(
+                                categoryId = toggleCat.categoryId ?: 0L,
+                                onSuccess = {
+                                    onSelectedCategoryChange(
+                                        toggleCat.copy(isActive = false)
+                                    )
+                                },
+                                onError = { errorMsg ->
+                                    android.util.Log.e("MainActivity", "Lỗi ngừng danh mục: $errorMsg")
+                                }
+                            )
                         } else {
-                            categoryViewModel.reactivateCategory(toggleCat.categoryId ?: 0L)
+                            categoryViewModel.reactivateCategory(
+                                categoryId = toggleCat.categoryId ?: 0L,
+                                onSuccess = {
+                                    onSelectedCategoryChange(
+                                        toggleCat.copy(isActive = true)
+                                    )
+                                },
+                                onError = { errorMsg ->
+                                    android.util.Log.e("MainActivity", "Lỗi kích hoạt danh mục: $errorMsg")
+                                }
+                            )
                         }
-                        categoryViewModel.loadCategories()
-                        onSelectedCategoryChange(
-                            toggleCat.copy(isActive = !toggleCat.isActive)
-                        )
                     }
                 )
             } ?: DetailMissingFallback(
