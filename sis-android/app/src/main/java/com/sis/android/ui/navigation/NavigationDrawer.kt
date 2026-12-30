@@ -76,7 +76,13 @@ fun AppNavigationDrawer(
         drawerContainerColor = Color(0xFFFAFAFA) // Light gray background
     ) {
         // Header - User info
-        DrawerHeader(currentUser = currentUser)
+        DrawerHeader(
+            currentUser = currentUser,
+            onClick = {
+                onNavigate("PROFILE")
+                onCloseDrawer()
+            }
+        )
         
         Divider(color = MaterialTheme.colorScheme.outlineVariant)
         
@@ -122,11 +128,12 @@ fun AppNavigationDrawer(
 }
 
 @Composable
-private fun DrawerHeader(currentUser: User?) {
+private fun DrawerHeader(currentUser: User?, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .background(CrudColors.HeaderBrush) // Gradient xanh olive
+            .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 20.dp)
     ) {
         Row(
@@ -430,7 +437,7 @@ private fun LogoutButton(onLogout: () -> Unit) {
                 imageVector = Icons.Default.Logout,
                 contentDescription = "Đăng xuất",
                 modifier = Modifier.size(24.dp),
-                tint = CrudColors.DangerAction
+                tint = CrudColors.Primary
             )
             
             Spacer(modifier = Modifier.width(16.dp))
@@ -439,7 +446,7 @@ private fun LogoutButton(onLogout: () -> Unit) {
                 text = "Đăng xuất",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Medium,
-                color = CrudColors.DangerAction
+                color = CrudColors.Primary
             )
         }
     }
@@ -454,7 +461,7 @@ private fun LogoutButton(onLogout: () -> Unit) {
                     modifier = Modifier
                         .size(56.dp)
                         .background(
-                            color = CrudColors.DangerAction.copy(alpha = 0.1f),
+                            color = CrudColors.PrimaryContainer,
                             shape = RoundedCornerShape(16.dp)
                         ),
                     contentAlignment = Alignment.Center
@@ -462,7 +469,7 @@ private fun LogoutButton(onLogout: () -> Unit) {
                     Icon(
                         imageVector = Icons.Default.Logout,
                         contentDescription = null,
-                        tint = CrudColors.DangerAction,
+                        tint = CrudColors.Primary,
                         modifier = Modifier.size(28.dp)
                     )
                 }
@@ -471,7 +478,7 @@ private fun LogoutButton(onLogout: () -> Unit) {
                 Text(
                     "Xác nhận đăng xuất",
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF1C3A0D)
+                    color = CrudColors.Primary
                 )
             },
             text = {
@@ -487,7 +494,7 @@ private fun LogoutButton(onLogout: () -> Unit) {
                         onLogout()
                     },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = CrudColors.DangerAction,
+                        containerColor = CrudColors.Primary,
                         contentColor = Color.White
                     ),
                     shape = RoundedCornerShape(12.dp)

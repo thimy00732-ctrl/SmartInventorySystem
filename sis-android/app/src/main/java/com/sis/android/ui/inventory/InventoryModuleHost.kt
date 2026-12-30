@@ -33,6 +33,7 @@ fun InventoryModuleHost(
     userRole: InventoryUserRole = InventoryUserRole.WAREHOUSE_STAFF,
     apiService: ApiService,
     initialScreen: String? = null,
+    refreshKey: Int = 0,
     drawerIsOpen: Boolean,
     onReturnToInventoryList: () -> Unit,
     onMenuClick: () -> Unit
@@ -106,6 +107,30 @@ fun InventoryModuleHost(
         }
         currentScreen = targetScreen
     }
+
+    LaunchedEffect(refreshKey, currentScreen) {
+        if (refreshKey == 0) return@LaunchedEffect
+        when (currentScreen) {
+            InventoryModuleScreen.LIST -> viewModel.loadInventory()
+            InventoryModuleScreen.ALERTS -> {
+                viewModel.loadAlerts()
+                viewModel.loadExpiryAlerts()
+            }
+            InventoryModuleScreen.THRESHOLDS -> viewModel.loadThresholds()
+            InventoryModuleScreen.VALUATION -> viewModel.loadValuation()
+            InventoryModuleScreen.MOVEMENTS -> viewModel.loadTransactionMovements()
+            InventoryModuleScreen.TRANSACTIONS -> {
+                if (viewModel.transactionFilters.value.type == "IMPORT") {
+                    viewModel.loadImportTransactions()
+                } else {
+                    viewModel.loadTransactionMovements()
+                }
+            }
+            InventoryModuleScreen.TRANSACTION_DETAIL ->
+                selectedTransactionId?.let(viewModel::loadTransactionDetail)
+            else -> Unit
+        }
+    }
     
     // Permission checks
     val canManageThresholds = InventoryRolePolicy.canManageThresholds(userRole)
@@ -178,6 +203,7 @@ fun InventoryModuleHost(
         
         InventoryModuleScreen.STOCK_LEDGER -> StockLedgerScreen(
             viewModel = viewModel,
+            refreshKey = refreshKey,
             onMenuClick = onMenuClick
         )
 
@@ -233,7 +259,6 @@ fun InventoryModuleHost(
                 transactionId = transactionId,
                 viewModel = viewModel,
                 userRole = userRole,
-                onBack = { currentScreen = transactionListOrigin },
                 onEditDraft = {
                     val detail = (viewModel.transactionDetailUiState.value as? com.sis.android.ui.viewmodel.TransactionDetailUiState.Success)?.detail
                     if (detail?.transactionType == "EXPORT") {

@@ -226,6 +226,18 @@ class AuthService(
         val user = userRepository.findById(userId)
             ?: throw Exception("Người dùng không tồn tại")
 
+        val fullName = request.full_name?.trim()
+        val phone = request.phone?.trim()
+        if (fullName != null && fullName.isBlank()) {
+            throw IllegalArgumentException("Họ tên không được để trống")
+        }
+        if (fullName != null && fullName.length > 100) {
+            throw IllegalArgumentException("Họ tên không được dài quá 100 ký tự")
+        }
+        if (phone != null && phone.length > 20) {
+            throw IllegalArgumentException("Số điện thoại không được dài quá 20 ký tự")
+        }
+
         // Bước 2: Kiểm tra email mới (nếu có)
         if (request.email != null && request.email != user.email) {
             val existingUser = userRepository.findByEmail(request.email)
@@ -234,9 +246,12 @@ class AuthService(
             }
         }
 
-        // Bước 3: Cập nhật thông tin (chỉ cập nhật email, full_name, phone, không update role/status)
-        if (request.email != null || request.full_name != null || request.phone != null) {
-            userRepository.update(userId, request.email, request.full_name, request.phone, null, null)
+        // Self-service không cho thay đổi role/status; chuỗi điện thoại rỗng sẽ xóa số hiện có.
+        if (request.email != null && request.email != user.email) {
+            userRepository.update(userId, request.email, null, null, null, null)
+        }
+        if (fullName != null || phone != null) {
+            userRepository.updateOwnProfile(userId, fullName, phone)
         }
 
         // Bước 4: Lấy user mới nhất
@@ -246,6 +261,13 @@ class AuthService(
         // Bước 5: Trả về response
         return convertToProfileResponse(updatedUser)
     }
+
+    fun getProfile(userId: Int): ProfileResponse {
+        val user = userRepository.findById(userId)
+            ?: throw IllegalArgumentException("Người dùng không tồn tại")
+        return convertToProfileResponse(user)
+    }
+
 
     /**
      * UC06: Thay đổi mật khẩu

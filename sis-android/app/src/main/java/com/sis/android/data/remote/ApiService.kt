@@ -128,6 +128,22 @@ data class ChangePasswordRequest(
     @SerializedName("new_password") val newPassword: String
 )
 
+data class ProfileResponse(
+    @SerializedName("user_id") val userId: Int,
+    @SerializedName("email") val email: String,
+    @SerializedName("full_name") val fullName: String?,
+    @SerializedName("phone") val phone: String?,
+    @SerializedName("role") val role: String,
+    @SerializedName("status") val status: String,
+    @SerializedName("last_login_at") val lastLoginAt: String?,
+    @SerializedName("created_at") val createdAt: String?
+)
+
+data class UpdateProfileRequest(
+    @SerializedName("full_name") val fullName: String,
+    @SerializedName("phone") val phone: String?
+)
+
 // ─── API Interface ─────────────────────────────────────────────────────────────
 
 interface ApiService {
@@ -181,9 +197,14 @@ interface ApiService {
 
     @POST("api/auth/change-password")
     suspend fun changePassword(
-        @Header("Authorization") token: String,
         @Body request: ChangePasswordRequest
     ): Response<Map<String, Any>>
+
+    @GET("api/auth/profile")
+    suspend fun getProfile(): Response<ProfileResponse>
+
+    @PUT("api/auth/profile")
+    suspend fun updateProfile(@Body request: UpdateProfileRequest): Response<ProfileResponse>
 
     // ========== REPORTS ==========
 

@@ -121,7 +121,9 @@ fun SupplierFormScreen(
                     shape = CrudStyles.ButtonShape,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = CrudColors.Primary,
-                        contentColor = Color.White
+                        contentColor = Color.White,
+                        disabledContainerColor = CrudColors.Primary.copy(alpha = 0.6f),
+                        disabledContentColor = Color.White
                     )
                 ) {
                     Text(
@@ -131,7 +133,8 @@ fun SupplierFormScreen(
                             else -> "Lưu thay đổi"
                         },
                         fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp
+                        fontSize = 15.sp,
+                        color = Color.White
                     )
                 }
             }

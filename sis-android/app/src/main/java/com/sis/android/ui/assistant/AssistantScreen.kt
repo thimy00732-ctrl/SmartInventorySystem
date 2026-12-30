@@ -76,7 +76,8 @@ fun AssistantScreen(
     apiService: ApiService,
     onMenuClick: () -> Unit,
     isAdmin: Boolean = false,
-    onManageDocuments: () -> Unit = {}
+    onManageDocuments: () -> Unit = {},
+    refreshKey: Int = 0
 ) {
     val assistantViewModel: AssistantViewModel = viewModel(
         factory = remember(apiService) { AssistantViewModel.Factory(apiService) }
@@ -92,6 +93,12 @@ fun AssistantScreen(
 
     LaunchedEffect(Unit) {
         assistantViewModel.loadDocuments()
+    }
+    LaunchedEffect(refreshKey) {
+        if (refreshKey > 0) {
+            assistantViewModel.loadDocuments()
+            assistantViewModel.loadChatSessions()
+        }
     }
     LaunchedEffect(uiState.messages.size, uiState.isLoading) {
         val lastIndex = uiState.messages.lastIndex

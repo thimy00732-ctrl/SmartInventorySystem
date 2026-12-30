@@ -44,7 +44,8 @@ private data class ReportTypeOption(val key: String, val title: String)
 fun ReportScreen(
     onBackClick: () -> Unit,
     initialReportType: String? = null,
-    isAdmin: Boolean = false
+    isAdmin: Boolean = false,
+    refreshKey: Int = 0
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -112,6 +113,7 @@ fun ReportScreen(
                     totalItems = it.totalItems
                     totalPages = it.totalPages
                 }
+
                 "exports" -> api.getExportReport(filters, targetPage, pageSize).let {
                     rows = it.items
                     totalItems = it.totalItems
@@ -149,6 +151,10 @@ fun ReportScreen(
         } finally {
             isLoading = false
         }
+    }
+
+    LaunchedEffect(refreshKey) {
+        if (refreshKey > 0) loadData()
     }
 
     fun export(format: String) {

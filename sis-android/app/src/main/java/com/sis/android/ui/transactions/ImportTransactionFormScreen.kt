@@ -211,6 +211,7 @@ fun ImportTransactionFormScreen(
         Column(Modifier.fillMaxSize().padding(padding)) {
             AppHeader(
                 title = if (draftTransactionId == null) "Tạo Phiếu Nhập Kho " else "Sửa Phiếu Nhập Kho #$draftTransactionId",
+                subtitle = "Nhập kho và quản lý lô hàng",
                 actions = {
                     TextButton(onClick = onBack) {
                         Text("Hủy", color = Color.White, fontSize = 13.sp)
@@ -493,14 +494,19 @@ fun ImportTransactionFormScreen(
                                 }
                             },
                             modifier = Modifier.fillMaxWidth().height(50.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = CrudColors.Primary),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = CrudColors.Primary,
+                                contentColor = Color.White,
+                                disabledContainerColor = CrudColors.Primary.copy(alpha = 0.6f),
+                                disabledContentColor = Color.White
+                            ),
                             shape = CrudStyles.ButtonShape,
                             enabled = !isLoading
                         ) {
                             if (isLoading) {
                                 CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp))
                             } else {
-                                Text(if (draftTransactionId == null) "Lưu Phiếu Nhập (DRAFT)" else "Cập nhật Phiếu Nhập (DRAFT)", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                Text(if (draftTransactionId == null) "Lưu Phiếu Nhập (DRAFT)" else "Cập nhật Phiếu Nhập (DRAFT)", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Color.White)
                             }
                         }
                     }

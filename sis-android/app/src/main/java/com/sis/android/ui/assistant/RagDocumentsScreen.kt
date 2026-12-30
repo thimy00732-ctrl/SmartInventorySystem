@@ -82,7 +82,8 @@ import com.sis.android.ui.theme.color.CrudColors
 fun RagDocumentsScreen(
     apiService: ApiService,
     contentResolver: ContentResolver,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    refreshKey: Int = 0
 ) {
     val documentsViewModel: RagDocumentsViewModel = viewModel(
         factory = remember(apiService, contentResolver) {
@@ -117,6 +118,9 @@ fun RagDocumentsScreen(
 
     LaunchedEffect(Unit) {
         documentsViewModel.loadDocuments()
+    }
+    LaunchedEffect(refreshKey) {
+        if (refreshKey > 0) documentsViewModel.loadDocuments()
     }
 
     val visibleDocuments = uiState.documents.filter { document ->

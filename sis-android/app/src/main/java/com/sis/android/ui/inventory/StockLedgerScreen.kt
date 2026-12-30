@@ -31,7 +31,8 @@ import com.sis.android.ui.viewmodel.StockLedgerUiState
 @Composable
 fun StockLedgerScreen(
     viewModel: InventoryViewModel,
-    onMenuClick: () -> Unit
+    onMenuClick: () -> Unit,
+    refreshKey: Int = 0
 ) {
     val stockLedgerUiState by viewModel.stockLedgerUiState.collectAsState()
     val filterOptions by viewModel.filterOptions.collectAsState()
@@ -57,6 +58,18 @@ fun StockLedgerScreen(
             fromDate = defaultFromDate,
             toDate = defaultToDate
         )
+    }
+
+    LaunchedEffect(refreshKey) {
+        if (refreshKey > 0) {
+            viewModel.loadStockLedger(
+                fromDate = fromDate,
+                toDate = toDate,
+                warehouseId = warehouseId,
+                categoryId = categoryId,
+                keyword = keyword.trim().takeIf { it.isNotEmpty() }
+            )
+        }
     }
 
     Scaffold(

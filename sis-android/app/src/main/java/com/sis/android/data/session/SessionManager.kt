@@ -52,6 +52,10 @@ class SessionManager(context: Context) {
 
     fun getFullName(): String? = preferences.getString(KEY_FULL_NAME, null)
 
+    fun updateFullName(fullName: String?) {
+        preferences.edit().putString(KEY_FULL_NAME, fullName).apply()
+    }
+
     fun getUserId(): Int = preferences.getInt(KEY_USER_ID, -1)
 
     fun isLoggedIn(): Boolean = !getToken().isNullOrBlank()

@@ -23,6 +23,7 @@ fun StocktakeModuleHost(
     apiService: ApiService,
     currentUserId: Long,
     userRole: String,
+    refreshKey: Int = 0,
     drawerIsOpen: Boolean,
     onMenuClick: () -> Unit
 ) {
@@ -50,6 +51,16 @@ fun StocktakeModuleHost(
                     currentScreen = StocktakeScreen.DETAIL
                 }
             }
+        }
+    }
+
+    LaunchedEffect(refreshKey, currentScreen, selectedStocktakeId) {
+        if (refreshKey == 0) return@LaunchedEffect
+        when (currentScreen) {
+            StocktakeScreen.LIST -> stocktakeViewModel.loadStocktakes()
+            StocktakeScreen.DETAIL ->
+                selectedStocktakeId?.let(stocktakeViewModel::loadStocktake)
+            else -> Unit
         }
     }
 

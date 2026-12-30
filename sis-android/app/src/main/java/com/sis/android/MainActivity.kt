@@ -7,12 +7,20 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -24,6 +32,7 @@ import com.sis.android.data.model.Category
 import com.sis.android.data.model.Supplier
 import com.sis.android.data.model.User
 import com.sis.android.data.model.ManagedStaff
+import com.sis.android.data.remote.ProfileResponse
 import com.sis.android.data.remote.RetrofitClient
 import com.sis.android.di.AppModule
 import com.sis.android.ui.inventory.InventoryModuleHost
@@ -45,6 +54,7 @@ import com.sis.android.ui.staffmanagement.StaffManagementDetailScreen
 import com.sis.android.ui.staffmanagement.StaffManagementFormScreen
 import com.sis.android.ui.staffmanagement.StaffManagementListScreen
 import com.sis.android.ui.staffmanagement.StaffManagementViewModel
+import com.sis.android.ui.profile.ProfileScreen
 import com.sis.android.ui.reports.ReportScreen
 import com.sis.android.ui.assistant.AssistantScreen
 import com.sis.android.ui.assistant.RagDocumentsScreen
@@ -55,6 +65,7 @@ import com.sis.android.ui.viewmodel.SupplierViewModel
 import com.sis.android.ui.theme.color.CrudColors
 import com.sis.android.ui.components.layout.LocalAppMenuAction
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 /*
  * Activity chính của ứng dụng Android.
@@ -132,6 +143,14 @@ class MainActivity : ComponentActivity() {
                 currentUser = currentUser!!,
                 sessionManager = sessionManager,
                 staffRepository = staffRepository,
+                onProfileUpdated = { profile ->
+                    currentUser = currentUser?.copy(
+                        fullName = profile.fullName,
+                        email = profile.email,
+                        phone = profile.phone
+                    )
+                    sessionManager.updateFullName(profile.fullName)
+                },
                 onLogout = {
                     // Xử lý logout
                     scope.launch {
@@ -159,10 +178,12 @@ sealed class BottomNavItem(
 }
 
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 fun MainScreen(
     currentUser: User,
     sessionManager: com.sis.android.data.session.SessionManager,
     staffRepository: com.sis.android.data.repository.StaffManagementRepository,
+    onProfileUpdated: (ProfileResponse) -> Unit,
     onLogout: () -> Unit
 ) {
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
@@ -187,18 +208,36 @@ fun MainScreen(
 
     // Current screen state
     var currentScreen by remember { mutableStateOf("LIST") }
+    var refreshKey by remember { mutableIntStateOf(0) }
+    var isRefreshing by remember { mutableStateOf(false) }
+
+    LaunchedEffect(refreshKey) {
+        if (refreshKey > 0) {
+            delay(900)
+            isRefreshing = false
+        }
+    }
+
+    LaunchedEffect(refreshKey, currentScreen) {
+        if (refreshKey == 0) return@LaunchedEffect
+        if (currentScreen == "STAFF_LIST") staffViewModel.loadStaff()
+    }
 
     // Staff management states
     var selectedStaff by remember { mutableStateOf<ManagedStaff?>(null) }
     var showAddStaffForm by remember { mutableStateOf(false) }
     var showEditStaffForm by remember { mutableStateOf(false) }
+    var selectedProduct by remember { mutableStateOf<Product?>(null) }
+    var selectedCategory by remember { mutableStateOf<Category?>(null) }
+    var selectedSupplier by remember { mutableStateOf<Supplier?>(null) }
 
     BackHandler(
         enabled = !drawerState.isOpen && currentScreen in setOf(
             "STAFF_DETAIL",
             "STAFF_FORM_ADD",
             "STAFF_FORM_EDIT",
-            "assistant/documents"
+            "assistant/documents",
+            "PROFILE"
         )
     ) {
         when (currentScreen) {
@@ -215,6 +254,7 @@ fun MainScreen(
                 currentScreen = "STAFF_DETAIL"
             }
             "assistant/documents" -> currentScreen = "assistant"
+            "PROFILE" -> currentScreen = "LIST"
         }
     }
 
@@ -225,6 +265,21 @@ fun MainScreen(
         BottomNavItem.Suppliers,
         BottomNavItem.Scanner
     )
+    val canRefreshCurrentScreen = currentScreen in setOf(
+        "LIST",
+        "products",
+        "CATEGORIES",
+        "categories",
+        "SUPPLIERS",
+        "suppliers",
+        "STAFF_LIST",
+        "dashboard",
+        "stock-take",
+        "assistant",
+        "assistant/documents"
+    ) || currentScreen.startsWith("inventory/") ||
+        currentScreen.startsWith("receipts/") ||
+        currentScreen.startsWith("reports/") && currentScreen != "PROFILE"
 
     ModalNavigationDrawer(
         drawerState = drawerState,
@@ -252,7 +307,7 @@ fun MainScreen(
                 containerColor = Color.White,
                 bottomBar = {
                     // Detail screens use the available height for their content.
-                    if (!currentScreen.startsWith("STAFF") && currentScreen != "assistant/documents") {
+                    if (!currentScreen.startsWith("STAFF") && currentScreen != "assistant/documents" && currentScreen != "PROFILE") {
                         NavigationBar(
                             containerColor = Color.White,
                             contentColor = CrudColors.Primary,
@@ -288,24 +343,33 @@ fun MainScreen(
                     }
                 }
             ) { paddingValues ->
-                Surface(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(paddingValues),
-                    color = Color.White
+                AppPullToRefreshBox(
+                    enabled = canRefreshCurrentScreen,
+                    isRefreshing = isRefreshing,
+                    onRefresh = {
+                        isRefreshing = true
+                        refreshKey += 1
+                    },
+                    modifier = Modifier.fillMaxSize().padding(paddingValues)
                 ) {
+                    Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        color = Color.White
+                    ) {
                 // Staff Management Screens
                 when {
+                    currentScreen == "PROFILE" -> {
+                        ProfileScreen(
+                            onProfileUpdated = onProfileUpdated
+                        )
+                    }
+
                     // Dashboard - US-89 đến US-97
                     currentScreen == "dashboard" -> {
                         DashboardScreen(
                             apiService = RetrofitClient.apiService,
                             isAdmin = currentUser.role == "ADMIN",
-                            onMenuClick = {
-                                scope.launch {
-                                    if (drawerState.isClosed) drawerState.open() else drawerState.close()
-                                }
-                            }
+                            refreshKey = refreshKey
                         )
                     }
                     
@@ -328,6 +392,7 @@ fun MainScreen(
                             userRole = inventoryRole,
                             apiService = RetrofitClient.apiService,
                             initialScreen = screenName,
+                            refreshKey = refreshKey,
                             drawerIsOpen = drawerState.isOpen,
                             onReturnToInventoryList = { currentScreen = "inventory/list" },
                             onMenuClick = {
@@ -343,6 +408,7 @@ fun MainScreen(
                             apiService = RetrofitClient.apiService,
                             currentUserId = currentUser.user_id.toLong(),
                             userRole = currentUser.role,
+                            refreshKey = refreshKey,
                             drawerIsOpen = drawerState.isOpen,
                             onMenuClick = {
                                 scope.launch {
@@ -368,6 +434,7 @@ fun MainScreen(
                         RagDocumentsScreen(
                             apiService = RetrofitClient.apiService,
                             contentResolver = context.contentResolver,
+                            refreshKey = refreshKey,
                             onBack = { currentScreen = "assistant" }
                         )
                     }
@@ -375,6 +442,7 @@ fun MainScreen(
                     currentScreen == "assistant/documents" -> {
                         AssistantScreen(
                             apiService = RetrofitClient.apiService,
+                            refreshKey = refreshKey,
                             onMenuClick = {
                                 scope.launch {
                                     if (drawerState.isClosed) drawerState.open() else drawerState.close()
@@ -387,6 +455,7 @@ fun MainScreen(
                         AssistantScreen(
                             apiService = RetrofitClient.apiService,
                             isAdmin = currentUser.role == "ADMIN",
+                            refreshKey = refreshKey,
                             onManageDocuments = { currentScreen = "assistant/documents" },
                             onMenuClick = {
                                 scope.launch {
@@ -405,7 +474,8 @@ fun MainScreen(
                                 "reports/stocktake" -> "stocktake-discrepancies"
                                 else -> "inventory-summary"
                             },
-                            isAdmin = currentUser.role == "ADMIN"
+                            isAdmin = currentUser.role == "ADMIN",
+                            refreshKey = refreshKey
                         )
                     }
                     
@@ -491,6 +561,13 @@ fun MainScreen(
                         )
                     }
 
+                    currentScreen == "STAFF_DETAIL" -> {
+                        DetailMissingFallback(
+                            message = "Không thể tải chi tiết nhân viên.",
+                            onBack = { currentScreen = "STAFF_LIST" }
+                        )
+                    }
+
                     // Products/Categories/Suppliers Screens
                     else -> {
                         AppContent(
@@ -501,14 +578,58 @@ fun MainScreen(
                             categoryViewModel = categoryViewModel,
                             supplierViewModel = supplierViewModel,
                             drawerIsOpen = drawerState.isOpen,
-                            onMenuClick = toggleDrawer
+                            refreshKey = refreshKey,
+                            onMenuClick = toggleDrawer,
+                            selectedProduct = selectedProduct,
+                            onSelectedProductChange = { selectedProduct = it },
+                            selectedCategory = selectedCategory,
+                            onSelectedCategoryChange = { selectedCategory = it },
+                            selectedSupplier = selectedSupplier,
+                            onSelectedSupplierChange = { selectedSupplier = it }
                         )
                     }
                 }
             }
+                    }
         }
     }
 }
+}
+
+@Composable
+private fun DetailMissingFallback(message: String, onBack: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(message, color = CrudColors.TextPrimary)
+        Spacer(Modifier.height(12.dp))
+        Button(onClick = onBack) {
+            Text("Quay lại")
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AppPullToRefreshBox(
+    enabled: Boolean,
+    isRefreshing: Boolean,
+    onRefresh: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit
+) {
+    if (enabled) {
+        PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = onRefresh,
+            modifier = modifier,
+            content = content
+        )
+    } else {
+        Box(modifier = modifier, content = content)
+    }
 }
 
 @Composable
@@ -520,7 +641,14 @@ fun AppContent(
     categoryViewModel: CategoryViewModel,
     supplierViewModel: SupplierViewModel,
     drawerIsOpen: Boolean,
-    onMenuClick: () -> Unit
+    onMenuClick: () -> Unit,
+    refreshKey: Int = 0,
+    selectedProduct: Product?,
+    onSelectedProductChange: (Product?) -> Unit,
+    selectedCategory: Category?,
+    onSelectedCategoryChange: (Category?) -> Unit,
+    selectedSupplier: Supplier?,
+    onSelectedSupplierChange: (Supplier?) -> Unit
 ) {
     val categories by categoryViewModel.categoryList.collectAsState()
     val isAdmin = currentUser.role == "ADMIN"
@@ -530,17 +658,23 @@ fun AppContent(
         supplierViewModel.loadSuppliers()
     }
 
+    LaunchedEffect(refreshKey, currentScreen) {
+        if (refreshKey == 0) return@LaunchedEffect
+        when (currentScreen) {
+            "LIST", "products" -> productViewModel.loadProducts()
+            "CATEGORIES", "categories" -> categoryViewModel.loadCategories()
+            "SUPPLIERS", "suppliers" -> supplierViewModel.loadSuppliers()
+        }
+    }
+
     var isSaving by remember { mutableStateOf(false) }
     var formError by remember { mutableStateOf<String?>(null) }
 
-    var selectedProduct by remember { mutableStateOf<Product?>(null) }
     var productToEdit by remember { mutableStateOf<Product?>(null) }
     var notFoundBarcode by remember { mutableStateOf<String?>(null) }
 
-    var selectedCategory by remember { mutableStateOf<Category?>(null) }
     var categoryToEdit by remember { mutableStateOf<Category?>(null) }
 
-    var selectedSupplier by remember { mutableStateOf<Supplier?>(null) }
     var supplierToEdit by remember { mutableStateOf<Supplier?>(null) }
 
     BackHandler(
@@ -574,7 +708,7 @@ fun AppContent(
                 viewModel = productViewModel,
                 isAdmin = isAdmin,
                 onProductClick = { product ->
-                    selectedProduct = product
+                    onSelectedProductChange(product)
                     onScreenChange("DETAIL")
                 },
                 onAddClick = {
@@ -621,7 +755,9 @@ fun AppContent(
                             savedProduct,
                             onSuccess = {
                                 isSaving = false
-                                selectedProduct = productViewModel.getProductById(savedProduct.productId)
+                                onSelectedProductChange(
+                                    productViewModel.getProductById(savedProduct.productId)
+                                )
                                 onScreenChange("DETAIL")
                             },
                             onError = { errorMsg ->
@@ -664,7 +800,9 @@ fun AppContent(
                         productViewModel.toggleProductActive(
                             product = toggleProd,
                             onSuccess = {
-                                selectedProduct = toggleProd.copy(isActive = !toggleProd.isActive)
+                                onSelectedProductChange(
+                                    toggleProd.copy(isActive = !toggleProd.isActive)
+                                )
                             },
                             onError = { errorMsg ->
                                 android.util.Log.e("MainActivity", "Error: $errorMsg")
@@ -672,7 +810,10 @@ fun AppContent(
                         )
                     }
                 )
-            }
+            } ?: DetailMissingFallback(
+                message = "Không thể tải chi tiết sản phẩm.",
+                onBack = { onScreenChange("LIST") }
+            )
         }
 
         "SCANNER", "barcode/scan" -> {
@@ -681,7 +822,7 @@ fun AppContent(
                     productViewModel.scanBarcode(
                         barcode = code,
                         onFound = { product ->
-                            selectedProduct = product
+                            onSelectedProductChange(product)
                             onScreenChange("DETAIL")
                         },
                         onNotFound = { notFoundCode ->
@@ -700,7 +841,7 @@ fun AppContent(
                 viewModel = categoryViewModel,
                 isAdmin = isAdmin,
                 onCategoryClick = { category ->
-                    selectedCategory = category
+                    onSelectedCategoryChange(category)
                     onScreenChange("CATEGORY_DETAIL")
                 },
                 onAddClick = {
@@ -725,7 +866,7 @@ fun AppContent(
                         categoryViewModel.deleteCategory(
                             categoryId = deleteCat.categoryId ?: 0L,
                             onSuccess = {
-                                selectedCategory = null
+                                onSelectedCategoryChange(null)
                                 onScreenChange("CATEGORIES")
                             },
                             onError = { errorMsg ->
@@ -740,10 +881,15 @@ fun AppContent(
                             categoryViewModel.reactivateCategory(toggleCat.categoryId ?: 0L)
                         }
                         categoryViewModel.loadCategories()
-                        selectedCategory = toggleCat.copy(isActive = !toggleCat.isActive)
+                        onSelectedCategoryChange(
+                            toggleCat.copy(isActive = !toggleCat.isActive)
+                        )
                     }
                 )
-            }
+            } ?: DetailMissingFallback(
+                message = "Không thể tải chi tiết danh mục.",
+                onBack = { onScreenChange("CATEGORIES") }
+            )
         }
 
         "CATEGORY_FORM" -> {
@@ -783,7 +929,7 @@ fun AppContent(
                 viewModel = supplierViewModel,
                 isAdmin = isAdmin,
                 onSupplierClick = { supplier ->
-                    selectedSupplier = supplier
+                    onSelectedSupplierChange(supplier)
                     onScreenChange("SUPPLIER_DETAIL")
                 },
                 onAddClick = {
@@ -808,7 +954,7 @@ fun AppContent(
                         supplierViewModel.deleteSupplier(
                             supplierId = deleteSup.supplierId ?: 0L,
                             onSuccess = {
-                                selectedSupplier = null
+                                onSelectedSupplierChange(null)
                                 onScreenChange("SUPPLIERS")
                             },
                             onError = { errorMsg ->
@@ -823,10 +969,15 @@ fun AppContent(
                             supplierViewModel.reactivateSupplier(toggleSup.supplierId ?: 0L)
                         }
                         supplierViewModel.loadSuppliers()
-                        selectedSupplier = toggleSup.copy(isActive = !toggleSup.isActive)
+                        onSelectedSupplierChange(
+                            toggleSup.copy(isActive = !toggleSup.isActive)
+                        )
                     }
                 )
-            }
+            } ?: DetailMissingFallback(
+                message = "Không thể tải chi tiết nhà cung cấp.",
+                onBack = { onScreenChange("SUPPLIERS") }
+            )
         }
 
         

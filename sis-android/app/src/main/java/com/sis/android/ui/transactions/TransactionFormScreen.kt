@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sis.android.data.model.*
 import com.sis.android.ui.components.layout.AppHeader
+import com.sis.android.ui.components.display.AppCard
 import com.sis.android.ui.theme.color.CrudColors
 import com.sis.android.ui.viewmodel.CreateExportUiState
 import com.sis.android.ui.viewmodel.InventoryViewModel
@@ -515,7 +516,9 @@ fun TransactionFormScreen(
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = CrudColors.Primary,
-                            disabledContainerColor = CrudColors.Primary.copy(alpha = 0.5f)
+                            contentColor = Color.White,
+                            disabledContainerColor = CrudColors.Primary.copy(alpha = 0.5f),
+                            disabledContentColor = Color.White
                         )
                     ) {
                         if (createState is CreateExportUiState.Loading) {
@@ -525,7 +528,7 @@ fun TransactionFormScreen(
                                 strokeWidth = 2.dp
                             )
                         } else {
-                            Text("Lưu nháp (DRAFT)", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text("Lưu nháp (DRAFT)", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
                         }
                     }
 
@@ -544,10 +547,11 @@ fun TransactionFormScreen(
                                 .height(52.dp),
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF27844B)
+                                containerColor = Color(0xFF27844B),
+                                contentColor = Color.White
                             )
                         ) {
-                            Text("Gửi duyệt", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text("Gửi duyệt", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
                         }
                     }
 
@@ -564,9 +568,12 @@ fun TransactionFormScreen(
                                 .weight(1f)
                                 .height(52.dp),
                             shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF27844B))
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF27844B),
+                                contentColor = Color.White
+                            )
                         ) {
-                            Text("Duyệt", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text("Duyệt", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
                         }
 
                         Button(
@@ -575,9 +582,12 @@ fun TransactionFormScreen(
                                 .weight(1f)
                                 .height(52.dp),
                             shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = CrudColors.DangerAction)
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = CrudColors.DangerAction,
+                                contentColor = Color.White
+                            )
                         ) {
-                            Text("Từ chối", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text("Từ chối", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
                         }
                     }
 
@@ -607,9 +617,12 @@ fun TransactionFormScreen(
                                 .weight(1f)
                                 .height(52.dp),
                             shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF27844B))
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF27844B),
+                                contentColor = Color.White
+                            )
                         ) {
-                            Text("Hoàn tất xuất kho", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text("Hoàn tất xuất kho", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
                         }
                     }
                 }
@@ -842,18 +855,7 @@ private fun ExportItemCard(
 
 @Composable
 private fun SectionCard(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(0.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, CrudColors.BorderColor),
-        shape = RoundedCornerShape(14.dp)
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            Text(title, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = CrudColors.TextPrimary)
-            Spacer(Modifier.height(14.dp))
-            content()
-        }
-    }
+    AppCard(title = title, content = content)
 }
 
 @Composable
@@ -869,7 +871,7 @@ private fun FormLabel(text: String) {
 
 @Composable
 private fun formFieldColors() = OutlinedTextFieldDefaults.colors(
-    unfocusedContainerColor = Color.White,
+    unfocusedContainerColor = CrudColors.SurfaceBackground,
     focusedContainerColor = Color.White,
     unfocusedBorderColor = CrudColors.BorderColor,
     focusedBorderColor = CrudColors.Primary

@@ -274,21 +274,20 @@ private fun StocktakeDetailContent(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(stocktake.warehouseName, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                        Text(
-                            "Người lập: ${stocktake.createdByName}",
-                            color = CrudColors.TextSecondary,
-                            fontSize = 12.sp
-                        )
                     }
                     StocktakeStatusBadge(stocktake.status)
                 }
                 HorizontalDivider(color = CrudColors.BorderColor)
+                StocktakeInformationRow("Người lập", stocktake.createdByName)
                 StocktakeInformationRow("Tạo lúc", formatStocktakeDateTime(stocktake.createdAt))
                 stocktake.submittedAt?.let {
                     StocktakeInformationRow("Gửi duyệt", formatStocktakeDateTime(it))
                 }
                 stocktake.approvedAt?.let {
                     StocktakeInformationRow("Duyệt lúc", formatStocktakeDateTime(it))
+                }
+                stocktake.approvedByName?.takeIf(String::isNotBlank)?.let {
+                    StocktakeInformationRow("Người duyệt", it)
                 }
                 stocktake.completedAt?.let {
                     StocktakeInformationRow("Hoàn tất", formatStocktakeDateTime(it))
@@ -397,7 +396,12 @@ private fun StocktakeInformationRow(label: String, value: String) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(label, color = CrudColors.TextSecondary, fontSize = 13.sp)
+            Text(
+                label,
+                color = CrudColors.TextPrimary,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold
+            )
             Text(
                 value,
                 color = CrudColors.TextPrimary,
@@ -405,7 +409,7 @@ private fun StocktakeInformationRow(label: String, value: String) {
                 fontWeight = FontWeight.SemiBold
             )
         }
-        HorizontalDivider(color = CrudColors.BorderColor.copy(alpha = 0.65f))
+        HorizontalDivider(color = CrudColors.BorderColor)
     }
 }
 

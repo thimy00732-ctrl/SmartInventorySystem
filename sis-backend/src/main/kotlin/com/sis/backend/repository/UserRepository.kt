@@ -12,6 +12,25 @@ import java.sql.Timestamp
  */
 class UserRepository(private val dataSource: DataSource) {
 
+    fun updateOwnProfile(userId: Int, fullName: String?, phone: String?): Boolean {
+        val query = """
+            UPDATE users
+            SET full_name = COALESCE(?, full_name),
+                phone = CASE WHEN ? IS NULL THEN phone ELSE NULLIF(?, '') END,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE user_id = ?
+        """.trimIndent()
+        return dataSource.connection.use { connection ->
+            connection.prepareStatement(query).use { statement ->
+                statement.setString(1, fullName)
+                statement.setString(2, phone)
+                statement.setString(3, phone)
+                statement.setInt(4, userId)
+                statement.executeUpdate() > 0
+            }
+        }
+    }
+
     /**
      * UC03: Tìm người dùng theo email (dùng khi đăng nhập)
      * @param email - email của người dùng

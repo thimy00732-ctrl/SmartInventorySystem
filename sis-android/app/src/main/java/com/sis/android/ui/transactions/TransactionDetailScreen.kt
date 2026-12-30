@@ -6,7 +6,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -34,7 +33,6 @@ fun TransactionDetailScreen(
     transactionId: Long,
     viewModel: InventoryViewModel,
     userRole: InventoryUserRole,
-    onBack: () -> Unit,
     onEditDraft: () -> Unit,
     onMenuClick: () -> Unit,
     onPrint: (Long) -> Unit
@@ -62,13 +60,6 @@ fun TransactionDetailScreen(
                 subtitle = "Thông tin phiếu và chi tiết sản phẩm",
                 onMenu = onMenuClick,
                 actions = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Quay lại",
-                            tint = Color.White
-                        )
-                    }
                     if (canPrint) {
                         IconButton(onClick = { onPrint(transactionId) }) {
                             Icon(Icons.Default.Print, contentDescription = "In phiếu", tint = Color.White)

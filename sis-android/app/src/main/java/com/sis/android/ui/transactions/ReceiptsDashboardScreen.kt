@@ -1,7 +1,6 @@
 package com.sis.android.ui.transactions
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -10,8 +9,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -24,14 +21,12 @@ import androidx.compose.ui.unit.sp
 import com.sis.android.data.model.TransactionMovement
 import com.sis.android.data.model.TransactionImportItem
 import com.sis.android.ui.theme.Dimens
+import com.sis.android.ui.components.layout.AppHeader
 import com.sis.android.ui.theme.color.CrudColors
 import com.sis.android.ui.theme.style.CrudStyles
 import com.sis.android.ui.viewmodel.InventoryViewModel
 import com.sis.android.ui.viewmodel.TransactionImportsUiState
 import com.sis.android.ui.viewmodel.TransactionMovementsUiState
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -60,11 +55,6 @@ fun ReceiptsDashboardScreen(
         if (selectedTab == "IMPORT") viewModel.loadImportTransactions()
     }
 
-    val currentDateStr = remember {
-        val sdf = SimpleDateFormat("EEEE, dd/MM/yyyy", Locale("vi", "VN"))
-        sdf.format(Date()).replaceFirstChar { it.uppercase() }
-    }
-
     Scaffold(
         containerColor = CrudColors.LightGreenBg,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -87,94 +77,39 @@ fun ReceiptsDashboardScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            // Header Section matching user design
+            AppHeader(
+                title = "Phiếu kho",
+                subtitle = "Quản lý tất cả nghiệp vụ",
+                onMenu = onMenuClick
+            )
+
             Surface(
-                color = CrudColors.Primary,
-                shape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Dimens.ScreenPadding, vertical = 12.dp),
+                color = Color.White,
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, CrudColors.BorderColor)
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
+                    val tabs = listOf("ALL" to "Tất cả", "IMPORT" to "Nhập", "EXPORT" to "Xuất", "OTHER" to "Khác")
+                    tabs.forEach { (key, label) ->
+                        val selected = selectedTab == key
+                        Surface(
+                            modifier = Modifier.weight(1f).clickable { selectedTab = key },
+                            color = if (selected) CrudColors.Primary else Color.Transparent,
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
                             Text(
-                                currentDateStr.uppercase(),
-                                color = Color.White.copy(alpha = 0.8f),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                            Text(
-                                "Phiếu kho",
-                                color = Color.White,
-                                fontSize = 24.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                "Quản lý tất cả nghiệp vụ",
-                                color = Color.White.copy(alpha = 0.9f),
+                                label,
+                                modifier = Modifier.padding(vertical = 10.dp).wrapContentWidth(Alignment.CenterHorizontally),
+                                color = if (selected) Color.White else CrudColors.TextSecondary,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                 fontSize = 13.sp
                             )
-                        }
-
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(
-                                onClick = onMenuClick,
-                                modifier = Modifier
-                                    .size(42.dp)
-                                    .background(Color.White.copy(alpha = 0.15f), RoundedCornerShape(50))
-                            ) {
-                                Icon(Icons.Default.Menu, contentDescription = "Menu", tint = Color.White)
-                            }
-                            IconButton(
-                                onClick = { /* Notification action */ },
-                                modifier = Modifier
-                                    .size(42.dp)
-                                    .background(Color.White.copy(alpha = 0.15f), RoundedCornerShape(50))
-                            ) {
-                                Icon(Icons.Default.Notifications, contentDescription = "Thông báo", tint = Color.White)
-                            }
-                        }
-                    }
-
-                    // Category Tabs (Tất cả, Nhập, Xuất, Khác)
-                    Surface(
-                        color = Color.White.copy(alpha = 0.15f),
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(4.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            val tabs = listOf("ALL" to "Tất cả", "IMPORT" to "Nhập", "EXPORT" to "Xuất", "OTHER" to "Khác")
-                            tabs.forEach { (key, label) ->
-                                val selected = selectedTab == key
-                                Surface(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clickable { selectedTab = key },
-                                    color = if (selected) Color.White else Color.Transparent,
-                                    shape = RoundedCornerShape(10.dp)
-                                ) {
-                                    Text(
-                                        label,
-                                        modifier = Modifier
-                                            .padding(vertical = 10.dp)
-                                            .wrapContentWidth(Alignment.CenterHorizontally),
-                                        color = if (selected) CrudColors.Primary else Color.White,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        fontSize = 13.sp
-                                    )
-                                }
-                            }
                         }
                     }
                 }

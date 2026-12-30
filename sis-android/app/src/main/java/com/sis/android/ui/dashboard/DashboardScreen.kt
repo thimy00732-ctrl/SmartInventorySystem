@@ -42,7 +42,7 @@ import java.util.Locale
 fun DashboardScreen(
     apiService: ApiService,
     isAdmin: Boolean,
-    onMenuClick: () -> Unit
+    refreshKey: Int = 0
 ) {
     val viewModel: DashboardViewModel = viewModel(
         factory = DashboardViewModelFactory(DashboardRepository(apiService))
@@ -52,6 +52,10 @@ fun DashboardScreen(
     val categoryId by viewModel.categoryId.collectAsState()
     val dateRange by viewModel.dateRange.collectAsState()
 
+    LaunchedEffect(refreshKey) {
+        if (refreshKey > 0) viewModel.load()
+    }
+
     Scaffold(
         containerColor = CrudColors.LightGreenBg,
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
@@ -59,15 +63,7 @@ fun DashboardScreen(
         Column(Modifier.fillMaxSize().padding(padding)) {
             AppHeader(
                 title = "Tổng quan kho hàng",
-                subtitle = "Theo dõi tồn kho và biến động trong toàn hệ thống",
-                actions = {
-                    IconButton(onClick = onMenuClick) {
-                        Icon(Icons.Default.Menu, contentDescription = "Mở menu", tint = Color.White)
-                    }
-                    IconButton(onClick = viewModel::load) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Làm mới", tint = Color.White)
-                    }
-                }
+                subtitle = "Theo dõi tồn kho và biến động trong toàn hệ thống"
             )
 
             when (val state = uiState) {

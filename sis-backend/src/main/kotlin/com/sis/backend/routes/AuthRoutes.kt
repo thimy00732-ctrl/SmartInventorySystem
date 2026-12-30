@@ -336,6 +336,28 @@ fun Route.authRoutes(dataSource: DataSource) {
         }
 
         /**
+         * UC05: Xem hồ sơ người dùng
+         * GET /api/auth/profile
+         */
+        get("/profile") {
+            val authHeader = call.request.headers["Authorization"]
+            if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+                call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "Thiếu hoặc token không hợp lệ"))
+                return@get
+            }
+            val claims = jwtService.verifyAccessToken(authHeader.removePrefix("Bearer "))
+                ?: return@get call.respond(
+                    HttpStatusCode.Unauthorized,
+                    mapOf("error" to "Token không hợp lệ hoặc đã hết hạn")
+                )
+            try {
+                call.respond(HttpStatusCode.OK, authService.getProfile(claims.userId))
+            } catch (e: IllegalArgumentException) {
+                call.respond(HttpStatusCode.NotFound, mapOf("error" to (e.message ?: "Không tìm thấy hồ sơ")))
+            }
+        }
+
+        /**
          * UC05: Cập nhật hồ sơ người dùng (người dùng cập nhật info của chính mình)
          * PUT /api/auth/profile
          *
