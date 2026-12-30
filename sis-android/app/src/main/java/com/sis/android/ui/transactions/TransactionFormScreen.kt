@@ -111,6 +111,7 @@ fun TransactionFormScreen(
                 batchCode = item.batchCode.orEmpty(),
                 quantity = item.quantity ?: BigDecimal.ZERO,
                 unitPrice = item.unitPrice ?: BigDecimal.ZERO,
+                unitPriceInput = item.unitPrice?.toPlainString().orEmpty(),
                 note = item.note.orEmpty()
             )
         }.ifEmpty { listOf(emptyExportItem()) }
@@ -822,9 +823,14 @@ private fun ExportItemCard(
                 Column(Modifier.weight(1f)) {
                     FormLabel("Đơn giá")
                     OutlinedTextField(
-                        value = if (item.unitPrice > BigDecimal.ZERO) item.unitPrice.toPlainString() else "",
+                        value = item.unitPriceInput,
                         onValueChange = { v ->
-                            onUpdate(item.copy(unitPrice = v.toBigDecimalOrNull() ?: BigDecimal.ZERO))
+                            onUpdate(
+                                item.copy(
+                                    unitPriceInput = v,
+                                    unitPrice = v.toBigDecimalOrNull() ?: BigDecimal.ZERO
+                                )
+                            )
                         },
                         modifier = Modifier.fillMaxWidth(),
                         placeholder = { Text("0", color = Color(0xFFB8BED0)) },
@@ -884,6 +890,7 @@ private data class ExportItemState(
     val batchCode: String = "",
     val quantity: BigDecimal = BigDecimal.ZERO,
     val unitPrice: BigDecimal = BigDecimal.ZERO,
+    val unitPriceInput: String = "",
     val note: String = ""
 )
 
@@ -919,6 +926,12 @@ private fun validate(
             return "Dòng $lineNo: Số lượng phải là số nguyên không vượt quá ${Int.MAX_VALUE}."
         }
         if (item.unitPrice < BigDecimal.ZERO) return "Dòng $lineNo: Đơn giá không được âm."
+        if (
+            item.unitPriceInput.isNotBlank() &&
+            item.unitPriceInput.toBigDecimalOrNull() == null
+        ) {
+            return "Dòng $lineNo: Đơn giá không hợp lệ."
+        }
 
         val key = Pair(item.productId, item.batchCode.trim().uppercase())
         if (key in seenPairs) {
