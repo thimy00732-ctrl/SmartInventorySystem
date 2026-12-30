@@ -75,5 +75,35 @@ class StockOutAvailableStockServiceTest {
         runBlocking {
             transactionService.createExportDraft(1, request)
         }
+
+        @Test
+        fun `test createExportDraft allows quantity equal to available quantity`() {
+            val warehouseId = 1L
+            val productId = 1L
+            val batchCode = "LO001"
+
+            every {
+                transactionRepository.getAvailableQuantity(warehouseId, productId, batchCode)
+            } returns BigDecimal("6")
+            every {
+                transactionRepository.getBatchExpiryDate(warehouseId, productId, batchCode)
+            } returns null
+
+            val request = CreateExportTransactionRequest(
+                warehouseId = warehouseId,
+                subtype = "SALE",
+                items = listOf(
+                    ExportTransactionItemRequest(
+                        productId = productId,
+                        batchCode = batchCode,
+                        quantity = BigDecimal("6")
+                    )
+                )
+            )
+
+            runBlocking {
+                transactionService.createExportDraft(1, request)
+            }
+        }
     }
 }
