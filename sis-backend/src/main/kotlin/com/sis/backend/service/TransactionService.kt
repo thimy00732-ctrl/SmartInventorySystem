@@ -157,13 +157,23 @@ class TransactionService(
     private fun validateActiveImportProducts(
         details: List<com.sis.backend.dto.CreateTransactionDetailRequest>
     ) {
+        validateActiveProductIds(
+            details.map { it.productId },
+            "phiếu nhập"
+        )
+    }
+
+    private fun validateActiveProductIds(
+        productIds: List<Long>,
+        context: String
+    ) {
         val repository = productRepository ?: return
-        details.forEach { detail ->
-            val product = repository.findById(detail.productId)
-                ?: throw ValidationException("Sản phẩm ID ${detail.productId} không tồn tại.")
+        productIds.forEach { productId ->
+            val product = repository.findById(productId)
+                ?: throw ValidationException("Sản phẩm ID $productId không tồn tại.")
             if (!product.isActive) {
                 throw ValidationException(
-                    "Sản phẩm ID ${detail.productId} đã ngừng kinh doanh, không thể thêm vào phiếu nhập."
+                    "Sản phẩm ID $productId đã ngừng kinh doanh, không thể thêm vào $context."
                 )
             }
         }
@@ -341,6 +351,7 @@ class TransactionService(
         if (request.items.isEmpty()) {
             throw ValidationException("Danh sách sản phẩm xuất kho không được rỗng")
         }
+        validateActiveProductIds(request.items.map { it.productId }, "phiếu xuất")
 
         val seenProductBatches = mutableSetOf<Pair<Long, String>>()
         for (item in request.items) {
@@ -437,6 +448,7 @@ class TransactionService(
         if (request.items.isEmpty()) {
             throw ValidationException("Danh sách sản phẩm xuất kho không được rỗng")
         }
+        validateActiveProductIds(request.items.map { it.productId }, "phiếu xuất")
 
         val seenProductBatches = mutableSetOf<Pair<Long, String>>()
         for (item in request.items) {
