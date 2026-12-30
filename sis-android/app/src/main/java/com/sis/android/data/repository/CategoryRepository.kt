@@ -47,6 +47,13 @@ class CategoryRepository {
             apiService.deactivateCategory(id)
             android.util.Log.d("CategoryRepo", "✅ Deactivate successful")
             true
+        } catch (e: retrofit2.HttpException) {
+            val body = e.response()?.errorBody()?.string()
+            val message = Regex(
+                """"message"\s*:\s*"([^"]+)""""
+            ).find(body.orEmpty())?.groupValues?.get(1)
+                ?: "Không thể ngừng hoạt động danh mục."
+            throw IllegalStateException(message)
         } catch (e: Exception) {
             android.util.Log.e("CategoryRepo", "❌ Error deactivating: ${e.message}", e)
             false

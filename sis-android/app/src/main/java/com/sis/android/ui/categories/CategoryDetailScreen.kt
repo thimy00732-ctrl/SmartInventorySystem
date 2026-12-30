@@ -29,7 +29,7 @@ fun CategoryDetailScreen(
     onBackClick: () -> Unit,
     onEditClick: (Category) -> Unit,
     onDeleteClick: (Category) -> Unit,
-    onToggleActiveClick: (Category) -> Unit
+    onToggleActiveClick: (Category, (String) -> Unit) -> Unit
 ) {
 
     var showDeleteDialog by remember { mutableStateOf(false) }
@@ -119,7 +119,11 @@ fun CategoryDetailScreen(
                 // UC21: Ngừng hoạt động/Kích hoạt lại danh mục - CHỈ ADMIN
                 if (isAdmin) {
                     OutlinedButton(
-                        onClick = { onToggleActiveClick(category) },
+                        onClick = {
+                            onToggleActiveClick(category) { error ->
+                                snackbarMessage = error
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth(),
                         shape = CrudStyles.ButtonShape,
                         colors = ButtonDefaults.outlinedButtonColors(
