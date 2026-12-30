@@ -14,6 +14,7 @@ import com.sis.backend.exception.ForbiddenException
 import com.sis.backend.exception.ResourceNotFoundException
 import com.sis.backend.exception.ValidationException
 import com.sis.backend.repository.TransactionRepository
+import com.sis.backend.repository.ProductRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
@@ -25,7 +26,8 @@ import java.time.format.DateTimeParseException
  * @property transactionRepository Repository transactions.
  */
 class TransactionService(
-    private val transactionRepository: TransactionRepository
+    private val transactionRepository: TransactionRepository,
+    private val productRepository: ProductRepository? = null
 ) {
     
     suspend fun createImportDraft(
@@ -45,6 +47,7 @@ class TransactionService(
             throw ValidationException("Thông tin người lập phiếu không hợp lệ.")
         }
         validateImportDetails(request.details)
+        validateActiveImportProducts(request.details)
 
         val transactionId = transactionRepository.createDraft(request, userId)
         transactionRepository.getTransactionDetail(transactionId)
@@ -56,6 +59,7 @@ class TransactionService(
     ): TransactionDetailResponse = withContext(Dispatchers.IO) {
         if (request.warehouseId <= 0) throw ValidationException("Vui lòng chọn kho nhập hợp lệ.")
         request.details?.let(::validateImportDetails)
+        request.details?.let(::validateActiveImportProducts)
         transactionRepository.updateImportDraft(transactionId, userId, role == "ADMIN", request)
         transactionRepository.getTransactionDetail(transactionId)
             ?: throw ResourceNotFoundException("Phiếu nhập", transactionId)
@@ -118,6 +122,7 @@ class TransactionService(
             if (detail.productId <= 0) {
                 throw ValidationException("Sản phẩm ở dòng $line không hợp lệ.")
             }
+
             if (
                 detail.quantity <= java.math.BigDecimal.ZERO ||
                 detail.quantity.stripTrailingZeros().scale() > 0 ||
@@ -135,6 +140,7 @@ class TransactionService(
                     throw ValidationException("Ngày sản xuất ở dòng $line phải có định dạng yyyy-MM-dd.", e)
                 }
             }
+
             val expiryDate = detail.expiryDate?.let {
                 try {
                     LocalDate.parse(it)
@@ -144,6 +150,21 @@ class TransactionService(
             }
             if (manufactureDate != null && expiryDate != null && manufactureDate.isAfter(expiryDate)) {
                 throw ValidationException("Ngày sản xuất ở dòng $line không được sau hạn sử dụng.")
+            }
+        }
+    }
+
+    private fun validateActiveImportProducts(
+        details: List<com.sis.backend.dto.CreateTransactionDetailRequest>
+    ) {
+        val repository = productRepository ?: return
+        details.forEach { detail ->
+            val product = repository.findById(detail.productId)
+                ?: throw ValidationException("Sản phẩm ID ${detail.productId} không tồn tại.")
+            if (!product.isActive) {
+                throw ValidationException(
+                    "Sản phẩm ID ${detail.productId} đã ngừng kinh doanh, không thể thêm vào phiếu nhập."
+                )
             }
         }
     }
