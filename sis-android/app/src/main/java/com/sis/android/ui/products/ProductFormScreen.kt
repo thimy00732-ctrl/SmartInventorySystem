@@ -32,6 +32,11 @@ fun ProductFormScreen(
     onBackClick: () -> Unit
 ) {
     val isNew = productToEdit == null
+    val selectableCategories = if (isNew) {
+        categories.filter { it.isActive }
+    } else {
+        categories
+    }
 
     var sku by remember { mutableStateOf(productToEdit?.sku ?: "") }
     var productName by remember { mutableStateOf(productToEdit?.productName ?: "") }
@@ -88,8 +93,8 @@ fun ProductFormScreen(
                     AppTextField(barcode, { barcode = it }, "Mã vạch (Barcode)")
                     AppDropdown(
                         label = "Danh mục",
-                        options = categories,
-                        selected = categories.firstOrNull { it.categoryId == categoryId },
+                        options = selectableCategories,
+                        selected = selectableCategories.firstOrNull { it.categoryId == categoryId },
                         optionLabel = { it.categoryName },
                         onSelected = { categoryId = it.categoryId }
                     )
