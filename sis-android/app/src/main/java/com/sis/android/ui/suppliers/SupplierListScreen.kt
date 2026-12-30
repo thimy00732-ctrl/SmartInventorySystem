@@ -168,7 +168,7 @@ fun SupplierListScreen(
                                 Button(
                                     onClick = { viewModel.loadSuppliers() },
                                     colors = ButtonDefaults.buttonColors(containerColor = CrudColors.Primary)
-                                ) { Text("Thử lại") }
+                                ) { Text("Thử lại", color = Color.White) }
                             }
                             filteredSuppliers.isEmpty() -> Text(
                                 if (searchQuery.isBlank()) "Chưa có nhà cung cấp" else "Không tìm thấy",

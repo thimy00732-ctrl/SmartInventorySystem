@@ -68,7 +68,7 @@ fun ReceiptsDashboardScreen(
             ) {
                 Icon(Icons.Default.Add, contentDescription = null)
                 Spacer(Modifier.width(6.dp))
-                Text("Tạo phiếu", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text("Tạo phiếu", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Color.White)
             }
         }
     ) { padding ->

@@ -497,7 +497,7 @@ private fun ScanControls(
                 onClick = onSubmitCode
             ) {
                 if (isLoading) CircularProgressIndicator()
-                else Text("Tra mã")
+                else Text("Tra mã", color = Color.White)
             }
             OutlinedButton(
                 modifier = Modifier.weight(1f),

@@ -736,12 +736,6 @@ private fun buildNavigationItems(currentUser: User?): List<NavigationItem> {
                     title = "Quét mã vạch / QR",
                     route = "barcode/scan"
                 ))
-                // UC73-UC80: Quản lý lô hàng
-                add(NavigationChild(
-                    id = "batch_management",
-                    title = "Quản lý lô hàng",
-                    route = "batches"
-                ))
                 // UC81-UC88: Trợ lý AI
                 add(NavigationChild(
                     id = "ai_assistant",
@@ -796,14 +790,6 @@ private fun buildNavigationItems(currentUser: User?): List<NavigationItem> {
                     ))
                 }
                 
-                // UC91: Báo cáo giá trị tồn kho (giá vốn) - CHỈ ADMIN
-                if (isAdmin) {
-                    add(NavigationChild(
-                        id = "reports_value",
-                        title = "Báo cáo giá trị tồn kho",
-                        route = "reports/value"
-                    ))
-                }
             }
         )
     )
@@ -817,25 +803,6 @@ private fun buildNavigationItems(currentUser: User?): List<NavigationItem> {
                 icon = Icons.Default.People,
                 route = "STAFF_LIST",
                 requiredRoles = listOf("ADMIN")
-            ),
-            NavigationItem(
-                id = "settings",
-                title = "Quản lý hệ thống",
-                icon = Icons.Default.Settings,
-                requiredRoles = listOf("ADMIN"),
-                children = listOf(
-                    // UC33: Thiết lập ngưỡng tồn kho - CHỈ ADMIN
-                    NavigationChild(
-                        id = "warehouses",
-                        title = "Quản lý kho",
-                        route = "settings/warehouses"
-                    ),
-                    NavigationChild(
-                        id = "system",
-                        title = "Cấu hình hệ thống",
-                        route = "settings/system"
-                    )
-                )
             )
         )
     } else {

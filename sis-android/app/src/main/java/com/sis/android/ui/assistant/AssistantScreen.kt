@@ -199,7 +199,7 @@ fun AssistantScreen(
                         enabled = !uiState.isLoading
                     ) {
                         Icon(Icons.Default.Description, contentDescription = null)
-                        Text("  Tải tài liệu")
+                        Text("  Tải tài liệu", color = Color.White)
                     }
                 } else {
                     Text(
@@ -376,7 +376,11 @@ fun AssistantScreen(
                         .height(54.dp),
                     shape = RoundedCornerShape(18.dp)
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Gửi câu hỏi")
+                    Icon(
+                        Icons.AutoMirrored.Filled.Send,
+                        contentDescription = "Gửi câu hỏi",
+                        tint = Color.White
+                    )
                 }
             }
             Text(

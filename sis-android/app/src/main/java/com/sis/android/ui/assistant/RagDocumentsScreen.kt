@@ -163,7 +163,7 @@ fun RagDocumentsScreen(
                 onClick = { if (!uiState.isBusy) showUploadDialog = true },
                 expanded = true,
                 icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                text = { Text("Tải tài liệu") },
+                text = { Text("Tải tài liệu", color = Color.White) },
                 containerColor = CrudColors.Primary,
                 contentColor = Color.White,
                 shape = RoundedCornerShape(18.dp)
@@ -458,7 +458,7 @@ private fun DocumentEmptyState(onUpload: () -> Unit) {
             modifier = Modifier.padding(top = 14.dp)
         ) {
             Icon(Icons.Default.Add, contentDescription = null)
-            Text("  Chọn tài liệu")
+            Text("  Chọn tài liệu", color = Color.White)
         }
     }
 }
@@ -804,7 +804,7 @@ private fun DocumentMetadataDialog(
                 },
                 shape = RoundedCornerShape(12.dp)
             ) {
-                Text(confirmLabel)
+                Text(confirmLabel, color = Color.White)
             }
         },
         dismissButton = {

@@ -169,7 +169,7 @@ fun CategoryListScreen(
                                 Button(
                                     onClick = { viewModel.loadCategories() },
                                     colors = ButtonDefaults.buttonColors(containerColor = CrudColors.Primary)
-                                ) { Text("Thử lại") }
+                                ) { Text("Thử lại", color = Color.White) }
                             }
                             filteredCategories.isEmpty() -> Text(
                                 if (searchQuery.isBlank()) "Chưa có danh mục" else "Không tìm thấy",

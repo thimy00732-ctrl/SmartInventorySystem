@@ -291,7 +291,7 @@ fun ReportScreen(
                                 colors = ButtonDefaults.buttonColors(containerColor = CrudColors.Primary),
                                 shape = CrudStyles.ButtonShape
                             ) {
-                                Text("Áp dụng")
+                                Text("Áp dụng", color = Color.White)
                             }
                             OutlinedButton(onClick = { export("excel") }, enabled = !isLoading) {
                                 Icon(Icons.Default.TableView, contentDescription = null)

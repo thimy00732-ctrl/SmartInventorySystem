@@ -641,7 +641,7 @@ private fun TransactionActionButtons(
                         colors = ButtonDefaults.buttonColors(containerColor = CrudColors.Primary),
                         enabled = !isActionLoading
                     ) {
-                        Text("Gửi duyệt")
+                        Text("Gửi duyệt", color = Color.White)
                     }
                 }
                 "PENDING" -> if (userRole == InventoryUserRole.ADMIN) {
@@ -678,7 +678,7 @@ private fun TransactionActionButtons(
                         colors = ButtonDefaults.buttonColors(containerColor = CrudColors.OkText),
                         enabled = !isActionLoading
                     ) {
-                        Text("Phê duyệt")
+                        Text("Phê duyệt", color = Color.White)
                     }
                     Button(
                         onClick = { showRejectDialog = true },
@@ -686,7 +686,7 @@ private fun TransactionActionButtons(
                         colors = ButtonDefaults.buttonColors(containerColor = CrudColors.DangerAction),
                         enabled = !isActionLoading
                     ) {
-                        Text("Từ chối")
+                        Text("Từ chối", color = Color.White)
                     }
                 } else {
                     Text(
@@ -730,7 +730,10 @@ private fun TransactionActionButtons(
                         colors = ButtonDefaults.buttonColors(containerColor = CrudColors.Primary),
                         enabled = !isActionLoading
                     ) {
-                        Text(if (detail.transactionType == "EXPORT") "Hoàn tất xuất kho" else "Xác nhận nhập kho")
+                        Text(
+                            if (detail.transactionType == "EXPORT") "Hoàn tất xuất kho" else "Xác nhận nhập kho",
+                            color = Color.White
+                        )
                     }
                 }
                 else -> {

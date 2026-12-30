@@ -140,7 +140,7 @@ fun InventoryDetailSheet(
                             colors = ButtonDefaults.buttonColors(containerColor = CrudColors.Primary),
                             shape = CrudStyles.ButtonShape
                         ) {
-                            Text("Thử lại")
+                            Text("Thử lại", color = Color.White)
                         }
                     }
                 }
@@ -304,7 +304,7 @@ fun InventoryDetailSheet(
                                                 strokeWidth = 2.dp
                                             )
                                         } else {
-                                            Text("Lưu")
+                                            Text("Lưu", color = Color.White)
                                         }
                                     }
                                     OutlinedButton(

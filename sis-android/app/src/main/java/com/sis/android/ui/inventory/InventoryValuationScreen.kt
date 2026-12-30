@@ -134,7 +134,7 @@ fun InventoryValuationScreen(
                                         containerColor = CrudColors.Primary
                                     )
                                 ) {
-                                    Text("Thử lại")
+                                    Text("Thử lại", color = Color.White)
                                 }
                             }
                         }

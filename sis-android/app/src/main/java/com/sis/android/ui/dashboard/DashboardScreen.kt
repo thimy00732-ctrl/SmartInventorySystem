@@ -546,7 +546,7 @@ private fun DashboardError(message: String, onRetry: () -> Unit) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(message, color = CrudColors.DangerAction)
             Button(onClick = onRetry, colors = ButtonDefaults.buttonColors(containerColor = CrudColors.Primary)) {
-                Text("Thử lại")
+                Text("Thử lại", color = Color.White)
             }
         }
     }

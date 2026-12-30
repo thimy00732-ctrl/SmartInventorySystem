@@ -206,7 +206,7 @@ fun StockLedgerScreen(
                                     ),
                                     shape = CrudStyles.ButtonShape
                                 ) {
-                                    Text("Áp dụng")
+                                    Text("Áp dụng", color = Color.White)
                                 }
                                 OutlinedButton(
                                     onClick = {
@@ -301,7 +301,7 @@ fun StockLedgerScreen(
                                             containerColor = CrudColors.Primary
                                         )
                                     ) {
-                                        Text("Thử lại")
+                                        Text("Thử lại", color = Color.White)
                                     }
                                 }
                             }

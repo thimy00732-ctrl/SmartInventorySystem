@@ -178,7 +178,7 @@ fun ProductListScreen(
                                         onClick = { viewModel.loadProducts() },
                                         colors = ButtonDefaults.buttonColors(containerColor = CrudColors.Primary)
                                     ) {
-                                        Text("Thử lại")
+                                        Text("Thử lại", color = Color.White)
                                     }
                                 }
                             }
