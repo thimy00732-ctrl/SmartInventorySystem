@@ -442,6 +442,7 @@ fun MainScreen(
                     currentScreen == "assistant/documents" -> {
                         AssistantScreen(
                             apiService = RetrofitClient.apiService,
+                            accountKey = currentUser.user_id.toString(),
                             refreshKey = refreshKey,
                             onMenuClick = {
                                 scope.launch {
@@ -454,6 +455,7 @@ fun MainScreen(
                     currentScreen == "assistant" -> {
                         AssistantScreen(
                             apiService = RetrofitClient.apiService,
+                            accountKey = currentUser.user_id.toString(),
                             isAdmin = currentUser.role == "ADMIN",
                             refreshKey = refreshKey,
                             onManageDocuments = { currentScreen = "assistant/documents" },
