@@ -252,7 +252,8 @@ fun Application.module() {
         transactionRoutes(
             transactionController = TransactionController(
                 TransactionService(
-                    TransactionRepository(dataSource)
+                    TransactionRepository(dataSource),
+                    ProductRepository(dataSource)
                 )
             )
         )
