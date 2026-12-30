@@ -171,7 +171,7 @@ fun ImportTransactionFormScreen(
 
         // 2. Load products from MySQL
         try {
-            val prodResp = productRepo.getProducts(size = 100)
+            val prodResp = productRepo.getProducts(isActive = true, size = 100)
             products = prodResp.items
         } catch (e: Exception) {
             Log.e("TransactionForm", "Error loading products from MySQL: ${e.message}", e)
