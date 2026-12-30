@@ -79,8 +79,10 @@ class ProductController(
      *
      * @param productId Mã sản phẩm.
      */
-    fun deactivateProduct(productId: Long) =
-        productService.deactivateProduct(productId)
+    fun deactivateProduct(
+        productId: Long,
+        confirmDeactivate: Boolean = false
+    ) = productService.deactivateProduct(productId, confirmDeactivate)
 
     /**
      * Kích hoạt lại sản phẩm.

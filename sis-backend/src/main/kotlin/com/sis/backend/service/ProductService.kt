@@ -255,12 +255,21 @@ class ProductService(
      *
      * @param productId mã sản phẩm
      */
-    fun deactivateProduct(productId: Long) {
+    fun deactivateProduct(
+        productId: Long,
+        confirmDeactivate: Boolean = false
+    ) {
         val product = productRepository.findById(productId)
             ?: throw ProductNotFoundException()
 
         if (!product.isActive) {
             throw InvalidProductException("Sản phẩm đã ngừng kinh doanh.")
+        }
+
+        if (product.stockQuantity > 0 && !confirmDeactivate) {
+            throw InvalidProductException(
+                "Sản phẩm còn tồn kho (${product.stockQuantity}). Vui lòng xác nhận trước khi ngừng kinh doanh."
+            )
         }
 
         val success = productRepository.deactivate(productId)

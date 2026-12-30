@@ -68,7 +68,8 @@ class ProductServiceTest {
         sku: String = "SP000001",
         barcode: String? = "2001234567893",
         name: String = "Bàn phím cơ",
-        isActive: Boolean = true
+        isActive: Boolean = true,
+        stockQuantity: Int = 0
     ): Product {
         val now = LocalDateTime.now()
 
@@ -87,7 +88,8 @@ class ProductServiceTest {
             maxStock = 100,
             isActive = isActive,
             createdAt = now,
-            updatedAt = now
+            updatedAt = now,
+            stockQuantity = stockQuantity
         )
     }
 
@@ -516,6 +518,38 @@ class ProductServiceTest {
 
         assertThrows(InvalidProductException::class.java) {
             productService.deactivateProduct(productId)
+        }
+
+        @Test
+        fun `deactivateProduct should warn when stock remains without confirmation`() {
+            every {
+                productRepository.findById(productId)
+            } returns createSampleProduct(
+                isActive = true,
+                stockQuantity = 10
+            )
+
+            val exception = assertThrows(InvalidProductException::class.java) {
+                productService.deactivateProduct(productId)
+            }
+
+            assertTrue(exception.message?.contains("còn tồn kho") == true)
+            verify(exactly = 0) { productRepository.deactivate(productId) }
+        }
+
+        @Test
+        fun `deactivateProduct should deactivate stocked product after confirmation`() {
+            every {
+                productRepository.findById(productId)
+            } returns createSampleProduct(
+                isActive = true,
+                stockQuantity = 10
+            )
+            every { productRepository.deactivate(productId) } returns true
+
+            productService.deactivateProduct(productId, confirmDeactivate = true)
+
+            verify(exactly = 1) { productRepository.deactivate(productId) }
         }
     }
 

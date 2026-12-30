@@ -30,9 +30,10 @@ fun ProductDetailScreen(
     onBackClick: () -> Unit,
     onEditClick: (Product) -> Unit,
     onDeleteClick: (Product) -> Unit,
-    onToggleActiveClick: (Product) -> Unit
+    onToggleActiveClick: (Product, Boolean) -> Unit
 ) {
     var showDeleteDialog by remember { mutableStateOf(false) }
+    var showDeactivateStockDialog by remember { mutableStateOf(false) }
     var snackbarMessage by remember { mutableStateOf<String?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
@@ -166,7 +167,13 @@ fun ProductDetailScreen(
                 // UC12: Ngừng kinh doanh/Kích hoạt lại - CHỈ ADMIN
                 if (isAdmin) {
                     OutlinedButton(
-                        onClick = { onToggleActiveClick(product) },
+                        onClick = {
+                            if (isActive && product.stockQuantity > 0) {
+                                showDeactivateStockDialog = true
+                            } else {
+                                onToggleActiveClick(product, false)
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth(),
                         shape = CrudStyles.ButtonShape,
                         colors = ButtonDefaults.outlinedButtonColors(
@@ -174,6 +181,20 @@ fun ProductDetailScreen(
                         )
                     ) {
                         Text(if (isActive) "Ngừng kinh doanh sản phẩm" else "Tiếp tục kinh doanh sản phẩm")
+                    }
+
+                    if (showDeactivateStockDialog) {
+                        ConfirmDialog(
+                            title = "Sản phẩm còn tồn kho",
+                            message = "Sản phẩm \"${product.productName}\" còn ${product.stockQuantity} ${product.unit} trong kho. Bạn có chắc chắn muốn ngừng kinh doanh?",
+                            confirmText = "Ngừng kinh doanh",
+                            danger = true,
+                            onConfirm = {
+                                showDeactivateStockDialog = false
+                                onToggleActiveClick(product, true)
+                            },
+                            onDismiss = { showDeactivateStockDialog = false }
+                        )
                     }
                 }
             }

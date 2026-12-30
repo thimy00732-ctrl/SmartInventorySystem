@@ -796,9 +796,10 @@ fun AppContent(
                             }
                         )
                     },
-                    onToggleActiveClick = { toggleProd ->
+                    onToggleActiveClick = { toggleProd, confirmed ->
                         productViewModel.toggleProductActive(
                             product = toggleProd,
+                            confirmed = confirmed,
                             onSuccess = {
                                 onSelectedProductChange(
                                     toggleProd.copy(isActive = !toggleProd.isActive)
