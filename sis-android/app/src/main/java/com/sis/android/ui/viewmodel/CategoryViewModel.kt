@@ -70,25 +70,41 @@ class CategoryViewModel(
     }
 
     /** Ngừng hoạt động danh mục qua API */
-    fun deactivateCategory(categoryId: Long) {
+    fun deactivateCategory(
+        categoryId: Long,
+        onSuccess: () -> Unit = {},
+        onError: (String) -> Unit = {}
+    ) {
         viewModelScope.launch {
             try {
-                repository.deactivateCategory(categoryId)
+                if (!repository.deactivateCategory(categoryId)) {
+                    throw IllegalStateException("Không thể ngừng hoạt động danh mục.")
+                }
                 loadCategories()
+                onSuccess()
             } catch (e: Exception) {
                 _errorMessage.value = e.localizedMessage ?: "Lỗi ngừng hoạt động danh mục"
+                onError(_errorMessage.value ?: "Lỗi ngừng hoạt động danh mục")
             }
         }
     }
 
     /** Kích hoạt lại danh mục qua API */
-    fun reactivateCategory(categoryId: Long) {
+    fun reactivateCategory(
+        categoryId: Long,
+        onSuccess: () -> Unit = {},
+        onError: (String) -> Unit = {}
+    ) {
         viewModelScope.launch {
             try {
-                repository.reactivateCategory(categoryId)
+                if (!repository.reactivateCategory(categoryId)) {
+                    throw IllegalStateException("Không thể kích hoạt lại danh mục.")
+                }
                 loadCategories()
+                onSuccess()
             } catch (e: Exception) {
                 _errorMessage.value = e.localizedMessage ?: "Lỗi kích hoạt lại danh mục"
+                onError(_errorMessage.value ?: "Lỗi kích hoạt lại danh mục")
             }
         }
     }
