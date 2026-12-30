@@ -67,6 +67,10 @@ data class LoginRequest(
     @SerializedName("password") val password: String
 )
 
+data class DeactivateProductRequest(
+    @SerializedName("confirm_deactivate") val confirmDeactivate: Boolean
+)
+
 data class LoginResponse(
     @SerializedName("user_id") val userId: Int,
     @SerializedName("email") val email: String,
@@ -310,7 +314,10 @@ interface ApiService {
     ): ProductResponse
 
     @PATCH("api/products/{id}/deactivate")
-    suspend fun deactivateProduct(@Path("id") productId: Long): ProductResponse
+    suspend fun deactivateProduct(
+        @Path("id") productId: Long,
+        @Body request: DeactivateProductRequest
+    ): ProductResponse
 
     @PATCH("api/products/{id}/reactivate")
     suspend fun reactivateProduct(

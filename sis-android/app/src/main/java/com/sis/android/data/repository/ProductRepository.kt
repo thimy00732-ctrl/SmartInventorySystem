@@ -6,6 +6,7 @@ import com.sis.android.data.remote.RetrofitClient
 import com.sis.android.data.model.CreateProductRequest
 import com.sis.android.data.model.UpdateProductRequest
 import com.sis.android.data.model.ProductFilterOptions
+import com.sis.android.data.remote.DeactivateProductRequest
 class ProductRepository {
 
     // Sử dụng ApiService đã cấu hình Retrofit
@@ -169,9 +170,15 @@ class ProductRepository {
     }
 
     /** Ngừng kinh doanh sản phẩm qua API */
-    suspend fun deactivateProduct(productId: Long): Boolean {
+    suspend fun deactivateProduct(
+        productId: Long,
+        confirmed: Boolean = false
+    ): Boolean {
         return try {
-            apiService.deactivateProduct(productId)
+            apiService.deactivateProduct(
+                productId,
+                DeactivateProductRequest(confirmDeactivate = confirmed)
+            )
             true
         } catch (e: Exception) {
             val errorBody = (e as? retrofit2.HttpException)?.response()?.errorBody()?.string()
