@@ -18,6 +18,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.PrintWriter
+import java.lang.reflect.Proxy
 import java.sql.Connection
 import java.sql.SQLException
 import java.util.logging.Logger
@@ -68,13 +69,13 @@ fun Application.module() {
 
     environment.monitor.subscribe(ApplicationStopped) {
         geminiService.close()
-        runCatching { dbConn.close() }
+        runCatching { singleConnectionDataSource.close() }
     }
 
     routing {
         get("/health") {
-            val vecVer = synchronized(dbConn) {
-                dbConn.createStatement().use { stmt ->
+            val vecVer = synchronized(singleConnectionDataSource) {
+                singleConnectionDataSource.getConnection().createStatement().use { stmt ->
                     stmt.executeQuery("SELECT vec_version();").use { rs ->
                         if (rs.next()) rs.getString(1) else "unknown"
                     }
@@ -120,8 +121,28 @@ private class SingleConnectionDataSource(
         return connection
     }
 
-    override fun getConnection(): Connection = ensureOpenConnection()
-    override fun getConnection(username: String?, password: String?): Connection = ensureOpenConnection()
+    override fun getConnection(): Connection = nonClosingProxy(ensureOpenConnection())
+    override fun getConnection(username: String?, password: String?): Connection = nonClosingProxy(ensureOpenConnection())
+
+    @Synchronized
+    fun close() {
+        if (!connection.isClosed) connection.close()
+    }
+
+    private fun nonClosingProxy(connection: Connection): Connection {
+        return Proxy.newProxyInstance(
+            Connection::class.java.classLoader,
+            arrayOf(Connection::class.java)
+        ) { _, method, args ->
+            when (method.name) {
+                "close" -> Unit
+                "isClosed" -> connection.isClosed
+                "unwrap" -> connection.unwrap(args?.get(0) as Class<*>)
+                "isWrapperFor" -> connection.isWrapperFor(args?.get(0) as Class<*>)
+                else -> method.invoke(connection, *(args ?: emptyArray()))
+            }
+        } as Connection
+    }
 
     override fun <T : Any?> unwrap(iface: Class<T>?): T {
         val conn = ensureOpenConnection()
