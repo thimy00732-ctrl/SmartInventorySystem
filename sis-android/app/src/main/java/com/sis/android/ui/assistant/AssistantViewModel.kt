@@ -45,6 +45,10 @@ class AssistantViewModel(
     private val _uiState = MutableStateFlow(AssistantUiState())
     val uiState: StateFlow<AssistantUiState> = _uiState.asStateFlow()
 
+    fun resetForAccountChange() {
+        _uiState.value = AssistantUiState()
+    }
+
     fun loadDocuments() {
         if (_uiState.value.isDocumentsLoading) return
         viewModelScope.launch {
