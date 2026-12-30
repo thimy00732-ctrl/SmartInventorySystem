@@ -875,7 +875,7 @@ fun AppContent(
                             }
                         )
                     },
-                    onToggleActiveClick = { toggleCat ->
+                    onToggleActiveClick = { toggleCat, onError ->
                         if (toggleCat.isActive) {
                             categoryViewModel.deactivateCategory(
                                 categoryId = toggleCat.categoryId ?: 0L,
@@ -886,6 +886,7 @@ fun AppContent(
                                 },
                                 onError = { errorMsg ->
                                     android.util.Log.e("MainActivity", "Lỗi ngừng danh mục: $errorMsg")
+                                    onError(errorMsg)
                                 }
                             )
                         } else {
@@ -898,6 +899,7 @@ fun AppContent(
                                 },
                                 onError = { errorMsg ->
                                     android.util.Log.e("MainActivity", "Lỗi kích hoạt danh mục: $errorMsg")
+                                    onError(errorMsg)
                                 }
                             )
                         }
