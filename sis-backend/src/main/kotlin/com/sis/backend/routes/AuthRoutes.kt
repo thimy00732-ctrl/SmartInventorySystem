@@ -1,6 +1,7 @@
 package com.sis.backend.routes
 
 import com.sis.backend.dto.*
+import com.sis.backend.exception.ForbiddenException
 import com.sis.backend.repository.RefreshTokenRepository
 import com.sis.backend.repository.UserRepository
 import com.sis.backend.security.JwtService
@@ -21,14 +22,18 @@ import javax.sql.DataSource
  * - UC06: POST /api/auth/change-password
  * - UC07: POST /api/auth/refresh-token
  */
-fun Route.authRoutes(dataSource: DataSource) {
+fun Route.authRoutes(
+    dataSource: DataSource,
+    authServiceOverride: AuthService? = null
+) {
     // Khởi tạo repositories
     val userRepository = UserRepository(dataSource)
     val refreshTokenRepository = RefreshTokenRepository(dataSource)
 
     // Khởi tạo services
     val jwtService = JwtService()
-    val authService = AuthService(userRepository, refreshTokenRepository, jwtService)
+    val authService = authServiceOverride
+        ?: AuthService(userRepository, refreshTokenRepository, jwtService)
 
     route("/api/auth") {
 
@@ -75,6 +80,11 @@ fun Route.authRoutes(dataSource: DataSource) {
                 val response = authService.login(request)
                 call.respond(HttpStatusCode.OK, response)
 
+            } catch (e: ForbiddenException) {
+                call.respond(
+                    HttpStatusCode.Forbidden,
+                    mapOf("error" to (e.message ?: "Tài khoản của bạn đã bị khóa"))
+                )
             } catch (e: Exception) {
                 call.respond(
                     HttpStatusCode.Unauthorized,
