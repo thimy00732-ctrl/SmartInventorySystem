@@ -346,10 +346,15 @@ class AuthService(
         val user = userRepository.findById(userId)
             ?: throw Exception("Người dùng không tồn tại")
 
-        // Bước 5: Tạo access token mới
+        // Bước 5: Chặn tài khoản đã bị khóa trước khi cấp token mới
+        if (user.status == "INACTIVE") {
+            throw ForbiddenException("Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.")
+        }
+
+        // Bước 6: Tạo access token mới
         val newAccessToken = jwtService.generateAccessToken(userId, user.email, user.role)
 
-        // Bước 6: Tạo refresh token mới (xoay vòng)
+        // Bước 7: Tạo refresh token mới (xoay vòng)
         val newRefreshTokenString = jwtService.generateRefreshToken(userId)
         val newRefreshToken = RefreshToken(
             user_id = userId,
@@ -358,7 +363,7 @@ class AuthService(
         )
         refreshTokenRepository.save(newRefreshToken)
 
-        // Bước 7: Thu hồi refresh token cũ
+        // Bước 8: Thu hồi refresh token cũ
         refreshTokenRepository.revoke(refreshToken.token_id!!)
 
         return RefreshTokenResponse(
