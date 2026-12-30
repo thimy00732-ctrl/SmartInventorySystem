@@ -3,6 +3,7 @@ package com.sis.backend.service
 import com.sis.backend.dto.*
 import com.sis.backend.entity.RefreshToken
 import com.sis.backend.entity.User
+import com.sis.backend.exception.ForbiddenException
 import com.sis.backend.repository.RefreshTokenRepository
 import com.sis.backend.repository.UserRepository
 import com.sis.backend.security.JwtService
@@ -43,15 +44,20 @@ class AuthService(
             throw Exception("Email hoặc mật khẩu không chính xác")
         }
 
-        // Bước 3: Kiểm tra xem người dùng có cần đổi mật khẩu không
+        // Bước 3: Chặn tài khoản đã bị khóa trước khi cấp token
+        if (user.status == "INACTIVE") {
+            throw ForbiddenException("Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.")
+        }
+
+        // Bước 4: Kiểm tra xem người dùng có cần đổi mật khẩu không
         if (user.must_change_password) {
             throw Exception("Bạn phải thay đổi mật khẩu trước khi đăng nhập")
         }
 
-        // Bước 4: Tạo access token (hợp lệ 1 giờ)
+        // Bước 5: Tạo access token (hợp lệ 1 giờ)
         val accessToken = jwtService.generateAccessToken(user.user_id!!, user.email, user.role)
 
-        // Bước 5: Tạo refresh token (hợp lệ 7 ngày)
+        // Bước 6: Tạo refresh token (hợp lệ 7 ngày)
         val refreshTokenString = jwtService.generateRefreshToken(user.user_id)
         val refreshTokenEntity = RefreshToken(
             user_id = user.user_id,
@@ -60,10 +66,10 @@ class AuthService(
         )
         refreshTokenRepository.save(refreshTokenEntity)
 
-        // Bước 6: Cập nhật last_login_at
+        // Bước 7: Cập nhật last_login_at
         userRepository.updateLastLogin(user.user_id)
 
-        // Bước 7: Trả về response
+        // Bước 8: Trả về response
         return LoginResponse(
             user_id = user.user_id,
             email = user.email,
