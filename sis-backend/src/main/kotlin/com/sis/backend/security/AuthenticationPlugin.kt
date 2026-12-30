@@ -17,7 +17,9 @@ import io.ktor.server.response.*
  * - Trả về 401 nếu token không hợp lệ hoặc hết hạn
  */
 
-fun Application.configureAuthentication() {
+fun Application.configureAuthentication(
+    userStatusChecker: ((Int) -> Boolean?)? = null
+) {
     // Phải match với JwtService config
     val jwtSecret = System.getenv("JWT_SECRET_KEY") 
         ?: "smart-inventory-secret-key-do-not-use-in-production"
@@ -47,7 +49,12 @@ fun Application.configureAuthentication() {
                 
                 // Kiểm tra các claims có đầy đủ không
                 if (userId != null && email != null && role != null) {
-                    JWTPrincipal(credential.payload)
+                    val isActive = userStatusChecker?.invoke(userId) ?: true
+                    if (isActive) {
+                        JWTPrincipal(credential.payload)
+                    } else {
+                        null
+                    }
                 } else {
                     null
                 }

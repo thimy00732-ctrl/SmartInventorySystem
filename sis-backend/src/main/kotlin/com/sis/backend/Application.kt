@@ -24,6 +24,7 @@ import com.sis.backend.repository.SupplierRepository
 import com.sis.backend.repository.StocktakeRepository
 import com.sis.backend.repository.ThresholdRepository
 import com.sis.backend.repository.TransactionRepository
+import com.sis.backend.repository.UserRepository
 import com.sis.backend.repository.ValuationRepository
 import com.sis.backend.repository.WarehouseRepository
 import com.sis.backend.rag.controller.RagController
@@ -90,7 +91,9 @@ fun Application.module() {
     configureStatusPages()
     
     // Cấu hình JWT Authentication (UC04, UC07)
-    configureAuthentication()
+    configureAuthentication { userId ->
+        UserRepository(dataSource).findById(userId)?.status == "ACTIVE"
+    }
     
     install(ContentNegotiation) {
         json(
