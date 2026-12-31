@@ -1035,7 +1035,7 @@ class TransactionRepository(
     ): CreateExportTransactionResponse {
         val updateTxSql = """
             UPDATE transactions
-            SET warehouse_id = ?, target_warehouse_id = ?, transaction_subtype = ?, note = ?, updated_at = NOW()
+            SET warehouse_id = ?, target_warehouse_id = ?, transaction_subtype = ?, note = ?
             WHERE transaction_id = ? AND status = 'DRAFT'
         """.trimIndent()
 
@@ -1169,7 +1169,7 @@ class TransactionRepository(
     ): SubmitExportTransactionResponse {
         val updateTxSql = """
             UPDATE transactions
-            SET status = 'PENDING', submitted_at = NOW(), updated_at = NOW()
+            SET status = 'PENDING', submitted_at = NOW()
             WHERE transaction_id = ? AND status = 'DRAFT'
         """.trimIndent()
 
@@ -1272,7 +1272,7 @@ class TransactionRepository(
     ): ApproveExportTransactionResponse {
         val updateTxSql = """
             UPDATE transactions
-            SET status = 'APPROVED', approved_by = ?, approved_at = NOW(), updated_at = NOW()
+            SET status = 'APPROVED', approved_by = ?, approved_at = NOW()
             WHERE transaction_id = ? AND status = 'PENDING'
         """.trimIndent()
 
@@ -1376,7 +1376,7 @@ class TransactionRepository(
     ): RejectExportTransactionResponse {
         val updateTxSql = """
             UPDATE transactions
-            SET status = 'REJECTED', rejection_reason = ?, approved_by = ?, approved_at = NOW(), updated_at = NOW()
+            SET status = 'REJECTED', rejection_reason = ?, approved_by = ?, approved_at = NOW()
             WHERE transaction_id = ? AND status = 'PENDING'
         """.trimIndent()
 
@@ -1474,7 +1474,7 @@ class TransactionRepository(
     ): CompleteExportTransactionResponse {
         val updateTxSql = """
             UPDATE transactions
-            SET status = 'COMPLETED', completed_at = NOW(), updated_at = NOW()
+            SET status = 'COMPLETED', completed_at = NOW()
             WHERE transaction_id = ? AND status IN ('APPROVED', 'PENDING', 'DRAFT')
         """.trimIndent()
 
@@ -1493,8 +1493,8 @@ class TransactionRepository(
         """.trimIndent()
 
         val upsertTargetInventorySql = """
-            INSERT INTO inventory (warehouse_id, product_id, batch_code, stock_quantity, reserved_quantity, min_stock, max_stock, created_at, updated_at)
-            VALUES (?, ?, ?, ?, 0, 0, 1000, NOW(), NOW())
+            INSERT INTO inventory (warehouse_id, product_id, batch_code, stock_quantity, reserved_quantity, updated_at)
+            VALUES (?, ?, ?, ?, 0, NOW())
             ON DUPLICATE KEY UPDATE stock_quantity = stock_quantity + VALUES(stock_quantity), updated_at = NOW()
         """.trimIndent()
 
@@ -1595,7 +1595,7 @@ class TransactionRepository(
     ): CancelExportTransactionResponse {
         val updateTxSql = """
             UPDATE transactions
-            SET status = 'CANCELLED', rejection_reason = ?, cancelled_at = NOW(), updated_at = NOW()
+            SET status = 'CANCELLED', rejection_reason = ?, cancelled_at = NOW()
             WHERE transaction_id = ? AND status IN ('DRAFT', 'PENDING')
         """.trimIndent()
 
