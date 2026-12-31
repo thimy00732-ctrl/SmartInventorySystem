@@ -97,6 +97,9 @@ data class StocktakeScanResponse(
 data class StocktakeActionResponse(
     @SerializedName("transactionId") val transactionId: Long,
     @SerializedName("status") val status: String,
+    @SerializedName("approvedById") val approvedById: Long? = null,
+    @SerializedName("approvedByName") val approvedByName: String? = null,
+    @SerializedName("approvedAt") val approvedAt: String? = null,
     @SerializedName("adjustmentTransactionIds") val adjustmentTransactionIds: List<Long> = emptyList()
 )
 

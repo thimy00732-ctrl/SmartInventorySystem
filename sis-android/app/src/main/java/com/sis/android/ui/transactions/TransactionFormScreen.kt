@@ -27,6 +27,7 @@ import com.sis.android.data.model.*
 import com.sis.android.data.repository.ProductRepository
 import com.sis.android.ui.components.layout.AppHeader
 import com.sis.android.ui.components.display.AppCard
+import com.sis.android.ui.components.form.AppDropdown
 import com.sis.android.ui.theme.color.CrudColors
 import com.sis.android.ui.viewmodel.CreateExportUiState
 import com.sis.android.ui.viewmodel.InventoryViewModel
@@ -49,16 +50,25 @@ fun TransactionFormScreen(
     onBack: () -> Unit,
     onCreatedSuccess: (transactionId: Long) -> Unit
 ) {
-    // ─── Load warehouses khi mở màn hình ──────────────────────────────────────
-    LaunchedEffect(Unit) {
-        viewModel.loadWarehouses()
-        viewModel.resetCreateExportState()
-    }
-
     val warehouseState by viewModel.warehouseUiState.collectAsStateWithLifecycle()
     val createState by viewModel.createExportUiState.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val productRepository = remember { ProductRepository() }
+    var activeProducts by remember { mutableStateOf<List<Product>>(emptyList()) }
+    var errorMessage by remember { mutableStateOf("") }
+
+    // ─── Load warehouses and active products when opening screen ─────────────
+    LaunchedEffect(Unit) {
+        viewModel.loadWarehouses()
+        viewModel.resetCreateExportState()
+        scope.launch {
+            try {
+                activeProducts = productRepository.getProducts(isActive = true, size = 100).items
+            } catch (exception: Exception) {
+                errorMessage = "Không thể tải danh sách sản phẩm đang kinh doanh."
+            }
+        }
+    }
 
     // ─── Form state ───────────────────────────────────────────────────────────
     var transactionToEdit by remember(transactionIdToEdit) {
@@ -75,7 +85,6 @@ fun TransactionFormScreen(
     var subtypeExpanded by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf("") }
     var items by remember { mutableStateOf(listOf(emptyExportItem())) }
-    var errorMessage by remember { mutableStateOf("") }
     var showRejectDialog by remember { mutableStateOf(false) }
     var rejectionReasonInput by remember { mutableStateOf("") }
     var showCancelDialog by remember { mutableStateOf(false) }
@@ -406,6 +415,7 @@ fun TransactionFormScreen(
                         index = idx,
                         item = item,
                         subtype = selectedSubtype,
+                        activeProducts = activeProducts,
                         canDelete = items.size > 1,
                         onDelete = { items = items.toMutableList().also { it.removeAt(idx) } },
                         onFefoClick = {
@@ -738,6 +748,7 @@ private fun ExportItemCard(
     index: Int,
     item: ExportItemState,
     subtype: String,
+    activeProducts: List<Product>,
     canDelete: Boolean,
     onDelete: () -> Unit,
     onFefoClick: () -> Unit = {},
@@ -782,18 +793,19 @@ private fun ExportItemCard(
             // Product ID
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f)) {
-                    FormLabel("Mã SP (ID) *")
-                    OutlinedTextField(
-                        value = if (item.productId > 0) item.productId.toString() else "",
-                        onValueChange = { v ->
-                            onUpdate(item.copy(productId = v.toLongOrNull() ?: 0L))
+                    AppDropdown(
+                        label = "Sản phẩm *",
+                        options = activeProducts,
+                        selected = activeProducts.find { it.productId == item.productId },
+                        optionLabel = { "${it.sku} - ${it.productName}" },
+                        onSelected = { product ->
+                            onUpdate(
+                                item.copy(
+                                    productId = product.productId
+                                )
+                            )
                         },
-                        modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text("VD: 1", color = Color(0xFFB8BED0)) },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        shape = RoundedCornerShape(10.dp),
-                        colors = formFieldColors()
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
                 Column(Modifier.weight(1f)) {
@@ -802,7 +814,7 @@ private fun ExportItemCard(
                         value = item.batchCode,
                         onValueChange = { onUpdate(item.copy(batchCode = it)) },
                         modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text("VD: LO001", color = Color(0xFFB8BED0)) },
+                        placeholder = { Text("LO-A", color = Color(0xFFB8BED0)) },
                         singleLine = true,
                         shape = RoundedCornerShape(10.dp),
                         colors = formFieldColors()
@@ -850,6 +862,8 @@ private fun ExportItemCard(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
                         shape = RoundedCornerShape(10.dp),
+                        isError = item.unitPriceInput.isNotBlank() &&
+                            item.unitPriceInput.toBigDecimalOrNull() == null,
                         colors = formFieldColors()
                     )
                 }
@@ -917,6 +931,9 @@ private fun validate(
     items: List<ExportItemState>
 ): String {
     if (warehouse == null) return "Vui lòng chọn kho xuất nguồn."
+    if (items.isEmpty() || items.all { it.productId <= 0 }) {
+        return "Vui lòng thêm ít nhất một dòng sản phẩm hợp lệ."
+    }
 
     if (subtype == "INTERNAL") {
         if (targetWarehouse == null) return "Xuất chuyển nội bộ (INTERNAL) yêu cầu chọn Kho đích."

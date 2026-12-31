@@ -1179,7 +1179,7 @@ class TransactionRepository(
             WHERE transaction_id = ?
         """.trimIndent()
 
-        val selectWarehouseSql = "SELECT warehouse_id FROM transactions WHERE transaction_id = ?"
+        val selectHeaderSql = "SELECT warehouse_id, user_id FROM transactions WHERE transaction_id = ?"
 
         val updateReservedQtySql = """
             UPDATE inventory
@@ -1193,11 +1193,15 @@ class TransactionRepository(
             conn.autoCommit = false
             try {
                 // Fetch warehouse_id
-                conn.prepareStatement(selectWarehouseSql).use { stmt ->
+                conn.prepareStatement(selectHeaderSql).use { stmt ->
                     stmt.setLong(1, transactionId)
                     stmt.executeQuery().use { rs ->
                         if (rs.next()) {
                             warehouseId = rs.getLong("warehouse_id")
+                            val creatorId = rs.getLong("user_id")
+                            if (creatorId == userId) {
+                                throw ValidationException("Người lập phiếu không được tự từ chối phiếu xuất của mình.")
+                            }
                         } else {
                             throw java.sql.SQLException("Không tìm thấy phiếu xuất kho")
                         }
@@ -1268,7 +1272,7 @@ class TransactionRepository(
     ): ApproveExportTransactionResponse {
         val updateTxSql = """
             UPDATE transactions
-            SET status = 'APPROVED', approved_by_id = ?, approved_at = NOW(), updated_at = NOW()
+            SET status = 'APPROVED', approved_by = ?, approved_at = NOW(), updated_at = NOW()
             WHERE transaction_id = ? AND status = 'PENDING'
         """.trimIndent()
 
@@ -1278,7 +1282,7 @@ class TransactionRepository(
             WHERE transaction_id = ?
         """.trimIndent()
 
-        val selectWarehouseSql = "SELECT warehouse_id FROM transactions WHERE transaction_id = ?"
+        val selectHeaderSql = "SELECT warehouse_id, user_id FROM transactions WHERE transaction_id = ?"
 
         val updateInventorySql = """
             UPDATE inventory
@@ -1293,11 +1297,15 @@ class TransactionRepository(
         dataSource.connection.use { conn ->
             conn.autoCommit = false
             try {
-                conn.prepareStatement(selectWarehouseSql).use { stmt ->
+                conn.prepareStatement(selectHeaderSql).use { stmt ->
                     stmt.setLong(1, transactionId)
                     stmt.executeQuery().use { rs ->
                         if (rs.next()) {
                             warehouseId = rs.getLong("warehouse_id")
+                            val creatorId = rs.getLong("user_id")
+                            if (creatorId == userId) {
+                                throw ValidationException("Người lập phiếu không được tự phê duyệt phiếu xuất của mình.")
+                            }
                         } else {
                             throw java.sql.SQLException("Không tìm thấy phiếu xuất kho")
                         }
@@ -1368,7 +1376,7 @@ class TransactionRepository(
     ): RejectExportTransactionResponse {
         val updateTxSql = """
             UPDATE transactions
-            SET status = 'REJECTED', rejection_reason = ?, approved_by_id = ?, updated_at = NOW()
+            SET status = 'REJECTED', rejection_reason = ?, approved_by = ?, approved_at = NOW(), updated_at = NOW()
             WHERE transaction_id = ? AND status = 'PENDING'
         """.trimIndent()
 

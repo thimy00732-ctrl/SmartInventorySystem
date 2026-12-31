@@ -93,6 +93,9 @@ data class StocktakeScanResponse(
 data class StocktakeActionResponse(
     val transactionId: Long,
     val status: String,
+    val approvedById: Long? = null,
+    val approvedByName: String? = null,
+    val approvedAt: String? = null,
     val adjustmentTransactionIds: List<Long> = emptyList()
 )
 

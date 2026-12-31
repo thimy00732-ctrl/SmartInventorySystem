@@ -5,7 +5,9 @@ import com.sis.backend.dto.ExportTransactionItemRequest
 import com.sis.backend.entity.TransactionSubtype
 import com.sis.backend.exception.ValidationException
 import com.sis.backend.repository.TransactionRepository
+import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -79,6 +81,39 @@ class StockOutSubtypeServiceTest {
         assertThrows<ValidationException> {
             runBlocking {
                 transactionService.createExportDraft(1, request)
+            }
+        }
+
+        @Test
+        fun `test createExportDraft normalizes lowercase INTERNAL subtype`() {
+            val request = CreateExportTransactionRequest(
+                warehouseId = 1,
+                targetWarehouseId = 2,
+                subtype = "internal",
+                items = listOf(
+                    ExportTransactionItemRequest(productId = 1, quantity = BigDecimal("5"))
+                )
+            )
+
+            every {
+                transactionRepository.getAvailableQuantity(1, 1, "")
+            } returns BigDecimal("5")
+            every {
+                transactionRepository.getBatchExpiryDate(1, 1, "")
+            } returns null
+            every {
+                transactionRepository.createExportDraftTransaction(1, any())
+            } returns mockk(relaxed = true)
+
+            runBlocking {
+                transactionService.createExportDraft(1, request)
+            }
+
+            verify {
+                transactionRepository.createExportDraftTransaction(
+                    1,
+                    any()
+                )
             }
         }
     }

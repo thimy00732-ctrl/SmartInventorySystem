@@ -109,7 +109,9 @@ class StocktakeServiceTest {
             stocktakeResponse(status = "APPROVED")
 
         assertEquals("PENDING", service.submit(12L, 7L, false).status)
-        assertEquals("APPROVED", service.approve(12L, 3L).status)
+        val approved = service.approve(12L, 3L)
+        assertEquals("APPROVED", approved.status)
+        assertEquals(3L, approved.approvedById)
         verify(exactly = 1) { stocktakeRepository.submit(12L, 7L, false) }
         verify(exactly = 1) { stocktakeRepository.approve(12L, 3L) }
     }

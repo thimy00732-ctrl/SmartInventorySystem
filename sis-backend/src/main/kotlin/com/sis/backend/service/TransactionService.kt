@@ -10,6 +10,7 @@ import com.sis.backend.dto.TransactionMovementResponse
 import com.sis.backend.dto.TransactionPrintResponse
 import com.sis.backend.dto.CreateExportTransactionRequest
 import com.sis.backend.dto.UpdateExportTransactionRequest
+import com.sis.backend.entity.TransactionSubtype
 import com.sis.backend.exception.ForbiddenException
 import com.sis.backend.exception.ProductInactiveException
 import com.sis.backend.exception.ResourceNotFoundException
@@ -329,12 +330,13 @@ class TransactionService(
             throw ValidationException("warehouseId phải lớn hơn 0")
         }
 
-        val validSubtypes = setOf("SALE", "DISPOSAL", "INTERNAL", "OTHER")
-        if (request.subtype !in validSubtypes) {
-            throw ValidationException("subtype phải là một trong: ${validSubtypes.joinToString(", ")}")
-        }
+        val subtype = TransactionSubtype.fromCode(request.subtype)
+            ?: throw ValidationException(
+                "subtype phải là một trong: ${TransactionSubtype.values().joinToString(", ") { it.code }}"
+            )
+        val normalizedSubtype = subtype.code
 
-        if (request.subtype == "INTERNAL") {
+        if (normalizedSubtype == "INTERNAL") {
             if (request.targetWarehouseId == null || request.targetWarehouseId <= 0) {
                 throw ValidationException("Xuất kho chuyển nội bộ (INTERNAL) yêu cầu chọn Kho đích hợp lệ (targetWarehouseId)")
             }
@@ -343,7 +345,7 @@ class TransactionService(
             }
         }
 
-        if (request.subtype == "DISPOSAL" && request.note.isNullOrBlank()) {
+        if (normalizedSubtype == "DISPOSAL" && request.note.isNullOrBlank()) {
             throw ValidationException("Xuất hủy / thanh lý (DISPOSAL) yêu cầu nhập ghi chú nguyên nhân")
         }
 
@@ -390,7 +392,7 @@ class TransactionService(
             }
 
             // US-78 / UC78: Cảnh báo và chặn xuất hàng hết hạn sử dụng (trừ loại DISPOSAL)
-            if (request.subtype != "DISPOSAL" && item.batchCode.isNotBlank()) {
+            if (normalizedSubtype != "DISPOSAL" && item.batchCode.isNotBlank()) {
                 val expiryDate = transactionRepository.getBatchExpiryDate(
                     warehouseId = request.warehouseId,
                     productId = item.productId,
@@ -404,7 +406,10 @@ class TransactionService(
             }
         }
 
-        transactionRepository.createExportDraftTransaction(userId, request)
+        transactionRepository.createExportDraftTransaction(
+            userId,
+            request.copy(subtype = normalizedSubtype)
+        )
     }
 
     /**
@@ -426,12 +431,13 @@ class TransactionService(
             throw ValidationException("warehouseId phải lớn hơn 0")
         }
 
-        val validSubtypes = setOf("SALE", "DISPOSAL", "INTERNAL", "OTHER")
-        if (request.subtype !in validSubtypes) {
-            throw ValidationException("subtype phải là một trong: ${validSubtypes.joinToString(", ")}")
-        }
+        val subtype = TransactionSubtype.fromCode(request.subtype)
+            ?: throw ValidationException(
+                "subtype phải là một trong: ${TransactionSubtype.values().joinToString(", ") { it.code }}"
+            )
+        val normalizedSubtype = subtype.code
 
-        if (request.subtype == "INTERNAL") {
+        if (normalizedSubtype == "INTERNAL") {
             if (request.targetWarehouseId == null || request.targetWarehouseId <= 0) {
                 throw ValidationException("Xuất kho chuyển nội bộ (INTERNAL) yêu cầu chọn Kho đích hợp lệ (targetWarehouseId)")
             }
@@ -440,7 +446,7 @@ class TransactionService(
             }
         }
 
-        if (request.subtype == "DISPOSAL" && request.note.isNullOrBlank()) {
+        if (normalizedSubtype == "DISPOSAL" && request.note.isNullOrBlank()) {
             throw ValidationException("Xuất hủy / thanh lý (DISPOSAL) yêu cầu nhập ghi chú nguyên nhân")
         }
 
@@ -487,7 +493,7 @@ class TransactionService(
             }
 
             // US-78 / UC78: Cảnh báo và chặn xuất hàng hết hạn sử dụng (trừ loại DISPOSAL)
-            if (request.subtype != "DISPOSAL" && item.batchCode.isNotBlank()) {
+            if (normalizedSubtype != "DISPOSAL" && item.batchCode.isNotBlank()) {
                 val expiryDate = transactionRepository.getBatchExpiryDate(
                     warehouseId = request.warehouseId,
                     productId = item.productId,
@@ -501,7 +507,11 @@ class TransactionService(
             }
         }
 
-        transactionRepository.updateExportDraftTransaction(transactionId, userId, request)
+        transactionRepository.updateExportDraftTransaction(
+            transactionId,
+            userId,
+            request.copy(subtype = normalizedSubtype)
+        )
     }
 
     /**

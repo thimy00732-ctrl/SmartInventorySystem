@@ -79,7 +79,13 @@ class StocktakeService(
     suspend fun approve(stocktakeId: Long, adminId: Long): StocktakeActionResponse =
         withContext(Dispatchers.IO) {
             val result = stocktakeRepository.approve(stocktakeId, adminId)
-            StocktakeActionResponse(result.transactionId, result.status)
+            StocktakeActionResponse(
+                transactionId = result.transactionId,
+                status = result.status,
+                approvedById = result.approvedById,
+                approvedByName = result.approvedByName,
+                approvedAt = result.approvedAt
+            )
         }
 
     suspend fun reject(
