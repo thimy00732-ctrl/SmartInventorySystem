@@ -790,7 +790,7 @@ private fun ExportItemCard(
                 }
             }
 
-            // Product ID
+            // Chọn sản phẩm theo SKU/tên; Product ID chỉ được lưu nội bộ.
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f)) {
                     AppDropdown(
