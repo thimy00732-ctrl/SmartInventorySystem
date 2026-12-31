@@ -348,7 +348,13 @@ class ProductViewModel(
                 }
             } catch (e: Exception) {
                 android.util.Log.e("ProductVM", "❌ Lỗi toggle active: ${e.message}", e)
-                onError("Lỗi kết nối: ${e.localizedMessage}")
+                onError(
+                    if (e is IllegalStateException) {
+                        e.message ?: "Không thể thay đổi trạng thái sản phẩm."
+                    } else {
+                        "Lỗi kết nối: ${e.localizedMessage}"
+                    }
+                )
             }
         }
     }

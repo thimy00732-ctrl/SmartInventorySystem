@@ -9,6 +9,11 @@ import com.sis.backend.exception.DataIntegrityException
 import com.sis.backend.exception.DuplicateCategoryException
 import com.sis.backend.exception.ErrorCode
 import com.sis.backend.exception.InvalidCategoryException
+import com.sis.backend.exception.InvalidProductException
+import com.sis.backend.exception.ProductException
+import com.sis.backend.exception.ProductForbiddenException
+import com.sis.backend.exception.ProductNotFoundException
+import com.sis.backend.exception.ProductStockRemainsException
 import com.sis.backend.exception.ValidationException
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
@@ -66,6 +71,30 @@ fun Application.configureStatusPages() {
             call.respond(
                 status,
                 mapOf("message" to cause.message)
+            )
+        }
+
+        /**
+         * Sprint 1: ánh xạ lỗi quản lý sản phẩm về HTTP status rõ ràng.
+         * Tránh để cảnh báo ngừng kinh doanh hoặc sản phẩm không tồn tại
+         * bị xử lý thành lỗi hệ thống 500.
+         */
+        exception<ProductException> { call, cause ->
+            val errorCode = when (cause) {
+                is ProductNotFoundException -> ErrorCode.PRODUCT_NOT_FOUND
+                is ProductForbiddenException -> ErrorCode.PRODUCT_FORBIDDEN
+                is ProductStockRemainsException -> ErrorCode.PRODUCT_STOCK_REMAINS
+                else -> ErrorCode.PRODUCT_VALIDATION_ERROR
+            }
+
+            call.respond(
+                errorCode.httpStatus,
+                ErrorResponse.from(
+                    code = errorCode.name,
+                    message = cause.message,
+                    status = errorCode.statusCode,
+                    path = call.request.path()
+                )
             )
         }
         

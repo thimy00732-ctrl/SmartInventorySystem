@@ -519,38 +519,38 @@ class ProductServiceTest {
         assertThrows(InvalidProductException::class.java) {
             productService.deactivateProduct(productId)
         }
+    }
 
-        @Test
-        fun `deactivateProduct should warn when stock remains without confirmation`() {
-            every {
-                productRepository.findById(productId)
-            } returns createSampleProduct(
-                isActive = true,
-                stockQuantity = 10
-            )
+    @Test
+    fun `deactivateProduct should warn when stock remains without confirmation`() {
+        every {
+            productRepository.findById(productId)
+        } returns createSampleProduct(
+            isActive = true,
+            stockQuantity = 10
+        )
 
-            val exception = assertThrows(InvalidProductException::class.java) {
-                productService.deactivateProduct(productId)
-            }
-
-            assertTrue(exception.message?.contains("còn tồn kho") == true)
-            verify(exactly = 0) { productRepository.deactivate(productId) }
+        val exception = assertThrows(InvalidProductException::class.java) {
+            productService.deactivateProduct(productId)
         }
 
-        @Test
-        fun `deactivateProduct should deactivate stocked product after confirmation`() {
-            every {
-                productRepository.findById(productId)
-            } returns createSampleProduct(
-                isActive = true,
-                stockQuantity = 10
-            )
-            every { productRepository.deactivate(productId) } returns true
+        assertTrue(exception.message?.contains("còn tồn kho") == true)
+        verify(exactly = 0) { productRepository.deactivate(productId) }
+    }
 
-            productService.deactivateProduct(productId, confirmDeactivate = true)
+    @Test
+    fun `deactivateProduct should deactivate stocked product after confirmation`() {
+        every {
+            productRepository.findById(productId)
+        } returns createSampleProduct(
+            isActive = true,
+            stockQuantity = 10
+        )
+        every { productRepository.deactivate(productId) } returns true
 
-            verify(exactly = 1) { productRepository.deactivate(productId) }
-        }
+        productService.deactivateProduct(productId, confirmDeactivate = true)
+
+        verify(exactly = 1) { productRepository.deactivate(productId) }
     }
 
     @Test

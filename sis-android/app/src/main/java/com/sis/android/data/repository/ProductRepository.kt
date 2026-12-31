@@ -180,10 +180,18 @@ class ProductRepository {
                 DeactivateProductRequest(confirmDeactivate = confirmed)
             )
             true
-        } catch (e: Exception) {
-            val errorBody = (e as? retrofit2.HttpException)?.response()?.errorBody()?.string()
+        } catch (e: retrofit2.HttpException) {
+            val errorBody = e.response()?.errorBody()?.string()
+            val message = try {
+                org.json.JSONObject(errorBody ?: "").optString("message")
+                    .takeIf { it.isNotBlank() }
+            } catch (_: Exception) {
+                null
+            }
             android.util.Log.e("ProductRepo", "❌ Lỗi ngừng kinh doanh: ${e.message} | Body: $errorBody", e)
-            false
+            throw IllegalStateException(
+                message ?: "Không thể ngừng kinh doanh sản phẩm."
+            )
         }
     }
 
