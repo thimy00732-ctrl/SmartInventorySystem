@@ -1,0 +1,9 @@
+$kind: http-request
+url: http://localhost:8080/api/transactions/export/1/reject
+method: POST
+body:
+  type: json
+  content: "{\r
+    \  \"rejectionReason\": \"Tồn kho thực tế bị rách hỏng móp bao bì không đủ xuất\"\r
+    }"
+order: 17000

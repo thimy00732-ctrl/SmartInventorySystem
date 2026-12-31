@@ -1,0 +1,9 @@
+$kind: http-request
+url: http://localhost:8080/api/transactions/export/1/cancel
+method: POST
+body:
+  type: json
+  content: "{\r
+    \  \"cancellationReason\": \"Khách hàng hủy đơn đặt hàng, hủy phiếu xuất kho\"\r
+    }"
+order: 19000

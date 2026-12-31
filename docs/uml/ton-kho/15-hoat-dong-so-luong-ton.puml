@@ -1,0 +1,15 @@
+@startuml
+title Tinh so luong kha dung
+start
+:Doc stock_quantity;
+:Doc reserved_quantity;
+:MySQL tinh available_quantity;
+if (Can xem theo kho san pham lo?) then (Co)
+  :Gom cac dong inventory theo bo loc;
+  :Tra tong stock reserved va available;
+else (Khong)
+  :Tra chi tiet mot dong inventory;
+endif
+:Khong ghi truc tiep cot generated;
+stop
+@enduml

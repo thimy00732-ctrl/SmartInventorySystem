@@ -1,0 +1,19 @@
+@startuml
+title Tinh gia tri ton kho
+start
+:ADMIN yeu cau valuation;
+:Loc inventory co ton va warehouse ACTIVE;
+:JOIN products de lay cost_price;
+:Tinh stock_quantity * cost_price;
+if (Yeu cau summary?) then (Co)
+  :Gom theo kho va category;
+else (Khong)
+  :Sap xep va phan trang detail;
+endif
+:Dung BigDecimal va round theo quy uoc;
+:Tra valuation response;
+stop
+note right
+  Backend gioi han endpoint valuation cho ADMIN.
+end note
+@enduml

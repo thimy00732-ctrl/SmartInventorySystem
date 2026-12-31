@@ -1,0 +1,26 @@
+@startuml
+title UseCase bao cao
+left to right direction
+skinparam shadowing false
+
+actor "ADMIN" as Admin
+actor "WAREHOUSE_STAFF" as Staff
+rectangle "Reports API" {
+  usecase "Xem bao cao ton / nhap / xuat" as Standard
+  usecase "Loc theo thoi gian va dieu kien" as Filter
+  usecase "Xuat Excel" as Excel
+  usecase "Xuat PDF" as Pdf
+  usecase "Xem chenh lech kiem ke" as Discrepancy
+  usecase "Xuat chenh lech kiem ke" as ExportDiscrepancy
+}
+Admin --> Standard
+Staff --> Standard
+Admin --> Filter
+Staff --> Filter
+Admin --> Excel
+Staff --> Excel
+Admin --> Pdf
+Staff --> Pdf
+Admin --> Discrepancy
+Admin --> ExportDiscrepancy
+@enduml

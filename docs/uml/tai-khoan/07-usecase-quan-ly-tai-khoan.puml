@@ -1,0 +1,32 @@
+@startuml
+title UseCase tai khoan va quyen
+left to right direction
+skinparam shadowing false
+
+actor "ADMIN" as Admin
+actor "WAREHOUSE_STAFF" as Staff
+actor "Nguoi chua dang nhap" as Guest
+rectangle "Tai khoan" {
+  usecase "Dang nhap" as Login
+  usecase "Refresh token" as Refresh
+  usecase "Dang xuat" as Logout
+  usecase "Xem va cap nhat profile" as Profile
+  usecase "Doi mat khau" as Password
+  usecase "Tao / cap nhat user" as ManageUsers
+  usecase "Xem danh sach user" as ListUsers
+  usecase "Xem user theo ID" as GetUser
+}
+Guest --> Login
+Admin --> Refresh
+Staff --> Refresh
+Admin --> Logout
+Staff --> Logout
+Admin --> Profile
+Staff --> Profile
+Admin --> Password
+Staff --> Password
+Admin --> ManageUsers
+Admin --> ListUsers
+Admin --> GetUser
+Staff --> GetUser
+@enduml

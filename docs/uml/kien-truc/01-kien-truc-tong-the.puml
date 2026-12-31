@@ -1,0 +1,21 @@
+@startuml
+title Kien truc tong the Smart Inventory System
+left to right direction
+skinparam componentStyle rectangle
+skinparam shadowing false
+
+actor "Nguoi dung" as User
+component "Android app\nJetpack Compose + Retrofit" as Android
+component "Ktor backend\nAPI + nghiep vu kho" as Backend
+database "MySQL 8\nwarehouse_db" as MySQL
+component "Ktor RAG service" as Rag
+database "SQLite\ntri thuc va hoi thoai" as Sqlite
+cloud "Gemini API" as Gemini
+
+User --> Android
+Android --> Backend : HTTPS/JSON + JWT
+Backend --> MySQL : JDBC / HikariCP
+Backend --> Rag : HTTP proxy /api/rag
+Rag --> Sqlite : documents, chunks, sessions
+Rag --> Gemini : embedding va chat
+@enduml

@@ -1,0 +1,28 @@
+@startuml
+title Sequence hoi dap RAG
+actor "ADMIN / WAREHOUSE_STAFF" as User
+participant "Android Assistant" as Android
+participant "Backend RAG proxy" as Proxy
+participant "RAG Ktor routes" as Routes
+participant "RagRepository" as Repo
+database "SQLite" as Db
+participant "Gemini service" as Gemini
+
+User -> Android : Gui cau hoi
+Android -> Proxy : POST /api/rag/query + JWT
+Proxy -> Routes : HTTP query, user va role da xac minh
+Routes -> Repo : Tim chunks theo role va document
+Repo -> Db : Hybrid search FTS + vectors
+Db --> Repo : Chunks va citations
+Repo --> Routes : Context
+alt Co tai lieu phu hop
+  Routes -> Gemini : Cau hoi + context
+  Gemini --> Routes : Cau tra loi grounded
+else Khong co evidence
+  Routes -> Routes : Tra loi fallback khong suy doan
+end
+Routes -> Db : Luu chat session va messages
+Routes --> Proxy : Answer va sources
+Proxy --> Android : JSON response
+Android --> User : Hien thi answer va citations
+@enduml

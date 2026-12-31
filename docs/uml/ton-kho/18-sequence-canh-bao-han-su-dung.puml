@@ -1,0 +1,24 @@
+@startuml
+title Sequence canh bao han su dung
+actor "ADMIN / WAREHOUSE_STAFF" as User
+participant "InventoryRoutes" as Route
+participant "InventoryService" as Service
+participant "InventoryRepository" as Repo
+database "MySQL" as Db
+
+User -> Route : GET expiry alerts
+Route -> Service : Yeu cau canh bao
+Service -> Repo : Lay inventory co han dung
+Repo -> Db : SELECT inventory va product
+Db --> Repo : Lo, ton va expiry_date
+Repo --> Service : Danh sach lo
+Service -> Service : Bo ton 0 va phan loai ngay con lai
+note right of Service
+  EXPIRED
+  CRITICAL: 7 ngay tro xuong
+  WARNING: 8 den 30 ngay
+  INFO: 31 den 60 ngay
+end note
+Service --> Route : Alert response
+Route --> User : JSON
+@enduml

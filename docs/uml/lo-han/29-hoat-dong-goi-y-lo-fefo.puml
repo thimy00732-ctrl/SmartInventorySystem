@@ -1,0 +1,18 @@
+@startuml
+title Goi y lo xuat theo FEFO
+start
+:Nhan product, warehouse va so luong can xuat;
+:Lay inventory co available_quantity > 0;
+:Loai lo da het han;
+:Sap xep expiry_date tang dan;
+while (Con so luong can xuat?) is (Co)
+  :Chon lo hop le co han som nhat;
+  :Cap phan so luong kha dung cua lo;
+endwhile (Khong)
+if (Tong so luong du dap ung?) then (Co)
+  :Tra danh sach lo theo FEFO;
+else (Khong)
+  :Tra loi khong du ton kha dung;
+endif
+stop
+@enduml

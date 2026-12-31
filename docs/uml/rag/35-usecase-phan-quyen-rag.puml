@@ -1,0 +1,31 @@
+@startuml
+title UseCase truy cap RAG theo role
+left to right direction
+skinparam shadowing false
+
+actor "ADMIN" as Admin
+actor "WAREHOUSE_STAFF" as Staff
+rectangle "RAG tri thuc noi bo" {
+  usecase "Hoi dap tai lieu" as Query
+  usecase "Doc tai lieu duoc phep" as ReadDoc
+  usecase "Quan ly phien cua minh" as Session
+  usecase "Tai PDF len" as Upload
+  usecase "Sua metadata va allowedRoles" as Edit
+  usecase "Cap nhat noi dung PDF" as Replace
+  usecase "Xoa tai lieu" as Delete
+}
+Admin --> Query
+Staff --> Query
+Admin --> ReadDoc
+Staff --> ReadDoc
+Admin --> Session
+Staff --> Session
+Admin --> Upload
+Admin --> Edit
+Admin --> Replace
+Admin --> Delete
+note bottom
+  Tai lieu duoc loc theo allowedRoles.
+  Chat session gan voi user_id.
+end note
+@enduml

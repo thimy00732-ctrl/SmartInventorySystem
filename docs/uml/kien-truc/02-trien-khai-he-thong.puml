@@ -1,0 +1,27 @@
+@startuml
+title Trien khai cac thanh phan
+left to right direction
+skinparam shadowing false
+
+node "Thiet bi Android" as Device {
+  artifact "Smart Inventory app" as App
+}
+node "Backend runtime" as BackendNode {
+  component "sis-backend\nKtor :8080" as Backend
+}
+node "RAG runtime" as RagNode {
+  component "sis-rag\nKtor service" as Rag
+}
+database "MySQL 8\nwarehouse_db" as MySql
+database "SQLite\nRAG data" as Sqlite
+cloud "Gemini" as Gemini
+
+App --> Backend : REST / JWT
+Backend --> MySql : JDBC
+Backend --> Rag : HTTP
+Rag --> Sqlite : JDBC
+Rag --> Gemini : HTTPS
+note bottom
+  Dia chi dich vu phu thuoc cau hinh moi truong.
+end note
+@enduml

@@ -1,0 +1,4 @@
+$kind: http-request
+url: http://localhost:8080/api/transactions/movements?type=EXPORT&page=1&size=10
+method: GET
+order: 20000

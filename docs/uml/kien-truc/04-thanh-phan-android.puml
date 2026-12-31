@@ -1,0 +1,29 @@
+@startuml
+title Thanh phan Android
+left to right direction
+skinparam componentStyle rectangle
+skinparam shadowing false
+
+package "Giao dien" {
+  [Compose Screens] as Screens
+  [Navigation] as Navigation
+}
+package "Dieu khien" {
+  [ViewModels] as ViewModels
+  [UI state va validation] as UiRules
+}
+package "Du lieu" {
+  [Repositories] as Repositories
+  [Retrofit API] as Retrofit
+  [JWT interceptor] as Jwt
+}
+component "Ktor backend" as Backend
+
+Navigation --> Screens
+Screens --> ViewModels
+ViewModels --> UiRules
+ViewModels --> Repositories
+Repositories --> Retrofit
+Retrofit --> Jwt
+Jwt --> Backend : JSON + Bearer token
+@enduml

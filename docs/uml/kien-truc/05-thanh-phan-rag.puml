@@ -1,0 +1,26 @@
+@startuml
+title Thanh phan dich vu RAG
+left to right direction
+skinparam componentStyle rectangle
+skinparam shadowing false
+
+component "Backend RAG routes\nproxy" as Proxy
+component "RAG Ktor routes" as Routes
+component "RagRepository" as RagRepo
+component "PDF ingestion\nva text chunker" as Ingestion
+component "Hybrid search\nkeyword + vector" as Search
+component "Gemini service" as GeminiService
+database "SQLite\nknowledge_documents\n document_chunks" as Sqlite
+database "sqlite-vec + FTS" as Index
+cloud "Gemini API" as Gemini
+
+Proxy --> Routes : HTTP
+Routes --> RagRepo
+RagRepo --> Ingestion
+RagRepo --> Search
+Ingestion --> Sqlite
+Search --> Sqlite
+Search --> Index
+RagRepo --> GeminiService
+GeminiService --> Gemini
+@enduml

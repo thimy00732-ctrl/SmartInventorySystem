@@ -1,0 +1,1872 @@
+{
+  "info": {
+    "_postman_id": "f57e2f09-a37d-4c7b-8c51-dc5e4639d0ad",
+    "name": "Smart Inventory - Stocktake Coverage v3",
+    "description": "43-request collection for US59-67, US70-72, and US108-110. Import this v3 collection as a new collection so Postman does not run an older copy. Keep countDelta=-1. This collection writes stocktake records. Shortage and surplus apply -1 and +1 to the same batch so stock should return to its starting quantity, but audit records remain and stock changes temporarily. Verify the actual backend DB_URL before confirming writes.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "testRunId",
+      "value": ""
+    },
+    {
+      "key": "dbTarget",
+      "value": ""
+    },
+    {
+      "key": "confirmWrites",
+      "value": "NO"
+    },
+    {
+      "key": "confirmRealData",
+      "value": "NO"
+    },
+    {
+      "key": "staffEmail",
+      "value": ""
+    },
+    {
+      "key": "staffPassword",
+      "value": ""
+    },
+    {
+      "key": "adminEmail",
+      "value": ""
+    },
+    {
+      "key": "adminPassword",
+      "value": ""
+    },
+    {
+      "key": "staffToken",
+      "value": ""
+    },
+    {
+      "key": "adminToken",
+      "value": ""
+    },
+    {
+      "key": "warehouseId",
+      "value": ""
+    },
+    {
+      "key": "productId",
+      "value": ""
+    },
+    {
+      "key": "barcode",
+      "value": ""
+    },
+    {
+      "key": "batchCode",
+      "value": ""
+    },
+    {
+      "key": "hasMultipleBatches",
+      "value": "NO"
+    },
+    {
+      "key": "stocktakeId",
+      "value": ""
+    },
+    {
+      "key": "detailId",
+      "value": ""
+    },
+    {
+      "key": "shortageAdjustmentId",
+      "value": ""
+    },
+    {
+      "key": "surplusStocktakeId",
+      "value": ""
+    },
+    {
+      "key": "surplusDetailId",
+      "value": ""
+    },
+    {
+      "key": "surplusSystemQuantity",
+      "value": "0"
+    },
+    {
+      "key": "surplusActualQuantity",
+      "value": "0"
+    },
+    {
+      "key": "surplusAdjustmentId",
+      "value": ""
+    },
+    {
+      "key": "rejectedStocktakeId",
+      "value": ""
+    },
+    {
+      "key": "rejectedDetailId",
+      "value": ""
+    },
+    {
+      "key": "rejectedSystemQuantity",
+      "value": "0"
+    },
+    {
+      "key": "importTransactionId",
+      "value": ""
+    },
+    {
+      "key": "exportTransactionId",
+      "value": ""
+    },
+    {
+      "key": "beforeStock",
+      "value": "0"
+    },
+    {
+      "key": "reservedQuantity",
+      "value": "0"
+    },
+    {
+      "key": "systemQuantity",
+      "value": "0"
+    },
+    {
+      "key": "actualQuantity",
+      "value": "0"
+    },
+    {
+      "key": "countDelta",
+      "value": "-1"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const target = pm.collectionVariables.get('dbTarget');",
+          "const writesConfirmed = pm.collectionVariables.get('confirmWrites') === 'YES';",
+          "const realDataConfirmed = pm.collectionVariables.get('confirmRealData') === 'YES';",
+          "const testDb = target === 'warehouse_test' && writesConfirmed;",
+          "const realDb = target === 'warehouse_db' && writesConfirmed && realDataConfirmed;",
+          "if (!testDb && !realDb) {",
+          "  console.error('Blocked: confirm the backend DB_URL. warehouse_test requires confirmWrites=YES; warehouse_db also requires confirmRealData=YES.');",
+          "  pm.execution.skipRequest();",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Login staff",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{staffEmail}}\",\n  \"password\": \"{{staffPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const runId = new Date().toISOString().replace(/[-:.TZ]/g, '').slice(0, 14);",
+              "pm.collectionVariables.set('testRunId', runId);",
+              "[",
+              "  'staffToken', 'adminToken', 'warehouseId', 'productId', 'barcode', 'batchCode',",
+              "  'hasMultipleBatches', 'stocktakeId', 'detailId', 'shortageAdjustmentId',",
+              "  'surplusStocktakeId', 'surplusDetailId', 'surplusSystemQuantity',",
+              "  'surplusActualQuantity', 'surplusAdjustmentId', 'rejectedStocktakeId',",
+              "  'rejectedDetailId', 'rejectedSystemQuantity', 'importTransactionId',",
+              "  'exportTransactionId', 'beforeStock', 'reservedQuantity', 'systemQuantity',",
+              "  'actualQuantity', 'adjustmentTransactionIds'",
+              "].forEach(key => pm.collectionVariables.unset(key));",
+              "pm.collectionVariables.set('countDelta', '-1');",
+              "console.log('Starting full coverage run:', runId);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Staff login succeeds', function () {",
+              "pm.response.to.have.status(200);",
+              "const body = pm.response.json();",
+              "pm.expect(body.access_token).to.be.a('string').and.not.empty;",
+              "pm.collectionVariables.set('staffToken', body.access_token);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Login admin",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Admin login succeeds', function () {",
+              "pm.response.to.have.status(200);",
+              "const body = pm.response.json();",
+              "pm.expect(body.access_token).to.be.a('string').and.not.empty;",
+              "pm.collectionVariables.set('adminToken', body.access_token);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Select an available inventory batch",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{staffToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "url": "{{baseUrl}}/api/inventory?page=1&size=100&stockStatus=IN_STOCK"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Inventory list is available', function () {",
+              "pm.response.to.have.status(200);",
+              "const body = pm.response.json();",
+              "const available = (body.items || []).filter(item => Number(item.availableQuantity) > 0);",
+              "const row = available.find(item => available.some(other => Number(other.warehouseId) === Number(item.warehouseId) && Number(other.productId) === Number(item.productId) && other.batchCode !== item.batchCode)) || available[0];",
+              "pm.expect(row, 'Need one inventory row with available stock on the first page').to.be.an('object');",
+              "const hasMultiple = available.some(other => Number(other.warehouseId) === Number(row.warehouseId) && Number(other.productId) === Number(row.productId) && other.batchCode !== row.batchCode);",
+              "pm.collectionVariables.set('hasMultipleBatches', hasMultiple ? 'YES' : 'NO');",
+              "pm.collectionVariables.set('warehouseId', String(row.warehouseId));",
+              "pm.collectionVariables.set('productId', String(row.productId));",
+              "pm.collectionVariables.set('barcode', String(row.sku));",
+              "pm.collectionVariables.set('batchCode', String(row.batchCode));",
+              "console.log('Selected SKU:', row.sku, 'batch:', row.batchCode, 'stock:', row.stockQuantity);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Read inventory before stocktake",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{staffToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "url": "{{baseUrl}}/api/inventory/by-product/{{productId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Product inventory is available', function () {",
+              "pm.response.to.have.status(200);",
+              "const body = pm.response.json();",
+              "const warehouseId = Number(pm.collectionVariables.get('warehouseId'));",
+              "const batchCode = pm.collectionVariables.get('batchCode');",
+              "const row = (body.items || []).find(item => Number(item.warehouseId) === warehouseId && item.batchCode === batchCode);",
+              "pm.expect(row, 'Selected inventory batch should still exist').to.be.an('object');",
+              "pm.collectionVariables.set('beforeStock', String(row.stockQuantity));",
+              "pm.collectionVariables.set('reservedQuantity', String(row.reservedQuantity));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Create stocktake draft",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{staffToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"warehouseId\": {{warehouseId}},\n  \"note\": \"Postman stocktake {{testRunId}} shortage\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/stocktakes"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Stocktake draft is created', function () {",
+              "pm.response.to.have.status(201);",
+              "const body = pm.response.json();",
+              "pm.expect(body.status).to.eql('DRAFT');",
+              "pm.collectionVariables.set('stocktakeId', String(body.transactionId));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "5a. Scan code and handle matching batch options",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{staffToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"code\": \"{{barcode}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/stocktakes/{{stocktakeId}}/scan"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Scan returns a selected item or batch choices', function () {",
+              "pm.response.to.have.status(200);",
+              "const body = pm.response.json();",
+              "if (pm.collectionVariables.get('hasMultipleBatches') === 'YES') {",
+              "  pm.expect(body.addedItem == null).to.eql(true);",
+              "  pm.expect(body.candidates.length).to.be.above(1);",
+              "} else {",
+              "  pm.expect(body.addedItem).to.be.an('object');",
+              "}",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Scan SKU and select batch",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{staffToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"code\": \"{{barcode}}\",\n  \"batchCode\": \"{{batchCode}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/stocktakes/{{stocktakeId}}/scan"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Scan adds the selected batch', function () {",
+              "pm.response.to.have.status(200);",
+              "const body = pm.response.json();",
+              "pm.expect(body.addedItem).to.be.an('object');",
+              "pm.collectionVariables.set('detailId', String(body.addedItem.detailId));",
+              "pm.collectionVariables.set('systemQuantity', String(body.addedItem.systemQuantity));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Record actual count",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{staffToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"actualQuantity\": {{actualQuantity}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/stocktakes/{{stocktakeId}}/items/{{detailId}}/count"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const system = Number(pm.collectionVariables.get('systemQuantity'));",
+              "const reserved = Number(pm.collectionVariables.get('reservedQuantity') || 0);",
+              "const delta = Number(pm.collectionVariables.get('countDelta') || -1);",
+              "const actual = Math.max(reserved, system + delta, 0);",
+              "pm.collectionVariables.set('actualQuantity', String(actual));",
+              "console.log('Count:', actual, 'snapshot:', system, 'delta:', actual - system);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Actual count and generated difference are returned', function () {",
+              "pm.response.to.have.status(200);",
+              "const body = pm.response.json();",
+              "pm.expect(body.actualQuantity).to.eql(Number(pm.collectionVariables.get('actualQuantity')));",
+              "pm.expect(body.differenceQuantity).to.eql(-1, 'The paired surplus test expects this shortage to reduce the selected batch by one');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. Submit for approval",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{staffToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "url": "{{baseUrl}}/api/stocktakes/{{stocktakeId}}/submit"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Stocktake is submitted', function () {",
+              "pm.response.to.have.status(200);",
+              "pm.expect(pm.response.json().status).to.eql('PENDING');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "8a. Staff cannot approve a stocktake",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{staffToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "url": "{{baseUrl}}/api/stocktakes/{{stocktakeId}}/approve"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Staff is forbidden from approving', function () {",
+              "pm.response.to.have.status(403);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "9. Admin approves without changing inventory",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "url": "{{baseUrl}}/api/stocktakes/{{stocktakeId}}/approve"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Admin approval does not apply inventory yet', function () {",
+              "pm.response.to.have.status(200);",
+              "const body = pm.response.json();",
+              "pm.expect(body.status).to.eql('APPROVED');",
+              "pm.expect(body.adjustmentTransactionIds || []).to.eql([]);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10. Verify approval leaves stock unchanged",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{staffToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "url": "{{baseUrl}}/api/inventory/by-product/{{productId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Inventory remains unchanged before apply', function () {",
+              "pm.response.to.have.status(200);",
+              "const body = pm.response.json();",
+              "const warehouseId = Number(pm.collectionVariables.get('warehouseId'));",
+              "const batchCode = pm.collectionVariables.get('batchCode');",
+              "const row = (body.items || []).find(item => Number(item.warehouseId) === warehouseId && item.batchCode === batchCode);",
+              "pm.expect(Number(row.stockQuantity)).to.eql(Number(pm.collectionVariables.get('beforeStock')));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10a. Staff cannot apply an approved stocktake",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{staffToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "url": "{{baseUrl}}/api/stocktakes/{{stocktakeId}}/apply"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Staff is forbidden from applying stock changes', function () {",
+              "pm.response.to.have.status(403);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11. Admin applies adjustment",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "url": "{{baseUrl}}/api/stocktakes/{{stocktakeId}}/apply"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Approved stocktake is applied', function () {",
+              "pm.response.to.have.status(200);",
+              "const body = pm.response.json();",
+              "pm.expect(body.status).to.eql('COMPLETED');",
+              "pm.expect(body.adjustmentTransactionIds).to.have.length(1);",
+              "pm.collectionVariables.set('adjustmentTransactionIds', JSON.stringify(body.adjustmentTransactionIds));",
+              "pm.collectionVariables.set('shortageAdjustmentId', String(body.adjustmentTransactionIds[0]));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12. Verify inventory after apply",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{staffToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "url": "{{baseUrl}}/api/inventory/by-product/{{productId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Inventory reflects the approved count', function () {",
+              "pm.response.to.have.status(200);",
+              "const body = pm.response.json();",
+              "const warehouseId = Number(pm.collectionVariables.get('warehouseId'));",
+              "const batchCode = pm.collectionVariables.get('batchCode');",
+              "const row = (body.items || []).find(item => Number(item.warehouseId) === warehouseId && item.batchCode === batchCode);",
+              "const expected = Number(pm.collectionVariables.get('beforeStock')) + Number(pm.collectionVariables.get('actualQuantity')) - Number(pm.collectionVariables.get('systemQuantity'));",
+              "pm.expect(Number(row.stockQuantity)).to.eql(expected);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13. Read completed stocktake",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{staffToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "url": "{{baseUrl}}/api/stocktakes/{{stocktakeId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Completed stocktake retains count and difference', function () {",
+              "pm.response.to.have.status(200);",
+              "const body = pm.response.json();",
+              "pm.expect(body.status).to.eql('COMPLETED');",
+              "pm.expect(body.details[0].actualQuantity).to.eql(Number(pm.collectionVariables.get('actualQuantity')));",
+              "pm.expect(body.details[0].differenceQuantity).to.eql(-1);",
+              "pm.expect(body.adjustmentTransactionIds).to.include(Number(pm.collectionVariables.get('shortageAdjustmentId')));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14. Get print JSON",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{staffToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "url": "{{baseUrl}}/api/transactions/{{stocktakeId}}/print"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Print JSON is returned for stocktake', function () {",
+              "pm.response.to.have.status(200);",
+              "pm.expect(pm.response.json().transactionType).to.eql('STOCKTAKE');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "15. Verify applying the same stocktake is idempotent",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "url": "{{baseUrl}}/api/stocktakes/{{stocktakeId}}/apply"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Repeated apply does not create another adjustment', function () {",
+              "pm.response.to.have.status(200);",
+              "const body = pm.response.json();",
+              "pm.expect(body.status).to.eql('COMPLETED');",
+              "pm.expect(body.adjustmentTransactionIds).to.eql(JSON.parse(pm.collectionVariables.get('adjustmentTransactionIds')));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "16. Verify shortage adjustment subtype",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{staffToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "url": "{{baseUrl}}/api/transactions/{{shortageAdjustmentId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Shortage adjustment is traceable', function () {",
+              "pm.response.to.have.status(200);",
+              "const body = pm.response.json();",
+              "pm.expect(body.transactionType).to.eql('ADJUSTMENT');",
+              "pm.expect(body.transactionSubtype).to.eql('SHORTAGE');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "17. Create surplus stocktake",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{staffToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"warehouseId\": {{warehouseId}},\n  \"note\": \"Postman stocktake {{testRunId}} surplus\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/stocktakes"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Surplus stocktake draft is created', function () {",
+              "pm.response.to.have.status(201);",
+              "const body = pm.response.json();",
+              "pm.expect(body.status).to.eql('DRAFT');",
+              "pm.collectionVariables.set('surplusStocktakeId', String(body.transactionId));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "18. Scan the same batch for surplus",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{staffToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"code\": \"{{barcode}}\",\n  \"batchCode\": \"{{batchCode}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/stocktakes/{{surplusStocktakeId}}/scan"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Selected batch is added to surplus stocktake', function () {",
+              "pm.response.to.have.status(200);",
+              "const item = pm.response.json().addedItem;",
+              "pm.expect(item).to.be.an('object');",
+              "pm.collectionVariables.set('surplusDetailId', String(item.detailId));",
+              "pm.collectionVariables.set('surplusSystemQuantity', String(item.systemQuantity));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "19. Count one unit above system quantity",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{staffToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"actualQuantity\": {{surplusActualQuantity}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/stocktakes/{{surplusStocktakeId}}/items/{{surplusDetailId}}/count"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const system = Number(pm.collectionVariables.get('surplusSystemQuantity'));",
+              "pm.collectionVariables.set('surplusActualQuantity', String(system + 1));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Surplus count is exactly one above snapshot', function () {",
+              "pm.response.to.have.status(200);",
+              "const body = pm.response.json();",
+              "pm.expect(body.actualQuantity).to.eql(Number(pm.collectionVariables.get('surplusSystemQuantity')) + 1);",
+              "pm.expect(body.differenceQuantity).to.eql(1);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "20. Submit surplus stocktake",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{staffToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "url": "{{baseUrl}}/api/stocktakes/{{surplusStocktakeId}}/submit"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Surplus stocktake is submitted', function () {",
+              "pm.response.to.have.status(200);",
+              "pm.expect(pm.response.json().status).to.eql('PENDING');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "21. Admin approves surplus stocktake",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "url": "{{baseUrl}}/api/stocktakes/{{surplusStocktakeId}}/approve"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Surplus stocktake is approved', function () {",
+              "pm.response.to.have.status(200);",
+              "pm.expect(pm.response.json().status).to.eql('APPROVED');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "22. Admin applies surplus adjustment",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "url": "{{baseUrl}}/api/stocktakes/{{surplusStocktakeId}}/apply"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Surplus stocktake is applied', function () {",
+              "pm.response.to.have.status(200);",
+              "const body = pm.response.json();",
+              "pm.expect(body.status).to.eql('COMPLETED');",
+              "pm.expect(body.adjustmentTransactionIds).to.have.length(1);",
+              "pm.collectionVariables.set('surplusAdjustmentId', String(body.adjustmentTransactionIds[0]));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "23. Verify surplus adjustment subtype",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{staffToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "url": "{{baseUrl}}/api/transactions/{{surplusAdjustmentId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Surplus adjustment is traceable', function () {",
+              "pm.response.to.have.status(200);",
+              "const body = pm.response.json();",
+              "pm.expect(body.transactionType).to.eql('ADJUSTMENT');",
+              "pm.expect(body.transactionSubtype).to.eql('SURPLUS');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "24. Verify paired adjustments restore starting quantity",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{staffToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "url": "{{baseUrl}}/api/inventory/by-product/{{productId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Shortage and surplus leave stock at its starting quantity', function () {",
+              "pm.response.to.have.status(200);",
+              "const body = pm.response.json();",
+              "const warehouseId = Number(pm.collectionVariables.get('warehouseId'));",
+              "const batchCode = pm.collectionVariables.get('batchCode');",
+              "const row = (body.items || []).find(item => Number(item.warehouseId) === warehouseId && item.batchCode === batchCode);",
+              "pm.expect(row, 'Selected batch should still exist').to.be.an('object');",
+              "pm.expect(Number(row.stockQuantity)).to.eql(Number(pm.collectionVariables.get('beforeStock')));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "25. Create rejection test stocktake",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{staffToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"warehouseId\": {{warehouseId}},\n  \"note\": \"Postman stocktake {{testRunId}} rejection\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/stocktakes"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Rejection workflow draft is created', function () {",
+              "pm.response.to.have.status(201);",
+              "const body = pm.response.json();",
+              "pm.expect(body.status).to.eql('DRAFT');",
+              "pm.collectionVariables.set('rejectedStocktakeId', String(body.transactionId));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "26. List stocktake candidates and snapshot",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{staffToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "url": "{{baseUrl}}/api/stocktakes/{{rejectedStocktakeId}}/candidates"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Existing inventory candidates include the selected batch snapshot', function () {",
+              "pm.response.to.have.status(200);",
+              "const candidates = pm.response.json();",
+              "const productId = Number(pm.collectionVariables.get('productId'));",
+              "const batchCode = pm.collectionVariables.get('batchCode');",
+              "const candidate = candidates.find(item => Number(item.productId) === productId && item.batchCode === batchCode);",
+              "pm.expect(candidate, 'Selected existing batch should be a candidate').to.be.an('object');",
+              "pm.expect(candidate.systemQuantity).to.eql(Number(pm.collectionVariables.get('beforeStock')));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "27. Reject an invalid barcode",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{staffToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"code\": \"POSTMAN-INVALID-CODE-DO-NOT-MATCH\",\n  \"batchCode\": null\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/stocktakes/{{rejectedStocktakeId}}/scan"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Invalid barcode is rejected without adding an item', function () {",
+              "pm.response.to.have.status(404);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "27a. Verify invalid barcode did not add a line",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{staffToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "url": "{{baseUrl}}/api/stocktakes/{{rejectedStocktakeId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Invalid scan leaves the draft without details', function () {",
+              "pm.response.to.have.status(200);",
+              "pm.expect(pm.response.json().details).to.have.length(0);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "28. Scan valid batch for rejection workflow",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{staffToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"code\": \"{{barcode}}\",\n  \"batchCode\": \"{{batchCode}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/stocktakes/{{rejectedStocktakeId}}/scan"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Valid batch is added after invalid barcode rejection', function () {",
+              "pm.response.to.have.status(200);",
+              "const item = pm.response.json().addedItem;",
+              "pm.expect(item).to.be.an('object');",
+              "pm.collectionVariables.set('rejectedDetailId', String(item.detailId));",
+              "pm.collectionVariables.set('rejectedSystemQuantity', String(item.systemQuantity));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "29. Reject a negative actual count",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{staffToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"actualQuantity\": -1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/stocktakes/{{rejectedStocktakeId}}/items/{{rejectedDetailId}}/count"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Negative actual quantity is rejected', function () {",
+              "pm.response.to.have.status(400);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "30. Record zero actual quantity",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{staffToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"actualQuantity\": 0\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/stocktakes/{{rejectedStocktakeId}}/items/{{rejectedDetailId}}/count"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Zero actual quantity is stored and difference is calculated', function () {",
+              "pm.response.to.have.status(200);",
+              "const body = pm.response.json();",
+              "pm.expect(body.actualQuantity).to.eql(0);",
+              "pm.expect(body.differenceQuantity).to.eql(-Number(pm.collectionVariables.get('rejectedSystemQuantity')));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "31. Submit rejection workflow",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{staffToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "url": "{{baseUrl}}/api/stocktakes/{{rejectedStocktakeId}}/submit"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Rejection workflow is submitted for review', function () {",
+              "pm.response.to.have.status(200);",
+              "pm.expect(pm.response.json().status).to.eql('PENDING');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "32. Admin rejects stocktake with a reason",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"rejectionReason\": \"Postman coverage test rejection\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/stocktakes/{{rejectedStocktakeId}}/reject"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Admin rejection is recorded', function () {",
+              "pm.response.to.have.status(200);",
+              "pm.expect(pm.response.json().status).to.eql('REJECTED');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "33. Verify rejection reason and status",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{staffToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "url": "{{baseUrl}}/api/stocktakes/{{rejectedStocktakeId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Rejected stocktake keeps the reason for history', function () {",
+              "pm.response.to.have.status(200);",
+              "const body = pm.response.json();",
+              "pm.expect(body.status).to.eql('REJECTED');",
+              "pm.expect(body.rejectionReason).to.eql('Postman coverage test rejection');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "34. Verify rejected stocktake history filter",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{staffToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "url": "{{baseUrl}}/api/stocktakes?warehouseId={{warehouseId}}&status=REJECTED&page=1&size=100"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('History supports rejected status filtering', function () {",
+              "pm.response.to.have.status(200);",
+              "const body = pm.response.json();",
+              "pm.expect(body.items.some(item => Number(item.transactionId) === Number(pm.collectionVariables.get('rejectedStocktakeId')))).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "35. Verify completed history and adjustment trace",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{staffToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "url": "{{baseUrl}}/api/stocktakes?warehouseId={{warehouseId}}&status=COMPLETED&page=1&size=100"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Completed history includes both adjustments and their trace IDs', function () {",
+              "pm.response.to.have.status(200);",
+              "const items = pm.response.json().items;",
+              "const shortage = items.find(item => Number(item.transactionId) === Number(pm.collectionVariables.get('stocktakeId')));",
+              "const surplus = items.find(item => Number(item.transactionId) === Number(pm.collectionVariables.get('surplusStocktakeId')));",
+              "pm.expect(shortage, 'Shortage stocktake should be in history').to.be.an('object');",
+              "pm.expect(surplus, 'Surplus stocktake should be in history').to.be.an('object');",
+              "pm.expect(shortage.adjustmentTransactionIds).to.include(Number(pm.collectionVariables.get('shortageAdjustmentId')));",
+              "pm.expect(surplus.adjustmentTransactionIds).to.include(Number(pm.collectionVariables.get('surplusAdjustmentId')));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "36. Find a completed import for print coverage",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{staffToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "url": "{{baseUrl}}/api/transactions/movements?type=IMPORT&status=COMPLETED&page=1&size=100"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Completed import lookup is available', function () {",
+              "pm.response.to.have.status(200);",
+              "const body = pm.response.json();",
+              "pm.expect(body.items).to.be.an('array');",
+              "const row = body.items.find(item => item.transactionType === 'IMPORT');",
+              "pm.collectionVariables.set('importTransactionId', row ? String(row.transactionId) : '');",
+              "if (!row) console.warn('No completed IMPORT transaction exists; its print request will be skipped.');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "37. Get standard import print JSON",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{staffToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "url": "{{baseUrl}}/api/transactions/{{importTransactionId}}/print"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.collectionVariables.get('importTransactionId')) {",
+              "  console.warn('Skipped import print: no completed IMPORT fixture was found.');",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Print JSON supports IMPORT', function () {",
+              "pm.response.to.have.status(200);",
+              "pm.expect(pm.response.json().transactionType).to.eql('IMPORT');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "38. Find a completed export for print coverage",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{staffToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "url": "{{baseUrl}}/api/transactions/movements?type=EXPORT&status=COMPLETED&page=1&size=100"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Completed export lookup is available', function () {",
+              "pm.response.to.have.status(200);",
+              "const body = pm.response.json();",
+              "pm.expect(body.items).to.be.an('array');",
+              "const row = body.items.find(item => item.transactionType === 'EXPORT');",
+              "pm.collectionVariables.set('exportTransactionId', row ? String(row.transactionId) : '');",
+              "if (!row) console.warn('No completed EXPORT transaction exists; its print request will be skipped.');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "39. Get standard export print JSON",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{staffToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "url": "{{baseUrl}}/api/transactions/{{exportTransactionId}}/print"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.collectionVariables.get('exportTransactionId')) {",
+              "  console.warn('Skipped export print: no completed EXPORT fixture was found.');",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Print JSON supports EXPORT', function () {",
+              "pm.response.to.have.status(200);",
+              "pm.expect(pm.response.json().transactionType).to.eql('EXPORT');",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

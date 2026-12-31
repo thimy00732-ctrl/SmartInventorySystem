@@ -1,0 +1,25 @@
+@startuml
+title UseCase danh muc va nha cung cap
+left to right direction
+skinparam shadowing false
+
+actor "ADMIN" as Admin
+actor "WAREHOUSE_STAFF" as Staff
+rectangle "Danh muc va nha cung cap" {
+  usecase "Xem / tim danh muc" as ReadCategory
+  usecase "Tao / sua / ngung danh muc" as ManageCategory
+  usecase "Xem / tim nha cung cap" as ReadSupplier
+  usecase "Xem chi tiet nha cung cap" as SupplierDetail
+  usecase "Tao / sua / ngung nha cung cap" as ManageSupplier
+  usecase "Kich hoat lai ban ghi" as Reactivate
+}
+Admin --> ReadCategory
+Staff --> ReadCategory
+Admin --> ManageCategory
+Admin --> ReadSupplier
+Staff --> ReadSupplier
+Admin --> SupplierDetail
+Staff --> SupplierDetail
+Admin --> ManageSupplier
+Admin --> Reactivate
+@enduml

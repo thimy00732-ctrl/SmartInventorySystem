@@ -1,0 +1,30 @@
+@startuml
+title UseCase quan ly san pham
+left to right direction
+skinparam shadowing false
+
+actor "ADMIN" as Admin
+actor "WAREHOUSE_STAFF" as Staff
+rectangle "San pham" {
+  usecase "Xem danh sach" as List
+  usecase "Tim kiem va loc" as Search
+  usecase "Xem chi tiet" as Detail
+  usecase "Tra cuu SKU / barcode" as Lookup
+  usecase "Tao san pham" as Create
+  usecase "Cap nhat san pham" as Update
+  usecase "Ngung / kich hoat lai" as Toggle
+  usecase "Xoa san pham" as Delete
+}
+Admin --> List
+Staff --> List
+Admin --> Search
+Staff --> Search
+Admin --> Detail
+Staff --> Detail
+Admin --> Lookup
+Staff --> Lookup
+Admin --> Create
+Admin --> Update
+Admin --> Toggle
+Admin --> Delete
+@enduml

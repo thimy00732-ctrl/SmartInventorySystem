@@ -1,0 +1,19 @@
+$kind: http-request
+url: http://localhost:8080/api/transactions/export
+method: POST
+body:
+  type: json
+  content: "{\r
+    \  \"warehouseId\": 1,\r
+    \  \"subtype\": \"DISPOSAL\",\r
+    \  \"note\": \"Hàng bị móp vỡ trong quá trình lưu kho\",\r
+    \  \"items\": [\r
+    \    {\r
+    \      \"productId\": 2,\r
+    \      \"batchCode\": \"LO002\",\r
+    \      \"quantity\": 5,\r
+    \      \"unitPrice\": 50000\r
+    \    }\r
+    \  ]\r
+    }"
+order: 4500

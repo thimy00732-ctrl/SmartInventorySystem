@@ -1,0 +1,12 @@
+@startuml
+title Trang thai phieu kiem ke
+skinparam shadowing false
+
+[*] --> DRAFT
+DRAFT --> PENDING : Staff gui duyet
+PENDING --> APPROVED : ADMIN duyet
+PENDING --> REJECTED : ADMIN tu choi
+APPROVED --> COMPLETED : ADMIN ap dung
+REJECTED --> [*]
+COMPLETED --> [*]
+@enduml

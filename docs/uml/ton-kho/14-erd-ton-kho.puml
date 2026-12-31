@@ -1,0 +1,38 @@
+@startuml
+title ERD ton kho theo kho san pham va lo
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+
+entity warehouses {
+  * warehouse_id : INT <<PK>>
+  --
+  warehouse_name : VARCHAR
+  is_active : BOOLEAN
+}
+entity products {
+  * product_id : INT <<PK>>
+  --
+  sku : VARCHAR
+  product_name : VARCHAR
+  min_stock : INT
+  max_stock : INT
+}
+entity inventory {
+  * inventory_id : INT <<PK>>
+  --
+  warehouse_id : INT <<FK>>
+  product_id : INT <<FK>>
+  batch_code : VARCHAR
+  stock_quantity : INT
+  reserved_quantity : INT
+  available_quantity : GENERATED
+  expiry_date : DATE
+}
+warehouses ||--o{ inventory : stores
+products ||--o{ inventory : tracked_as
+note right of inventory
+  UQ: warehouse_id + product_id + batch_code
+  available = stock - reserved
+end note
+@enduml

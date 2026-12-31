@@ -1,0 +1,27 @@
+$kind: http-request
+url: "{{baseUrl}}/api/dashboard?fromDate={{fromDate}}&toDate={{toDate}}"
+method: GET
+queryParams:
+  fromDate: "{{fromDate}}"
+  toDate: "{{toDate}}"
+auth:
+  type: bearer
+  credentials:
+    token: "{{adminToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      pm.test("US-96 products are ranked by total movement", () => {
+        const products = pm.response.json().topMovingProducts;
+        pm.expect(products).to.be.an("array").and.have.length.at.most(7);
+        for (let i = 0; i < products.length; i++) {
+          const product = products[i];
+          pm.expect(product.totalQuantity).to.eql(product.importQuantity + product.exportQuantity);
+          if (i > 0) {
+            pm.expect(products[i - 1].totalQuantity).to.be.at.least(product.totalQuantity);
+          }
+        }
+      });
+    language: text/javascript
+order: 3100

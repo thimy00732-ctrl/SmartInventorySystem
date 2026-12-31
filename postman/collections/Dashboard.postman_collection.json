@@ -1,0 +1,151 @@
+{
+  "info": {
+    "_postman_id": "5f155e08-ae68-4bd6-9b82-c5c267830cbd",
+    "name": "Smart Inventory System - Dashboard US-89 to US-97",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "fromDate", "value": "2026-11-12" },
+    { "key": "toDate", "value": "2026-12-11" },
+    { "key": "warehouseId", "value": "1" },
+    { "key": "categoryId", "value": "1" }
+  ],
+  "item": [
+    {
+      "name": "US-89 Dashboard - ADMIN",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/dashboard?fromDate={{fromDate}}&toDate={{toDate}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "dashboard"],
+          "query": [
+            { "key": "fromDate", "value": "{{fromDate}}" },
+            { "key": "toDate", "value": "{{toDate}}" }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Dashboard contract\", () => {",
+              "  const body = pm.response.json();",
+              "  pm.expect(body).to.have.property(\"kpis\");",
+              "  pm.expect(body).to.have.property(\"movementSeries\");",
+              "  pm.expect(body).to.have.property(\"warehouseMovementSeries\");",
+              "  pm.expect(body).to.have.property(\"topMovingProducts\");",
+              "  pm.expect(body).to.have.property(\"lowStockProducts\");",
+              "  pm.expect(body).to.have.property(\"overStockProducts\");",
+              "  pm.expect(body).to.have.property(\"expiringLots\");",
+              "  pm.expect(body).to.have.property(\"inventoryValue\");",
+              "  pm.expect(body.inventoryValue).to.have.property(\"totalValue\");",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "US-89 Dashboard - STAFF",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [{ "key": "token", "value": "{{staffToken}}", "type": "string" }]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/dashboard?warehouseId={{warehouseId}}&categoryId={{categoryId}}&fromDate={{fromDate}}&toDate={{toDate}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "dashboard"],
+          "query": [
+            { "key": "warehouseId", "value": "{{warehouseId}}" },
+            { "key": "categoryId", "value": "{{categoryId}}" },
+            { "key": "fromDate", "value": "{{fromDate}}" },
+            { "key": "toDate", "value": "{{toDate}}" }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Inventory value hidden for staff\", () => {",
+              "  const body = pm.response.json();",
+              "  pm.expect(body).not.to.have.property(\"inventoryValue\");",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "US-89 Dashboard - No token",
+      "request": {
+        "auth": { "type": "noauth" },
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/dashboard",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "dashboard"]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "US-97 Dashboard - Invalid date",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/dashboard?fromDate=2026-02-30&toDate=2026-03-01",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "dashboard"],
+          "query": [
+            { "key": "fromDate", "value": "2026-02-30" },
+            { "key": "toDate", "value": "2026-03-01" }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

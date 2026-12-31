@@ -1,0 +1,85 @@
+@startuml
+title ERD MySQL toan he thong
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+
+entity users {
+  * user_id : INT <<PK>>
+  --
+  email : VARCHAR <<UQ>>
+  role : ENUM
+  status : ENUM
+}
+entity refresh_tokens {
+  * token_id : INT <<PK>>
+  --
+  user_id : INT <<FK>>
+  expires_at : DATETIME
+  revoked_at : DATETIME
+}
+entity categories {
+  * category_id : INT <<PK>>
+  --
+  category_name : VARCHAR
+}
+entity suppliers {
+  * supplier_id : INT <<PK>>
+  --
+  supplier_name : VARCHAR
+}
+entity products {
+  * product_id : INT <<PK>>
+  --
+  sku : VARCHAR <<UQ>>
+  category_id : INT <<FK>>
+  supplier_id : INT <<FK>>
+  cost_price : DECIMAL
+}
+entity warehouses {
+  * warehouse_id : INT <<PK>>
+  --
+  warehouse_name : VARCHAR
+}
+entity inventory {
+  * inventory_id : INT <<PK>>
+  --
+  warehouse_id : INT <<FK>>
+  product_id : INT <<FK>>
+  batch_code : VARCHAR
+  stock_quantity : INT
+  reserved_quantity : INT
+}
+entity transactions {
+  * transaction_id : INT <<PK>>
+  --
+  warehouse_id : INT <<FK>>
+  user_id : INT <<FK>>
+  approved_by : INT <<FK>>
+  supplier_id : INT <<FK>>
+  target_warehouse_id : INT <<FK>>
+  transaction_type : ENUM
+  status : ENUM
+}
+entity transaction_details {
+  * detail_id : INT <<PK>>
+  --
+  transaction_id : INT <<FK>>
+  product_id : INT <<FK>>
+  batch_code : VARCHAR
+  quantity : INT
+  difference_quantity : GENERATED
+}
+users ||--o{ refresh_tokens : owns
+categories |o--o{ products : classifies
+suppliers |o--o{ products : supplies
+warehouses ||--o{ inventory : stores
+products ||--o{ inventory : stocked_as
+users ||--o{ transactions : creates
+users |o--o{ transactions : approves
+warehouses ||--o{ transactions : source
+warehouses |o--o{ transactions : target
+suppliers |o--o{ transactions : supplier
+transactions ||--o{ transaction_details : includes
+products ||--o{ transaction_details : item
+@enduml

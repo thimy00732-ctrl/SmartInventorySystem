@@ -1,0 +1,22 @@
+@startuml
+title Sequence cap nhat reserved quantity
+actor "ADMIN hoac WAREHOUSE_STAFF" as User
+participant "InventoryRoutes" as Route
+participant "InventoryService" as Service
+participant "InventoryRepository" as Repo
+database "MySQL" as Db
+
+User -> Route : PATCH inventory reserved
+Route -> Service : inventoryId, reservedQuantity
+Service -> Repo : Bat dau transaction
+Repo -> Db : SELECT inventory FOR UPDATE
+Db --> Repo : stock va reserved
+Repo -> Service : Dong inventory da khoa
+Service -> Service : Kiem tra 0 <= reserved <= stock
+Service -> Repo : UPDATE reserved_quantity
+Repo -> Db : UPDATE inventory
+Db --> Repo : available_quantity generated
+Repo --> Service : Ban ghi cap nhat
+Service --> Route : Inventory DTO
+Route --> User : 200 va so kha dung moi
+@enduml

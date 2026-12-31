@@ -1,0 +1,19 @@
+$kind: http-request
+url: http://localhost:8080/api/transactions/export
+method: POST
+body:
+  type: json
+  content: "{\r
+    \  \"warehouseId\": 1,\r
+    \  \"subtype\": \"SALE\",\r
+    \  \"note\": \"Kiểm thử chặn xuất kho khi vượt quá tồn kho khả dụng (US-52)\",\r
+    \  \"items\": [\r
+    \    {\r
+    \      \"productId\": 1,\r
+    \      \"batchCode\": \"LO001\",\r
+    \      \"quantity\": 99999,\r
+    \      \"unitPrice\": 150000\r
+    \    }\r
+    \  ]\r
+    }"
+order: 13000

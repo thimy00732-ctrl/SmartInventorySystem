@@ -1,0 +1,46 @@
+$kind: http-request
+url: "{{baseUrl}}/api/dashboard?warehouseId={{warehouseId}}&categoryId={{categoryId}}&fromDate={{fromDate}}&toDate={{toDate}}"
+method: GET
+queryParams:
+  warehouseId: "{{warehouseId}}"
+  categoryId: "{{categoryId}}"
+  fromDate: "{{fromDate}}"
+  toDate: "{{toDate}}"
+auth:
+  type: bearer
+  credentials:
+    token: "{{adminToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      pm.test("US-97 dashboard response includes all filtered statistics", () => {
+        const body = pm.response.json();
+        const warehouseId = Number(pm.collectionVariables.get("warehouseId"));
+        const categoryId = Number(pm.collectionVariables.get("categoryId"));
+        pm.expect(body).to.have.property("transactionStatistics");
+        pm.expect(body.filters.warehouses.some(option => option.warehouseId === warehouseId)).to.eql(true);
+        pm.expect(body.filters.categories.some(option => option.categoryId === categoryId)).to.eql(true);
+        pm.expect(body).to.have.property("movementSeries").that.is.an("array");
+        pm.expect(body).to.have.property("warehouseMovementSeries").that.is.an("array");
+        pm.expect(body).to.have.property("topMovingProducts").that.is.an("array");
+        pm.expect(body).to.have.property("lowStockProducts").that.is.an("array");
+        pm.expect(body).to.have.property("overStockProducts").that.is.an("array");
+        pm.expect(body).to.have.property("expiringLots").that.is.an("array");
+        pm.expect(body).to.have.property("inventoryValue");
+        for (const row of [
+          ...body.warehouseMovementSeries,
+          ...body.lowStockProducts,
+          ...body.overStockProducts,
+          ...body.expiringLots
+        ]) {
+          pm.expect(row.warehouseId).to.eql(warehouseId);
+        }
+        const fromDate = Date.parse(pm.collectionVariables.get("fromDate"));
+        const toDate = Date.parse(pm.collectionVariables.get("toDate"));
+        for (const point of body.movementSeries) {
+          pm.expect(Date.parse(point.date)).to.be.within(fromDate, toDate);
+        }
+      });
+    language: text/javascript
+order: 3200

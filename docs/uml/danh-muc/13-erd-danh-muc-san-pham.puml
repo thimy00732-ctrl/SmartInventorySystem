@@ -1,0 +1,32 @@
+@startuml
+title ERD danh muc san pham va nha cung cap
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+
+entity categories {
+  * category_id : INT <<PK>>
+  --
+  category_name : VARCHAR
+  is_active : BOOLEAN
+}
+entity suppliers {
+  * supplier_id : INT <<PK>>
+  --
+  supplier_name : VARCHAR
+  email : VARCHAR
+  is_active : BOOLEAN
+}
+entity products {
+  * product_id : INT <<PK>>
+  --
+  sku : VARCHAR <<UQ>>
+  barcode : VARCHAR <<UQ>>
+  product_name : VARCHAR
+  category_id : INT <<FK>>
+  supplier_id : INT <<FK>>
+  cost_price : DECIMAL
+}
+categories ||--o{ products : classifies
+suppliers ||--o{ products : supplies
+@enduml

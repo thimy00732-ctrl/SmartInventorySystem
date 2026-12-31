@@ -1,0 +1,26 @@
+@startuml
+title Sequence xuat bao cao
+actor "Nguoi dung" as User
+participant "ReportRoutes" as Route
+participant "RoleAuthorization" as Auth
+participant "ReportService" as Service
+participant "ReportRepository" as Repo
+participant "Excel / PDF exporter" as Exporter
+database "MySQL" as Db
+
+User -> Route : GET report export + filters
+Route -> Auth : Xac thuc JWT va role
+Auth --> Route : Cho phep hoac 403
+Route -> Service : reportType, filters, format
+Service -> Repo : Lay du lieu khong phan trang
+Repo -> Db : Query theo filter
+Db --> Repo : Tat ca rows phu hop
+Repo --> Service : Report data
+Service -> Exporter : Tao XLSX hoac PDF
+Exporter --> Route : File bytes
+Route --> User : Download response
+note right of Auth
+  stocktake-discrepancies
+  chi ADMIN
+end note
+@enduml
