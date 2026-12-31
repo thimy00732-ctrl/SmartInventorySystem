@@ -1,0 +1,15 @@
+@startuml
+title Trang thai phieu nhap
+skinparam shadowing false
+
+[*] --> DRAFT
+DRAFT --> PENDING : Gui duyet
+PENDING --> APPROVED : ADMIN phe duyet
+PENDING --> REJECTED : ADMIN tu choi
+APPROVED --> COMPLETED : Xac nhan nhap kho
+DRAFT --> CANCELLED : Huy phieu
+PENDING --> CANCELLED : Huy theo quy tac
+REJECTED --> [*]
+COMPLETED --> [*]
+CANCELLED --> [*]
+@enduml

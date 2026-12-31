@@ -1,0 +1,18 @@
+@startuml
+title Phan loai nguong va canh bao ton kho
+start
+:Lay san pham ACTIVE va inventory tai kho ACTIVE;
+:Tinh tong ton theo san pham;
+if (Tong ton < min_stock?) then (Co)
+  :Gan canh bao low stock;
+else (Khong)
+  if (Tong ton > max_stock?) then (Co)
+    :Gan canh bao over stock;
+  else (Khong)
+    :Khong co canh bao nguong;
+  endif
+endif
+:Ap dung category, keyword va phan trang;
+:Tra danh sach va summary;
+stop
+@enduml

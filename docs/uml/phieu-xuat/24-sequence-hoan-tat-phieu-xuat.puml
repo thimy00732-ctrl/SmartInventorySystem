@@ -1,0 +1,26 @@
+@startuml
+title Sequence duyet va hoan tat phieu xuat
+actor "ADMIN / WAREHOUSE_STAFF" as User
+participant "TransactionRoutes" as Route
+participant "TransactionService" as Service
+participant "InventoryRepository" as Inventory
+participant "TransactionRepository" as Transactions
+database "MySQL" as Db
+
+User -> Route : POST export submit
+Route -> Service : Gui phieu DRAFT
+Service -> Inventory : Kiem tra available va han lo
+Inventory -> Db : SELECT inventory
+Db --> Inventory : stock, reserved, expiry
+Service -> Inventory : Tang reserved_quantity
+Service --> Route : PENDING
+Route --> User : Cho ADMIN duyet
+User -> Route : POST approve / complete
+Route -> Service : Xu ly phieu PENDING / APPROVED
+Service -> Transactions : Cap nhat trang thai va inventory
+Transactions -> Db : UPDATE stock va reserved
+Db --> Transactions : Commit
+Transactions --> Service : COMPLETED
+Service --> Route : Ket qua xuat
+Route --> User : 200 Completed
+@enduml

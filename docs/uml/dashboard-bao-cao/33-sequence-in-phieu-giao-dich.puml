@@ -1,0 +1,21 @@
+@startuml
+title Sequence lay va hien thi phieu in
+actor "ADMIN / WAREHOUSE_STAFF" as User
+participant "Android print screen" as Screen
+participant "TransactionPrintRoutes" as Route
+participant "TransactionPrintService" as Service
+participant "TransactionRepository" as Repo
+database "MySQL" as Db
+
+User -> Screen : Chon phieu can in
+Screen -> Route : GET /transactions/id/print
+Route -> Service : Lay print data
+Service -> Repo : Doc header va details
+Repo -> Db : SELECT transaction, product, details
+Db --> Repo : Du lieu phieu
+Repo --> Service : Print DTO
+Service --> Route : Print response
+Route --> Screen : JSON
+Screen -> Screen : Render HTML theo loai phieu
+Screen --> User : Xem / in chung tu
+@enduml

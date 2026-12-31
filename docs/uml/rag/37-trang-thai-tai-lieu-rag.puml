@@ -1,0 +1,16 @@
+@startuml
+title Trang thai tai lieu RAG
+skinparam shadowing false
+
+[*] --> PENDING : ADMIN upload PDF
+PENDING --> PROCESSING : Bat dau ingest
+PROCESSING --> COMPLETED : Luu chunks va vectors
+PROCESSING --> FAILED : Loi PDF hoac ingest
+FAILED --> PROCESSING : ADMIN thay noi dung
+COMPLETED --> PROCESSING : ADMIN cap nhat content
+COMPLETED --> Inactive : Soft delete / vo hieu hoa
+Inactive --> COMPLETED : ADMIN kich hoat lai
+COMPLETED --> Deleted : Xoa vinh vien
+Inactive --> Deleted : Xoa vinh vien
+Deleted --> [*]
+@enduml

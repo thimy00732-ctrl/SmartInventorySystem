@@ -1,0 +1,23 @@
+@startuml
+title Sequence xac nhan phieu nhap
+actor "ADMIN / WAREHOUSE_STAFF" as User
+participant "TransactionRoutes" as Route
+participant "TransactionService" as Service
+participant "TransactionRepository" as Repo
+database "MySQL" as Db
+
+User -> Route : POST import confirm
+Route -> Service : transactionId
+Service -> Repo : Kiem tra phieu APPROVED
+Repo -> Db : SELECT transaction va details
+Db --> Repo : Header va cac dong nhap
+Repo --> Service : Phieu hop le
+Service -> Repo : Ghi inventory theo warehouse/product/batch
+Repo -> Db : UPDATE/INSERT inventory va cost
+Service -> Repo : Danh dau COMPLETED
+Repo -> Db : UPDATE transaction status
+Db --> Repo : Commit
+Repo --> Service : Ket qua
+Service --> Route : Chi tiet phieu
+Route --> User : 200 Completed
+@enduml

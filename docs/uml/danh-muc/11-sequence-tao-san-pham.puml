@@ -1,0 +1,21 @@
+@startuml
+title Sequence tao san pham
+actor "ADMIN" as Admin
+participant "ProductRoutes" as Route
+participant "ProductService" as Service
+participant "ProductRepository" as Repo
+database "MySQL" as Db
+
+Admin -> Route : POST /api/products
+Route -> Service : Tao san pham
+Service -> Service : Validate gia, ton va truong bat buoc
+Service -> Repo : Kiem tra SKU, barcode, category, supplier
+Repo -> Db : SELECT cac ban ghi lien quan
+Db --> Repo : Ket qua kiem tra
+Service -> Repo : INSERT product
+Repo -> Db : INSERT products
+Db --> Repo : product_id
+Repo --> Service : Product
+Service --> Route : Response DTO
+Route --> Admin : 201 Created
+@enduml

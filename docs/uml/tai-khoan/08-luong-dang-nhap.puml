@@ -1,0 +1,27 @@
+@startuml
+title Luong dang nhap hien tai
+start
+:Nhap email va mat khau;
+:Tim user theo email;
+if (Tim thay user?) then (Co)
+  if (Status ACTIVE?) then (Co)
+    :Xac minh BCrypt;
+    if (Mat khau dung?) then (Dung)
+      if (must_change_password?) then (Co)
+        :Tu choi dang nhap theo hanh vi code hien tai;
+      else (Khong)
+        :Cap access token va refresh token;
+        :Luu refresh token;
+        :Cap nhat last_login_at;
+      endif
+    else (Sai)
+      :Tra loi sai email hoac mat khau;
+    endif
+  else (Khong)
+    :Tu choi tai khoan inactive;
+  endif
+else (Khong)
+  :Tra loi sai email hoac mat khau;
+endif
+stop
+@enduml

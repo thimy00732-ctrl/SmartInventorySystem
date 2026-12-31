@@ -1,0 +1,24 @@
+@startuml
+title Sequence refresh token va dang xuat
+actor "Android" as Client
+participant "AuthRoutes" as Route
+participant "AuthService" as Service
+database "MySQL" as Db
+
+== Refresh ==
+Client -> Route : POST refresh-token
+Route -> Service : Kiem tra refresh token
+Service -> Db : Tim token, user va expiry
+Db --> Service : Trang thai token va user
+Service -> Service : Kiem tra revoked, expiry, ACTIVE
+Service --> Route : Access token moi hoac loi
+Route --> Client : JSON response
+
+== Logout ==
+Client -> Route : POST logout + JWT
+Route -> Service : Thu hoi refresh token hien tai
+Service -> Db : Cap nhat revoked_at
+Db --> Service : Cap nhat xong
+Service --> Route : Thanh cong
+Route --> Client : Response
+@enduml

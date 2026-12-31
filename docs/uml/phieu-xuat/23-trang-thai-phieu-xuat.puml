@@ -1,0 +1,17 @@
+@startuml
+title Trang thai phieu xuat va reserved
+skinparam shadowing false
+
+[*] --> DRAFT
+DRAFT --> PENDING : Gui duyet va giu cho
+PENDING --> APPROVED : ADMIN phe duyet
+PENDING --> REJECTED : ADMIN tu choi
+APPROVED --> COMPLETED : Xac nhan xuat
+DRAFT --> COMPLETED : Service hien tai cho phep
+PENDING --> COMPLETED : Service hien tai cho phep
+PENDING --> CANCELLED : Huy va giai phong reserved
+DRAFT --> CANCELLED : Huy phieu
+REJECTED --> [*]
+COMPLETED --> [*]
+CANCELLED --> [*]
+@enduml

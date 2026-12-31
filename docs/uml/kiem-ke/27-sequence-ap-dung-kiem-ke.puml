@@ -1,0 +1,27 @@
+@startuml
+title Sequence ADMIN ap dung ket qua kiem ke
+actor "ADMIN" as Admin
+participant "StocktakeRoutes" as Route
+participant "StocktakeService" as Service
+participant "StocktakeRepository" as Repo
+database "MySQL" as Db
+
+Admin -> Route : POST stocktake apply
+Route -> Service : transactionId
+Service -> Repo : Kiem tra APPROVED va snapshot
+Repo -> Db : SELECT stocktake va inventory
+Db --> Repo : System count va actual count
+Repo -> Repo : So sanh ton hien tai voi snapshot
+alt Ton kho da thay doi
+  Repo --> Service : Conflict
+  Service --> Route : Tu choi apply
+else Hop le
+  Repo -> Db : Cap nhat inventory trong transaction
+  Repo -> Db : Tao adjustment surplus/shortage
+  Repo -> Db : Ghi ledger va COMPLETED
+  Db --> Repo : Commit
+  Repo --> Service : Adjustment IDs
+  Service --> Route : Ket qua apply
+end
+Route --> Admin : Response
+@enduml

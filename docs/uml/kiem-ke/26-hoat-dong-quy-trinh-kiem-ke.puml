@@ -1,0 +1,15 @@
+@startuml
+title Quy trinh tao va gui kiem ke
+start
+:Tao stocktake DRAFT theo warehouse;
+:Chup danh sach inventory ACTIVE;
+:Them dong hoac scan ma san pham va lo;
+:Ghi actual_quantity;
+if (Tat ca dong da dem?) then (Co)
+  :Gui phieu sang PENDING;
+  :Cho ADMIN xem xet;
+else (Khong)
+  :Bao loi va tiep tuc nhap so dem;
+endif
+stop
+@enduml

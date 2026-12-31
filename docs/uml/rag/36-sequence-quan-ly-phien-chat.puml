@@ -1,0 +1,25 @@
+@startuml
+title Sequence quan ly phien chat
+actor "Nguoi dung da dang nhap" as User
+participant "RagRoutes" as Route
+participant "RagChatSessionRepository" as Repo
+database "SQLite" as Db
+
+User -> Route : POST /sessions
+Route -> Route : Lay user_id role tu token
+Route -> Repo : Tao session cho user
+Repo -> Db : INSERT chat_sessions
+Db --> Repo : session_id
+Repo --> Route : Session DTO
+Route --> User : Session moi
+User -> Route : GET /sessions/id va PATCH title
+Route -> Repo : Tim session theo id + user_id
+Repo -> Db : SELECT / UPDATE chat_sessions
+Db --> Repo : Session da cap nhat
+Route --> User : History va title moi
+User -> Route : DELETE /sessions/id
+Route -> Repo : Xoa chi session cua user
+Repo -> Db : DELETE theo id va user_id
+Db --> Repo : So dong xoa
+Route --> User : Ket qua
+@enduml

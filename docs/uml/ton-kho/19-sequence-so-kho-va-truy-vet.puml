@@ -1,0 +1,22 @@
+@startuml
+title Sequence so kho va truy vet giao dich
+actor "ADMIN / WAREHOUSE_STAFF" as User
+participant "TransactionRoutes" as Route
+participant "TransactionService" as Service
+participant "StockLedgerRepository" as Ledger
+participant "TransactionRepository" as Repo
+database "MySQL" as Db
+
+User -> Route : GET stock-ledger hoac transaction detail
+Route -> Service : Query va filter
+Service -> Ledger : Tim bien dong COMPLETED
+Ledger -> Db : Query transactions va details
+Db --> Ledger : Cac dong giao dich
+Ledger --> Service : Delta theo loai giao dich
+Service -> Repo : Neu can detail theo ID
+Repo -> Db : Tim header va transaction_details
+Db --> Repo : Phieu va nguoi lap / duyet
+Repo --> Service : Chi tiet phieu
+Service --> Route : DTO trang hoac detail
+Route --> User : JSON
+@enduml

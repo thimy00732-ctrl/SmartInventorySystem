@@ -438,7 +438,10 @@ Phạm vi và tiêu chí nghiệm thu được mô tả trong [SPEC_inventory.md
 - [database/schema.sql](../database/schema.sql)
 - [API_CONVENTIONS.md](./API_CONVENTIONS.md)
 - [ARCHITECTURE.md](./ARCHITECTURE.md)
+- [Thiết kế giao diện Android theo code hiện tại](./design/README.md)
+- [Danh mục sơ đồ UML](./uml/README.md)
 - [GIT_WORKFLOW.md](./GIT_WORKFLOW.md)
+- [THONG_KE_TEST_THEO_US.md](./THONG_KE_TEST_THEO_US.md)
 
 ---
 

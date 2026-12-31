@@ -1,0 +1,15 @@
+@startuml
+title Vong doi lo hang va han dung
+skinparam shadowing false
+
+[*] --> NhapKho : Ghi batch va ngay
+NhapKho --> DangTon : Xac nhan phieu nhap
+DangTon --> CanHan : Con 1 den 30 ngay
+DangTon --> HetHan : expiry_date < today
+CanHan --> DaXuat : Xuat truoc han
+CanHan --> HetHan : Qua han
+HetHan --> DaXuLy : Chi xuat subtype DISPOSAL
+DangTon --> DaXuat : Xuat lo hop le
+DaXuat --> [*]
+DaXuLy --> [*]
+@enduml

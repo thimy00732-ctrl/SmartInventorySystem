@@ -1,0 +1,51 @@
+@startuml
+title ERD du lieu RAG SQLite
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+
+entity knowledge_documents {
+  * doc_id : INTEGER <<PK>>
+  --
+  title : TEXT
+  file_name : TEXT
+  file_path : TEXT
+  allowed_roles : TEXT
+  processing_status : TEXT
+  is_active : BOOLEAN
+}
+entity document_chunks {
+  * chunk_id : INTEGER <<PK>>
+  --
+  doc_id : INTEGER <<FK>>
+  content : TEXT
+  page_number : INTEGER
+}
+entity chunk_vectors {
+  * chunk_id : INTEGER <<PK>>
+  --
+  embedding : VECTOR
+}
+entity chat_sessions {
+  * session_id : INTEGER <<PK>>
+  --
+  user_id : TEXT
+  user_role : TEXT
+  session_title : TEXT
+}
+entity chat_messages {
+  * message_id : INTEGER <<PK>>
+  --
+  session_id : INTEGER <<FK>>
+  sender : TEXT
+  message_content : TEXT
+  source_documents : TEXT
+}
+knowledge_documents ||--o{ document_chunks : contains
+document_chunks ||--o| chunk_vectors : embedded_as
+chat_sessions ||--o{ chat_messages : contains
+note bottom of knowledge_documents
+  document_chunks_fts la SQLite FTS index
+  dong bo voi document_chunks qua trigger.
+end note
+@enduml
