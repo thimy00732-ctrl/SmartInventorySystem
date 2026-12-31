@@ -1198,10 +1198,6 @@ class TransactionRepository(
                     stmt.executeQuery().use { rs ->
                         if (rs.next()) {
                             warehouseId = rs.getLong("warehouse_id")
-                            val creatorId = rs.getLong("user_id")
-                            if (creatorId == userId) {
-                                throw ValidationException("Người lập phiếu không được tự từ chối phiếu xuất của mình.")
-                            }
                         } else {
                             throw java.sql.SQLException("Không tìm thấy phiếu xuất kho")
                         }
