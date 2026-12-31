@@ -2,6 +2,8 @@
 
 Ngày cập nhật: 10/12/2026
 
+> Đây là báo cáo trạng thái tại ngày ghi ở trên, không phải xác nhận trạng thái hiện tại của branch/repository. Code và kết quả test có thể đã thay đổi sau snapshot này; hãy chạy lại kiểm tra tương ứng trước khi dùng làm bằng chứng hiện hành.
+
 ## Đã thực hiện
 
 ### Backend — `sis-backend`

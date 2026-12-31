@@ -7,14 +7,15 @@
 
 ## 1. Mục tiêu dự án
 
-Smart Inventory System là hệ thống quản lý kho theo mô hình backend + mobile client. Mục tiêu chính là giúp doanh nghiệp theo dõi hàng tồn kho, chứng từ nhập/xuất/điều chỉnh, cảnh báo mức tồn, tính giá trị kho, và truy vết biến động hàng hóa trên một nền tảng thống nhất.
+Smart Inventory System là hệ thống quản lý kho gồm backend API, mobile client và dịch vụ RAG. Mục tiêu chính là giúp doanh nghiệp theo dõi hàng tồn kho, chứng từ nhập/xuất/điều chỉnh, cảnh báo mức tồn, tính giá trị kho và truy vết biến động hàng hóa.
 
-Dự án hiện có hai thành phần chính:
+Dự án hiện có ba thành phần chính:
 
-- Backend: Kotlin + Ktor + Exposed-style repository/service pattern, chạy trên MySQL
+- Backend API: Kotlin + Ktor, repository JDBC/HikariCP, chạy trên MySQL
+- RAG service: dịch vụ tri thức được backend gọi qua HTTP
 - Mobile client: Android Jetpack Compose, gọi API từ backend
 
-Cấu trúc tài liệu này dựa trên code hiện có trong repo và nguồn sự thật của database tại [schema.sql](./schema.sql), đồng thời tham khảo đặc tả nghiệp vụ tại [SPEC_inventory.md](./SPEC_inventory.md).
+Cấu trúc tài liệu này dựa trên code hiện có trong repo và schema tại [database/schema.sql](../database/schema.sql), đồng thời tham khảo [SPEC_inventory.md](./SPEC_inventory.md). Một số quy tắc từng ghi trong `CLAUDE.md` là mục tiêu/convention và có thể chưa khớp cách triển khai hiện tại; file này hiện không có trong worktree.
 
 ---
 
@@ -25,8 +26,9 @@ Cấu trúc tài liệu này dựa trên code hiện có trong repo và nguồn 
 | Thành phần | Mô tả | Công nghệ |
 |---|---|---|
 | Backend API | Cung cấp API nghiệp vụ, xác thực, phân quyền, truy vấn dữ liệu và xử lý nghiệp vụ kho | Kotlin, Ktor, Gradle Kotlin DSL |
-| Database | Lưu trữ dữ liệu giao dịch, sản phẩm, kho, phiếu, người dùng và AI knowledge | MySQL 8 |
+| Database nghiệp vụ | Lưu dữ liệu giao dịch, sản phẩm, kho, phiếu và người dùng | MySQL 8 |
 | Android client | Giao diện thao tác danh mục, sản phẩm, tồn kho và phiếu giao dịch | Kotlin, Jetpack Compose, Retrofit |
+| RAG service | Xử lý truy vấn tri thức, PDF, embedding và chat; backend proxy qua HTTP | Kotlin, Ktor, SQLite + sqlite-vec, Gemini client |
 | Docs & Spec | Quy định nghiệp vụ, schema, quy ước API và luồng phát triển | Markdown |
 
 ### 2.2 Kiến trúc ứng dụng backend
@@ -36,9 +38,9 @@ Backend theo mô hình layer rõ ràng:
 - `routes`: định nghĩa endpoint và gắn quyền truy cập
 - `controller`: nhận request, parse tham số, gọi service
 - `service`: xử lý nghiệp vụ và validation
-- `repository`: truy vấn DB và thao tác dữ liệu
-- `mapper`: chuyển `ResultRow` / model thành DTO
-- `entity`: định nghĩa bảng và enum Exposed
+- `repository`: truy vấn DB bằng JDBC và thao tác dữ liệu
+- `mapper`: chuyển model/row thành DTO
+- `entity`: model và enum nghiệp vụ; backend hiện không dùng Exposed DSL
 - `dto`: request/response model JSON
 - `exception`: định nghĩa lỗi và mã lỗi
 - `security`: JWT, claim, role authorization
@@ -56,9 +58,11 @@ SmartInventorySystem/
 │  ├─ ARCHITECTURE.md
 │  ├─ GIT_WORKFLOW.md
 │  ├─ SPEC_inventory.md
-│  ├─ schema.sql
+│  ├─ ACCOUNTS.md
+│  ├─ product_backlog_user_stories_warehouse_db.md
 │  └─ PROJECT_DOCUMENTATION.md
 ├─ database/
+│  ├─ schema.sql
 │  ├─ 01_schema.sql
 │  ├─ 02_seed_data.sql
 │  └─ 03_test_queries.sql
@@ -71,6 +75,10 @@ SmartInventorySystem/
 │  ├─ app/src/main/java/com/sis/android/
 │  ├─ app/build.gradle.kts
 │  └─ settings.gradle.kts
+├─ sis-rag/
+│  ├─ src/main/kotlin/com/smartinventory/rag/
+│  ├─ build.gradle.kts
+│  └─ data/ (SQLite runtime files)
 ├─ README.md
 ├─ CLAUDE.md
 └─ .gitignore
@@ -99,7 +107,11 @@ Module Android nằm trong [sis-android](../sis-android). Đây là client UI, t
 - Gửi dữ liệu qua Retrofit
 - Scan mã vạch / trợ lý AI
 
-### 3.3 Database scripts
+### 3.3 RAG service
+
+Module [sis-rag](../sis-rag) là dịch vụ Kotlin/Ktor riêng. Nó lưu documents/chunks/chat sessions trong SQLite, dùng `sqlite-vec` cho embedding search và gọi Gemini cho embedding/chat. Backend chính proxy các endpoint RAG cho Android.
+
+### 3.4 Database scripts
 
 Thư mục [database](../database) chứa các script SQL mẫu, bao gồm:
 
@@ -107,7 +119,7 @@ Thư mục [database](../database) chứa các script SQL mẫu, bao gồm:
 - dữ liệu mẫu
 - truy vấn kiểm thử
 
-Nguồn dữ liệu thật của hệ thống là [docs/schema.sql](./schema.sql), được ghi rõ trong comment đầu file.
+Schema hiện hành được xác định trong [database/schema.sql](../database/schema.sql). `database/01_schema.sql` cũng là script khởi tạo được seed tham chiếu; kiểm tra/đồng bộ hai file khi thay đổi cấu trúc.
 
 ---
 
@@ -171,7 +183,7 @@ Dữ liệu này là nền tảng cho:
 
 ### 4.5 Cảnh báo và ngưỡng
 
-Các nghiệp vụ warning được triển khai theo các use case Sprint 2:
+Các nghiệp vụ warning được đặc tả trong các use case Sprint 2:
 
 - ngưỡng tồn tối thiểu / tối đa của sản phẩm
 - cảnh báo hết hàng / tồn thấp
@@ -197,8 +209,8 @@ Các bảng chính trong schema:
 - `inventory`
 - `transactions`
 - `transaction_details`
-- `knowledge_documents`
-- `vector_embeddings`
+
+RAG documents, chunks, embeddings và sessions thuộc storage riêng của `sis-rag` (SQLite + sqlite-vec), không phải các bảng trong `database/schema.sql`. `database/01_schema.sql` còn định nghĩa các bảng RAG; hai file schema đang không đồng nhất, cần chọn/đồng bộ nguồn chuẩn khi thay đổi database.
 
 ### 5.2 Các ràng buộc quan trọng
 
@@ -226,7 +238,7 @@ Theo quy ước dự án, không được tự ý cập nhật cột sinh tự �
 
 ### 6.1 Các API hiện có trong backend
 
-File [ApiRoutes.kt](../sis-backend/src/main/kotlin/com/sis/backend/routes/ApiRoutes.kt) định nghĩa các route chính của backend:
+`ApiRoutes.kt` tập trung một phần hằng số đường dẫn; nhiều route được khai báo trực tiếp trong các route module. Nhóm API hiện có:
 
 - Inventory
   - `/api/inventory`
@@ -252,6 +264,16 @@ File [ApiRoutes.kt](../sis-backend/src/main/kotlin/com/sis/backend/routes/ApiRou
 - Stocktake
   - `/api/stocktakes`
   - `/api/stocktakes/{id}`
+- Auth / danh mục
+  - `/api/auth`
+  - `/api/products`, `/api/categories`, `/api/suppliers`
+  - `/api/warehouses` (GET hiện public)
+- Dashboard / reports / RAG
+  - `/api/dashboard`
+  - `/api/reports`
+  - `/api/rag`
+
+Xem [API_CONVENTIONS.md](./API_CONVENTIONS.md) để biết route tiêu biểu, auth và khác biệt response. Không thêm `/api/v1` vào URL nếu route hiện tại không khai báo tiền tố đó.
 
 ### 6.2 Tập trung nghiệp vụ theo Sprint 2
 
@@ -269,7 +291,7 @@ Theo [SPEC_inventory.md](./SPEC_inventory.md), dự án đang phát triển theo
 - UC38: Chi tiết giao dịch
 - UC39: Định giá tồn kho
 
-Các use case này là nền tảng của module `sprint 2` hiện có trong backend.
+Backend hiện có các module/API tương ứng; mức hoàn tất của từng tiêu chí cần được đối chiếu riêng với source và test.
 
 ### 6.3 Kiểm kê kho (US59–67, US70–72, US108–110)
 
@@ -291,6 +313,8 @@ Các API kiểm kê dùng dữ liệu giao dịch và chi tiết giao dịch hi�
 
 Luồng là `DRAFT → PENDING → APPROVED → COMPLETED`; duyệt và áp dụng là hai thao tác riêng. Chỉ các dòng tồn kho/lô đã tồn tại mới được kiểm đếm. Nếu tồn kho thay đổi sau lúc chụp số liệu hệ thống, thao tác áp dụng bị từ chối để người dùng kiểm đếm lại. Chênh lệch tạo giao dịch điều chỉnh; UC36/UC37 loại các giao dịch điều chỉnh tự sinh này khỏi tổng biến động để tránh tính cùng chênh lệch hai lần.
 
+Các bảng quyền trên là quyền gọi API. Nhân viên chỉ sửa/thao tác dòng và gửi phiếu kiểm kê `DRAFT` do mình lập; `ADMIN` có thể thao tác phiếu của người khác nếu trạng thái cho phép. Tham khảo [PHAN_QUYEN.md](./PHAN_QUYEN.md) cho khác biệt quyền sở hữu ở từng loại phiếu.
+
 API in giao dịch trả JSON tại `GET /api/transactions/{id}/print`. Postman collection 43 request kiểm thử luồng kiểm kê nằm tại [SmartInventory-Stocktake.postman_collection.json](../postman/collections/SmartInventory-Stocktake.postman_collection.json); collection kiểm tra cả luồng từ chối, mã không hợp lệ, số đếm âm/0, phân quyền, lịch sử và các loại phiếu in. Hai lượt điều chỉnh thiếu/thừa trên cùng lô đưa số tồn cuối về mức ban đầu, nhưng vẫn ghi các phiếu kiểm kê/điều chỉnh và làm tồn kho thay đổi tạm thời. Collection yêu cầu xác nhận rõ cơ sở dữ liệu trước các request có thể ghi dữ liệu; các kiểm thử in phiếu nhập/xuất cần có giao dịch hoàn tất tương ứng trong database.
 
 ---
@@ -299,16 +323,17 @@ API in giao dịch trả JSON tại `GET /api/transactions/{id}/print`. Postman 
 
 Chi tiết thực tế từ code dựa trên [Application.kt](../sis-backend/src/main/kotlin/com/sis/backend/Application.kt):
 
-- `configureStatusPages()` được gọi sớm trong module
+- `configureStatusPages()` được gọi trong module
 - `ContentNegotiation` được cài đặt với JSON serialization
-- JWT được chuẩn bị nhưng chưa được kích hoạt hoàn toàn ở time of implementation
-- `AuthContract` lưu định nghĩa provider và claim
-- `RoleAuthorization` là chỉnh sửa quan trọng cho route-level security
+- JWT authentication được cài đặt và dùng bởi các route được bảo vệ
+- `AuthContract` định nghĩa provider và claim; authorization kiểm tra role trong route/service
 
 Nghiệp vụ phân quyền cố định theo role:
 
 - `ADMIN`: có quyền thao tác ngưỡng và các chức năng quản trị
-- `WAREHOUSE_STAFF`: xem/điều hành theo phạm vi kho được phép, phụ thuộc nghiệp vụ / policy
+- `WAREHOUSE_STAFF`: quyền đọc và vận hành theo từng API, trạng thái phiếu và giới hạn quyền sở hữu.
+- Không có bảng gán kho riêng cho người dùng trong schema hiện tại; không mô tả quyền theo một kho được phân công.
+- `GET /api/warehouses` hiện public; xem [PHAN_QUYEN.md](./PHAN_QUYEN.md) để biết ngoại lệ và khác biệt API/UI.
 
 ---
 
@@ -317,7 +342,7 @@ Nghiệp vụ phân quyền cố định theo role:
 ### 8.1 Backend
 
 - Kotlin 2.2.20
-- JDK 24 / toolchain 25 (trong build file)
+- Gradle toolchain JDK 25; JVM target 24 theo build file backend
 - Ktor 3.3.1
 - HikariCP + MySQL Connector/J
 - kotlinx.serialization
@@ -337,15 +362,15 @@ Nghiệp vụ phân quyền cố định theo role:
 
 - MySQL 8
 - UTF-8 MB4
-- SQL schema quản lý bởi file [schema.sql](./schema.sql)
+- Schema hiện hành: [database/schema.sql](../database/schema.sql); `database/01_schema.sql` là script khởi tạo tham chiếu
 
 ---
 
 ## 9. Quy ước phát triển và coding rules
 
-Dự án có các quy ước rõ ràng, thể hiện ở [CLAUDE.md](../CLAUDE.md) và [SPEC_inventory.md](./SPEC_inventory.md):
+Dự án có các quy ước được mô tả trong [SPEC_inventory.md](./SPEC_inventory.md). `CLAUDE.md` hiện không có trong worktree; các convention còn được nhắc trong tài liệu cũ không nhất thiết mô tả implementation hiện hành.
 
-- Mọi query DB phải chạy trong `newSuspendedTransaction(Dispatchers.IO)`
+- Backend hiện dùng JDBC/HikariCP; repository/service điều phối I/O và quản lý transaction JDBC. `CLAUDE.md` còn ghi convention Exposed/`newSuspendedTransaction`, nên tài liệu hướng dẫn đó chưa đồng nhất với implementation.
 - Tiền tệ dùng `BigDecimal` với scale 2, format `HALF_UP`
 - SQL raw phải dùng parameter binding, không nối chuỗi
 - `LIKE` phải escape `%`, `_`, `\`
@@ -353,7 +378,7 @@ Dự án có các quy ước rõ ràng, thể hiện ở [CLAUDE.md](../CLAUDE.m
 - Không dùng `SchemaUtils.create*`; schema do SQL file quản lý
 - Lỗi DB constraint phải trả `400` thay vì `500`
 - API trả về thông báo lỗi bằng tiếng Việt, rõ ràng
-- Không được làm API dropdown không có trong spec
+- Một số API lựa chọn dữ liệu đã tồn tại; kiểm tra route hiện hành trước khi thêm API dropdown trùng lặp.
 
 ---
 
@@ -363,7 +388,7 @@ Dự án có các quy ước rõ ràng, thể hiện ở [CLAUDE.md](../CLAUDE.m
 
 1. Mở terminal trong thư mục [sis-backend](../sis-backend)
 2. Đảm bảo MySQL đang chạy
-3. Tạo / đồng bộ schema theo [schema.sql](./schema.sql)
+3. Tạo / đồng bộ schema theo [database/schema.sql](../database/schema.sql)
 4. Chạy:
 
 ```bash
@@ -373,7 +398,7 @@ Dự án có các quy ước rõ ràng, thể hiện ở [CLAUDE.md](../CLAUDE.m
 ./gradlew run
 ```
 
-Integration tests dùng cơ sở dữ liệu `warehouse_test`; không trỏ test vào cơ sở dữ liệu đang dùng thật.
+Integration tests được cấu hình riêng trong Gradle; xác nhận datasource test trước khi chạy và không trỏ test vào cơ sở dữ liệu đang dùng thật.
 
 ### 10.2 Android
 
@@ -384,9 +409,9 @@ Integration tests dùng cơ sở dữ liệu `warehouse_test`; không trỏ test
 
 ---
 
-## 11. Trạng thái phát triển hiện tại
+## 11. Module có trong repository
 
-Theo các file hiện có, dự án đang tập trung vào giai đoạn Sprint 2 về:
+Các module hiện diện trong repository (không khẳng định mọi acceptance criteria đã hoàn tất):
 
 - inventory & stock control
 - alerting & threshold management
@@ -401,16 +426,16 @@ Một số module đã có code và test thực tế như:
 - `StocktakeService`, `StocktakeRepository` và các route kiểm kê
 - test classes trong [sis-backend/src/test/kotlin/com/sis/backend](../sis-backend/src/test/kotlin/com/sis/backend)
 
-Điều này cho thấy dự án đang đi đúng hướng theo đặc tả được định nghĩa trong [SPEC_inventory.md](./SPEC_inventory.md).
+Phạm vi và tiêu chí nghiệm thu được mô tả trong [SPEC_inventory.md](./SPEC_inventory.md); đối chiếu phần quyền/hành vi thực tế với route, service và repository trước khi kết luận mức hoàn tất.
 
 ---
 
 ## 12. Tài liệu liên quan
 
 - [README.md](../README.md)
-- [CLAUDE.md](../CLAUDE.md)
+- `CLAUDE.md` (hiện không có trong worktree)
 - [SPEC_inventory.md](./SPEC_inventory.md)
-- [schema.sql](./schema.sql)
+- [database/schema.sql](../database/schema.sql)
 - [API_CONVENTIONS.md](./API_CONVENTIONS.md)
 - [ARCHITECTURE.md](./ARCHITECTURE.md)
 - [GIT_WORKFLOW.md](./GIT_WORKFLOW.md)

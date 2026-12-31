@@ -1,39 +1,39 @@
 # SPEC: Backend Tồn kho, Cảnh báo, Giá trị, Sổ kho và Truy vết (UC29 – UC39)
 
-Quy ước chung, stack, cấu trúc thư mục và quy tắc code: xem `CLAUDE.md`. Schema: xem `docs/schema.sql` (là nguồn sự thật, không chép lại trong file này).
+Đây là đặc tả nghiệm thu mục tiêu cho UC29–UC39, không phải cam kết rằng mọi tiêu chí bên dưới đã được triển khai. Để biết quyền và hành vi đang chạy, xem [PHAN_QUYEN.md](./PHAN_QUYEN.md), [API_CONVENTIONS.md](./API_CONVENTIONS.md) và code backend. `CLAUDE.md` hiện không có trong worktree. Schema hiện hành được lưu tại [database/schema.sql](../database/schema.sql); `database/01_schema.sql` là script khởi tạo được seed tham chiếu.
 
 ## 1. Mục tiêu và phạm vi
 
-Làm API backend cho 11 use case UC29–UC39. Tất cả API là **chỉ đọc**, trừ hai thao tác ghi:
+Trong phạm vi UC29–UC39, các API tồn kho/cảnh báo/giá trị/sổ kho là **chỉ đọc**, ngoại trừ hai thao tác ghi:
 - `reserved_quantity` của `inventory` (UC31).
 - `min_stock`, `max_stock` của `products` (UC33).
 
 **Không có API nào ghi vào `stock_quantity`.**
 
-Ngoài phạm vi: API dropdown lọc (kho, danh mục, nhà cung cấp, người dùng), CRUD kho, sửa/xóa phiếu giao dịch.
+Ngoài phạm vi của đặc tả UC29–UC39: CRUD kho và sửa/xóa phiếu giao dịch. API đọc danh sách kho và các dropdown nền đã tồn tại trong backend; không tạo lại chúng trong phần này.
 
 ## 2. Danh sách API
 
 | UC | Endpoint | Quyền (mặc định) |
 |---|---|---|
-| 29 | `GET /api/inventory` | ADMIN, STAFF |
-| 30 | `GET /api/inventory/{id}` | ADMIN, STAFF |
-| 30, 34, 35 | `GET /api/inventory/by-product/{productId}` | ADMIN, STAFF |
-| 31 | `PATCH /api/inventory/{id}/reserved` | ADMIN, STAFF |
+| 29 | `GET /api/inventory` | ADMIN, WAREHOUSE_STAFF |
+| 30 | `GET /api/inventory/{id}` | ADMIN, WAREHOUSE_STAFF |
+| 30, 34, 35 | `GET /api/inventory/by-product/{productId}` | ADMIN, WAREHOUSE_STAFF |
+| 31 | `PATCH /api/inventory/{id}/reserved` | ADMIN, WAREHOUSE_STAFF |
 | 32 | (dùng cột sinh `available_quantity`, không có endpoint riêng) | — |
-| 33 | `GET /api/products/thresholds` | ADMIN, STAFF |
+| 33 | `GET /api/products/thresholds` | ADMIN, WAREHOUSE_STAFF |
 | 33 | `PATCH /api/products/{id}/thresholds` | **ADMIN** |
-| 34 | `GET /api/inventory/alerts/low-stock` | ADMIN, STAFF |
-| 35 | `GET /api/inventory/alerts/over-stock` | ADMIN, STAFF |
-| 34, 35 | `GET /api/inventory/alerts/summary` | ADMIN, STAFF |
-| 36 | `GET /api/stock-ledger` | ADMIN, STAFF |
-| 37 | `GET /api/transactions/movements` | ADMIN, STAFF |
-| 38 | `GET /api/transactions/{id}` | ADMIN, STAFF |
+| 34 | `GET /api/inventory/alerts/low-stock` | ADMIN, WAREHOUSE_STAFF |
+| 35 | `GET /api/inventory/alerts/over-stock` | ADMIN, WAREHOUSE_STAFF |
+| 34, 35 | `GET /api/inventory/alerts/summary` | ADMIN, WAREHOUSE_STAFF |
+| 36 | `GET /api/stock-ledger` | ADMIN, WAREHOUSE_STAFF |
+| 37 | `GET /api/transactions/movements` | ADMIN, WAREHOUSE_STAFF |
+| 38 | `GET /api/transactions/{id}` | ADMIN, WAREHOUSE_STAFF |
 | 39 | `GET /api/inventory/valuation` và `/valuation/summary` | **ADMIN** |
 
-Chưa đăng nhập → 401. Thiếu quyền → 403. Không có bảng phân kho cho nhân viên, nên staff thấy mọi kho đang hoạt động.
+Các API được bảo vệ cần JWT; thiếu hoặc sai quyền trả lỗi xác thực/phân quyền theo cấu hình backend. Không có bảng phân kho cho nhân viên. Lưu ý ngoại lệ `GET /api/warehouses` hiện public.
 
-`routes/ApiRoutes.kt` chứa hằng số đường dẫn. Parse `id` bằng `toIntOrNull()`, sai → 400. Kiểm tra `/api/products/thresholds` không xung đột với `/api/products/{id}` của Sprint 1.
+`routes/ApiRoutes.kt` chứa các hằng số đường dẫn cho một phần endpoint. Kiểu parse ID tùy endpoint; kiểm tra controller/route thực tế thay vì giả định tất cả đều dùng `toIntOrNull()`. `/api/products/thresholds` phải được đăng ký trước route `/api/products/{id}`.
 
 ## 3. Thứ tự làm việc
 
@@ -56,7 +56,7 @@ Phụ thuộc: đợt 4 dùng lại bảng `inventory`, `products`, `warehouses`
 - Phân trang: `{ items, page, size, totalElements, totalPages }`, mặc định `size = 10`, tối đa `100`. Mọi danh sách có query `COUNT` cùng điều kiện.
 - Sort chỉ qua whitelist, mặc định ghi ở từng UC.
 - Tổng cộng (ledger, valuation) phải lấy từ query tổng riêng, **không cộng theo trang**.
-- Ngưỡng cận hạn: `inventory.nearExpiryDays = 30` trong `application.conf`.
+- Ngưỡng cận hạn hiện là 30 ngày. Dashboard đọc `inventory.nearExpiryDays` từ cấu hình; `InventoryService` hiện hardcode 30 ngày cho logic inventory/expiry.
 
 ## 5. Đặc tả và tiêu chí nghiệm thu từng UC
 
@@ -129,7 +129,7 @@ Nghiệm thu:
 - [ ] `minStock = maxStock` hợp lệ.
 - [ ] Sản phẩm không tồn tại → 404; sản phẩm `is_active = FALSE` → 400.
 - [ ] Response trả đúng `alertLevel` mới.
-- [ ] STAFF gọi PATCH → 403.
+- [ ] `WAREHOUSE_STAFF` gọi PATCH → 403.
 
 ### UC34: Cảnh báo tồn thấp
 `GET /api/inventory/alerts/low-stock?categoryId&supplierId&keyword&page&size`
@@ -322,14 +322,14 @@ Nghiệm thu:
 - [ ] Phiếu `TRANSFER` có kho đích; phiếu `IMPORT` có nhà cung cấp (nếu có).
 
 ### UC39: Giá trị tồn kho
-Chỉ ADMIN. Giá trị = `stock_quantity * cost_price` hiện tại, chỉ kho đang hoạt động.
+Chỉ `ADMIN`. Backend dùng `requireAdmin` cho cả endpoint chi tiết và summary. Giá trị = `stock_quantity * cost_price` hiện tại, chỉ kho đang hoạt động.
 
 - `GET /api/inventory/valuation/summary?warehouseId&categoryId` → `totalValue, totalQty, productCount` (đếm `DISTINCT product_id` có `stock_quantity > 0`) và danh sách `warehouseValue` theo từng kho (sắp giảm dần; chỉ lọc `categoryId`, không lọc `warehouseId`).
 - `GET /api/inventory/valuation?warehouseId&categoryId&keyword&page&size` → `items` (`warehouseId, warehouseName, productId, sku, productName, totalQty, currentCostPrice, stockValue`), gom theo kho + sản phẩm, `HAVING SUM(stock_quantity) > 0`, sắp `stockValue DESC`; kèm `total` lấy từ query summary và `note = "Tính theo giá vốn hiện tại, không phản ánh giá vốn lịch sử"`.
 - Tiền: `BigDecimal`, scale 2, `HALF_UP`. Tổng rỗng trả `BigDecimal.ZERO`.
 
 Nghiệm thu:
-- [ ] STAFF gọi → 403.
+- [ ] `WAREHOUSE_STAFF` gọi endpoint → 403.
 - [ ] `totalValue` bằng tổng các dòng của bảng chi tiết khi không phân trang.
 - [ ] Kho `is_active = FALSE` không tính.
 - [ ] Dòng tổng không đổi khi chuyển trang.
@@ -345,7 +345,7 @@ Nghiệm thu:
 
 ## 7. Index
 
-Đã có sẵn trong schema: `uq_inventory_batch`, `idx_inventory_product`, `idx_inventory_expiry`, `idx_transaction_type_status`, `idx_transaction_created`, `idx_transaction_warehouse`, `idx_detail_product`. Cần thêm (đã có trong `docs/schema.sql`, phần patch cuối file):
+Đối chiếu các index trong [database/schema.sql](../database/schema.sql) trước khi thêm index mới. Không chạy patch tạo index nếu index đã có:
 
 ```sql
 CREATE INDEX idx_transaction_status_completed ON transactions (status, completed_at);
@@ -357,33 +357,33 @@ Sinh vài nghìn dòng dữ liệu mẫu và kiểm tra thời gian phản hồi
 
 Cần có: nhiều kho (có một kho `is_active = FALSE`), sản phẩm có và không theo lô, sản phẩm tồn thấp, hết hàng, vượt mức, sản phẩm có `max_stock = 0`, đủ 5 loại giao dịch, đủ 6 trạng thái, ít nhất một phiếu chuyển kho, một phiếu kiểm kê có chênh lệch, một phiếu `REJECTED` có lý do, một phiếu chưa duyệt.
 
-## 9. Quyết định mặc định (chờ PO chốt)
+## 9. Quyết định đã chốt và đối chiếu code hiện tại
 
-**⚠️ CẬP NHẬT: Các quyết định sau đã được PO chốt cho Đợt 1 (UC29-32)**
+Các quyết định dưới đây kết hợp chính sách nghiệp vụ đã ghi nhận với hành vi đang có trong code. Nếu thay đổi chính sách, cập nhật code và test tương ứng.
 
 Code theo mặc định dưới đây. Mỗi quyết định nằm ở một chỗ duy nhất (`RolePolicy`, `application.conf`, hoặc hàm tính delta) để đổi mà không sửa nhiều file.
 
 | # | Nội dung | Quyết định | Trạng thái |
 |---|---|---|---|
-| 1 | `ADJUSTMENT` + `OTHER` tăng hay giảm | Dùng `difference_quantity`, không có thì 0 | Chờ PO |
-| 2 | `STOCKTAKE` khi hoàn tất, tồn đổi thế nào | Tồn đổi đúng bằng `difference_quantity` | Chờ PO |
-| 3 | Tồn đổi ở `APPROVED` hay `COMPLETED` | Chỉ `COMPLETED` | Chờ PO |
-| 4 | Mốc ghi sổ | `completed_at` | Chờ PO |
-| 5 | STAFF được `PATCH reserved`? | **Được** (ADMIN và STAFF) | **✅ ĐÃ CHỐT** |
-| 6 | STAFF được `PATCH thresholds`? | **Không** (chỉ ADMIN) | **✅ ĐÃ CHỐT** |
-| 7 | STAFF được xem valuation? | **Không** (chỉ ADMIN) | **✅ ĐÃ CHỐT** |
+| 1 | `ADJUSTMENT` + `OTHER` tăng hay giảm | Dùng `difference_quantity`, không có thì 0 | **Đang áp dụng trong `DeltaCalculator`** |
+| 2 | `STOCKTAKE` khi hoàn tất, tồn đổi thế nào | Tồn đổi đúng bằng `difference_quantity` | **Đang áp dụng trong code** |
+| 3 | Tồn đổi ở `APPROVED` hay `COMPLETED` | Chỉ `COMPLETED` | **Đang áp dụng trong code** |
+| 4 | Mốc ghi sổ | `completed_at` | **Đang áp dụng trong code** |
+| 5 | `WAREHOUSE_STAFF` được `PATCH reserved`? | **Được** (ADMIN và WAREHOUSE_STAFF) | **ĐÃ ĐỐI CHIẾU CODE** |
+| 6 | `WAREHOUSE_STAFF` được `PATCH thresholds`? | **Không** (chỉ ADMIN) | **ĐÃ ĐỐI CHIẾU CODE** |
+| 7 | `WAREHOUSE_STAFF` được xem valuation? | **Không** (chỉ ADMIN) | **ĐÃ ĐỐI CHIẾU CODE** |
 | 8 | Ô "ghi chú lý do" khi cập nhật giữ chỗ | Bỏ, không lưu | **✅ ĐÃ CHỐT** |
 | 9 | Thiết lập ngưỡng nhúng form sửa sản phẩm (UC11) hay màn riêng | API riêng, không sửa UC11 | **✅ ĐÃ CHỐT** |
-| 10 | Ngưỡng cận hạn | **30 ngày** (trong `application.conf`) | **✅ ĐÃ CHỐT** |
+| 10 | Ngưỡng cận hạn | **30 ngày**; Dashboard đọc config, InventoryService hiện hardcode cùng giá trị | **Cách lấy giá trị chưa đồng nhất** |
 | 11 | `noBatch` flag | `batch_code == ""` | **✅ ĐÃ CHỐT** |
 | 12 | GET `/api/inventory/{id}` trả kho inactive? | **Trả** (vì đã có ID rồi) | **✅ ĐÃ CHỐT** |
 | 13 | Danh sách (UC29, by-product) lọc kho? | Chỉ `is_active = TRUE` | **✅ ĐÃ CHỐT** |
 
 **Ghi chú về cài đặt:**
-- Quyết định 5, 6, 7: gom trong `RolePolicy.kt` (security/)
-- Quyết định 10: trong `application.conf` → `inventory.nearExpiryDays = 30`
+- Quyết định 5, 6, 7: xem `RolePolicy.kt`; valuation chỉ ADMIN
+- Quyết định 10: Dashboard đọc `application.conf` (`inventory.nearExpiryDays = 30`); InventoryService vẫn hardcode 30 ngày
 - Quyết định 11-13: trong mapper và service
-- Quyết định 1-4: sẽ cài đặt ở Đợt 4 (UC36-38)
+- Quyết định 1-4: hiện được áp dụng bởi `DeltaCalculator` và logic sổ kho/biến động; đây không còn là quyết định chờ triển khai
 
 **Thay đổi so với spec gốc (do chốt với Sprint 1):**
 - Spec gốc nhắc `newSuspendedTransaction(Dispatchers.IO)` của Exposed
@@ -391,7 +391,7 @@ Code theo mặc định dưới đây. Mỗi quyết định nằm ở một ch�
 - **Cài đặt**: UC31 dùng `connection.setAutoCommit(false)` + `SELECT ... FOR UPDATE` + manual commit/rollback
 - Tất cả repository methods chạy trong `withContext(Dispatchers.IO)` ở service layer
 
-Quyết định 1, 2, 3, 4 ảnh hưởng trực tiếp đến kết quả sổ kho (UC36). Nếu PO đổi, sửa hàm tính delta và điều kiện `WHERE` của CTE `movements`, rồi chạy lại test UC36.
+Quyết định 1–4 ảnh hưởng trực tiếp đến kết quả sổ kho (UC36); khi đổi, cập nhật hàm tính delta, truy vấn liên quan và test UC36.
 
 ## 10. Báo cáo sau mỗi đợt
 
@@ -406,7 +406,7 @@ Ba tầng test, mỗi UC có đủ các tầng áp dụng được:
 | Tầng | Công cụ | Kiểm tra | Đặt ở |
 |---|---|---|---|
 | Service | JUnit 5 (hoặc Kotest) + MockK | Nghiệp vụ, validation, tính `alertLevel`, `delta`, tổng, `BigDecimal` | `src/test/kotlin/.../service/` |
-| Repository | Testcontainers MySQL 8 (hoặc DB test của Sprint 1) chạy `docs/schema.sql` | SQL thật: lọc, sort whitelist, gom nhóm, CTE sổ kho, `forUpdate`, cột sinh | `src/test/kotlin/.../repository/` |
+| Repository | Testcontainers MySQL 8 (hoặc DB test của Sprint 1) chạy schema hiện hành `database/schema.sql` | SQL thật: lọc, sort whitelist, gom nhóm, CTE sổ kho, `forUpdate`, cột sinh | `src/test/kotlin/.../repository/` |
 | Route (API) | `testApplication { }` của Ktor | Status code, JSON trả về, 401/403, 400 khi sai tham số, 404 | `src/test/kotlin/.../routes/` |
 
 Quy tắc:
@@ -415,12 +415,12 @@ Quy tắc:
 - Test phân quyền cho mọi endpoint: không token → 401, sai role → 403, đúng role → thành công.
 - Test **bắt buộc** (không được bỏ):
   - UC31: `n = -1`, `n = stock + 1`, `n = 0`, `n = stock`; hai request song song trên cùng dòng; không ghi `available_quantity`.
-  - UC33: `min < 0`, `max < min`, `min = max`; STAFF gọi PATCH → 403.
+  - UC33: `min < 0`, `max < min`, `min = max`; `WAREHOUSE_STAFF` gọi PATCH → 403.
   - UC34, 35: sản phẩm chưa có dòng inventory; sản phẩm bằng đúng ngưỡng không xuất hiện; `max_stock = 0` không lỗi chia cho 0; tồn ở kho không hoạt động không được cộng.
   - Alerts summary: số liệu khớp với số dòng của hai API danh sách.
   - UC36: `closing_qty` bằng tồn hiện tại khi `toDate` là hôm nay; `TRANSFER` sinh 2 dòng; phiếu không `COMPLETED` không được tính; từng loại `STOCKTAKE`/`ADJUSTMENT` đúng dấu; khoảng ngày sai → 400.
   - UC37: từng bộ lọc; phiếu chuyển hiện ở cả hai kho; `delta` khớp UC36 cho cùng phiếu; sort ngoài whitelist.
   - UC38: phiếu chưa duyệt, `REJECTED`, `STOCKTAKE`, `TRANSFER`, id không tồn tại.
-  - UC39: STAFF → 403; kho không hoạt động không tính; tổng bằng tổng các dòng; tiền dùng `BigDecimal` (ví dụ 0.1 + 0.2 ra đúng 0.30).
+  - UC39: `WAREHOUSE_STAFF` → 403; kho không hoạt động không tính; tổng bằng tổng các dòng; tiền dùng `BigDecimal` (ví dụ 0.1 + 0.2 ra đúng 0.30).
 - Báo cáo cuối mỗi đợt phải kèm: danh sách file test đã tạo, số test, số đạt/không đạt, và mục nghiệm thu nào chưa có test (nếu có).
 - Không sửa test cho khớp với code sai. Nếu test lộ lỗi hoặc spec mâu thuẫn, báo lại thay vì chỉnh test để qua.
