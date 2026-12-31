@@ -14,3 +14,8 @@
 # Kotlin / Gradle generated files
 sis-backend/.kotlin/
 sis-backend/bin/
+
+# Markdown documentation files
+*.md
+!README.md
+!.github/**/*.md

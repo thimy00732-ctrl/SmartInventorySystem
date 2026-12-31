@@ -357,6 +357,12 @@ fun Route.ragRoutes(
                     HttpStatusCode.BadGateway,
                     ApiErrorResponse("Dịch vụ Gemini hiện không thể xử lý yêu cầu. Vui lòng thử lại.")
                 )
+            } catch (exception: Exception) {
+                logger.warning("RAG query failed: ${exception.message}")
+                call.respond(
+                    HttpStatusCode.InternalServerError,
+                    ApiErrorResponse("Truy vấn RAG thất bại: ${exception.message ?: "Lỗi nội bộ."}")
+                )
             }
         }
     }

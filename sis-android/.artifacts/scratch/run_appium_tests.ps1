@@ -43,7 +43,7 @@ if (-not $ready) {
 Write-Host "Appium server is running successfully!"
 
 Write-Host "4. Running npm test..."
-Push-Location "C:\Users\PC\AndroidStudioProjects\SmartInventorySystem\sis-android\appium-tests"
+Push-Location "C:\Users\PC\AndroidStudioProjects\SmartInventorySystem\appium-tests"
 try {
     npm test
 } finally {

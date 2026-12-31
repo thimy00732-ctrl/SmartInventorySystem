@@ -51,6 +51,9 @@ application {
 }
 
 kotlin {
+    sourceSets.named("test") {
+        kotlin.srcDir("../test auto/test unit/sis-rag/src/test/kotlin")
+    }
     jvmToolchain(25)
     compilerOptions {
         jvmTarget.set(

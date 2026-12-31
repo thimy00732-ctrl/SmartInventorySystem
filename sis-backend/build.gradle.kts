@@ -58,6 +58,9 @@ dependencies {
 }
 
 kotlin {
+    sourceSets.named("test") {
+        kotlin.srcDir("../test auto/test unit/sis-backend/src/test/kotlin")
+    }
     jvmToolchain(25)
     compilerOptions {
         jvmTarget.set(

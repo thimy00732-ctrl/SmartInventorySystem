@@ -73,16 +73,21 @@ fun Application.module() {
 
     routing {
         get("/health") {
-            val vecVer = synchronized(dbConn) {
-                dbConn.createStatement().use { stmt ->
-                    stmt.executeQuery("SELECT vec_version();").use { rs ->
-                        if (rs.next()) rs.getString(1) else "unknown"
+            val vecVer = try {
+                synchronized(dbConn) {
+                    dbConn.createStatement().use { stmt ->
+                        stmt.executeQuery("SELECT vec_version();").use { rs ->
+                            if (rs.next()) rs.getString(1) else "unknown"
+                        }
                     }
                 }
+            } catch (exception: SQLException) {
+                log.error("Không thể đọc phiên bản sqlite-vec: ${exception.message}")
+                "unavailable"
             }
             call.respond(
                 HealthResponse(
-                    status = "UP",
+                    status = if (vecVer == "unavailable") "DEGRADED" else "UP",
                     service = "sis-rag",
                     port = 8081,
                     sqliteVecVersion = vecVer,

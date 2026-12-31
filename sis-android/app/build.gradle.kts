@@ -60,6 +60,12 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
+
+    sourceSets {
+        getByName("test") {
+            java.srcDir("../../test auto/test unit/sis-android/app/src/test/java")
+        }
+    }
 }
 
 dependencies {
@@ -124,5 +130,18 @@ dependencies {
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
+}
+
+tasks.register<Exec>("runAppiumTest") {
+    group = "verification"
+    description = "Runs the Appium / Selenium E2E test suite automatically."
+    environment("ANDROID_HOME", "C:\\Users\\PC\\AppData\\Local\\Android\\Sdk")
+    environment("ANDROID_SDK_ROOT", "C:\\Users\\PC\\AppData\\Local\\Android\\Sdk")
+    workingDir = file("${project.rootDir}/appium-tests")
+    if (org.gradle.internal.os.OperatingSystem.current().isWindows) {
+        commandLine("cmd", "/c", "npm test")
+    } else {
+        commandLine("npm", "test")
+    }
 }
 
