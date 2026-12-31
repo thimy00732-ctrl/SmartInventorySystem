@@ -11,6 +11,7 @@ import com.sis.backend.dto.TransactionPrintResponse
 import com.sis.backend.dto.CreateExportTransactionRequest
 import com.sis.backend.dto.UpdateExportTransactionRequest
 import com.sis.backend.exception.ForbiddenException
+import com.sis.backend.exception.ProductInactiveException
 import com.sis.backend.exception.ResourceNotFoundException
 import com.sis.backend.exception.ValidationException
 import com.sis.backend.repository.TransactionRepository
@@ -172,9 +173,7 @@ class TransactionService(
             val product = repository.findById(productId)
                 ?: throw ValidationException("Sản phẩm ID $productId không tồn tại.")
             if (!product.isActive) {
-                throw ValidationException(
-                    "Sản phẩm ID $productId đã ngừng kinh doanh, không thể thêm vào $context."
-                )
+                throw ProductInactiveException(productId, context)
             }
         }
     }

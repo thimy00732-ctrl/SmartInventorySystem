@@ -51,6 +51,17 @@ class InvalidThresholdException(
 )
 
 /**
+ * Sản phẩm đã ngừng kinh doanh không được thêm vào phiếu nhập/xuất.
+ */
+class ProductInactiveException(
+    productId: Long,
+    context: String
+) : ValidationException(
+    message = "Sản phẩm ID $productId đã ngừng kinh doanh, không thể thêm vào $context.",
+    errorCode = ErrorCode.PRODUCT_INACTIVE
+)
+
+/**
  * Khoảng ngày không hợp lệ (UC36).
  * 
  * HTTP 400, ErrorCode.INVALID_DATE_RANGE.
@@ -67,12 +78,13 @@ class InvalidDateRangeException(
  * 
  * HTTP 400, ErrorCode.VALIDATION_ERROR.
  */
-class ValidationException(
+open class ValidationException(
     message: String,
-    cause: Throwable? = null
+    cause: Throwable? = null,
+    errorCode: ErrorCode = ErrorCode.VALIDATION_ERROR
 ) : AppException(
     message = message,
-    errorCode = ErrorCode.VALIDATION_ERROR,
+    errorCode = errorCode,
     cause = cause
 )
 

@@ -51,6 +51,21 @@ fun Application.configureStatusPages() {
             
             call.respond(cause.errorCode.httpStatus, errorResponse)
         }
+
+        /**
+         * Giữ mã lỗi nghiệp vụ cụ thể trên các ValidationException con.
+         * Ví dụ: PRODUCT_INACTIVE thay vì bị chuẩn hóa thành VALIDATION_ERROR.
+         */
+        exception<ValidationException> { call, cause ->
+            val errorResponse = ErrorResponse.from(
+                code = cause.errorCode.name,
+                message = cause.message ?: "Dữ liệu không hợp lệ.",
+                status = cause.errorCode.statusCode,
+                path = call.request.path()
+            )
+
+            call.respond(cause.errorCode.httpStatus, errorResponse)
+        }
         
         /**
          * Sprint 1: Giữ nguyên xử lý CategoryException (không đổi API cũ).
